@@ -101,7 +101,7 @@ async function workerChecks() {
     await page.goto(BASE); await page.waitForFunction(() => typeof FTMockScores === 'object', null, { timeout: 20000 });
     const VAS = [['ana-cruz--b103026', 'Ana Cruz', 'B103026'], ['ben-diaz--b103026', 'Ben Diaz', 'B103026'], ['cara-lim--b103026', 'Cara Lim', 'B103026'], ['old-one--b090126', 'Old One', 'B090126']];
     for (const [id, name, batch] of VAS) {
-      await put('trainee:' + id, { id, name, batch, approved: true, registeredAt: '2026-10-30T12:00:00Z', dayProgress: { 1: { done: true, score: 88 } } });
+      await put('trainee:' + id, { id, name, batch, approved: true, registeredAt: new Date(Date.now() - 5 * 864e5).toISOString(), dayProgress: { 1: { done: true, score: 88 } } });
       await put('progress:' + id, { data: { notes: name } });
     }
     // (opened where a trainer finds it: 🧑‍🏫 Graders: Mock Calls & Demos, which draws the scorecards under its graders; the
