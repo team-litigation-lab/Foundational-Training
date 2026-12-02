@@ -47,7 +47,9 @@ const plusDays = (iso, n) => { const t = Date.parse(`${iso}T12:00:00Z`); return 
 const FRESH = 60 * 60 * 1000;
 // (🤖 a week with no summary yet is tried again after 10 minutes — not once a session — so one that failed or was cut short is never left unsummarized)
 const RETRY = 10 * 60 * 1000;
-const stale = (d, r) => !!(d && d.at && r && r[1] && begun(r) && Date.now() - Date.parse(d.at) >= FRESH && ptNow() <= plusDays(r[1], 2));
+// (🔒 a week that is over is final: its report is no longer drafted again by itself — the trainer's own edits and 🔄 Update stay)
+const over = r => !!(r && r[1] && ptNow() > r[1]);
+const stale = (d, r) => !!(d && d.at && r && r[1] && begun(r) && !over(r) && Date.now() - Date.parse(d.at) >= FRESH);
 const keyOf = (b, w) => `rksum:${String(b || "none").replace(/[^A-Za-z0-9_-]/g, "_")}:w${w}`;
 const ctx = () => (window.FTRanking && FTRanking.ctx) ? FTRanking.ctx() : null;
 const redraw = () => { const c = ctx(); if(c && c.rerender) c.rerender(); else if(typeof render === "function") render(); };
@@ -383,6 +385,7 @@ details.rks-card[open] .rks-mini{display:none;} .rks-rk{font-weight:800;color:#D
 .rks-head-acts{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;}
 .rks-head-acts .btn-ghost{background:rgba(255,255,255,.12) !important;border:1px solid rgba(255,255,255,.45) !important;color:#fff !important;}
 .rks-head-acts .btn-navy{background:var(--gold-btn) !important;border-color:#e0a43a !important;color:var(--gold-btn-ink) !important;} .rks-head-acts select{font-weight:800;}
+.rks-final{display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;background:#E6F6EC;border:1.5px solid #2E9E5B;color:#1F6B3F;font:800 13px Arial,sans-serif;white-space:nowrap;}
 .rks-bar-acts select{font-weight:700;} .rks-bar-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;} .rks-bar-acts .rks-note{color:#5F6368;font-size:13px;}`;
 
 // ⏳ a week that hasn't begun: every trainee at 0.0 for now (grey, "Not started") — no week carries another's scores
@@ -412,7 +415,8 @@ window.FTRankSummary = {
     // (⏳ a week that hasn't begun has no scores: not even a summary drafted early)
     const d = begun(c.range) ? S.data : null;
     // (the week and the report's buttons sit in its blue banner once there is a report; before it, on their own line)
-    const acts = `<select aria-label="Week" onchange="FTRanking.week(this.value)">${[1, 2, 3, 4, 5, 6].map(w => `<option value="${w}" ${Number(w) === Number(c.week) ? "selected" : ""}>Week ${w}</option>`).join("")}</select><button class="btn btn-navy btn-sm" ${S.busy ? "disabled" : ""} onclick="FTRankSummary.draft()">${S.busy ? "📑 Summarizing the week…" : d ? "🔄 Update from the week's progress" : "📑 Summarize the week for management"}</button>
+    const fin = d && over(c.range) && !S.busy ? `<span class="rks-final" title="Week ${e(c.week)} is over: its report is final and is no longer updated by itself. 🔄 Update redoes it from the week's progress.">✓ Final · Week ${e(c.week)} is over</span>` : "";
+    const acts = fin + `<select aria-label="Week" onchange="FTRanking.week(this.value)">${[1, 2, 3, 4, 5, 6].map(w => `<option value="${w}" ${Number(w) === Number(c.week) ? "selected" : ""}>Week ${w}</option>`).join("")}</select><button class="btn btn-navy btn-sm" ${S.busy ? "disabled" : ""} onclick="FTRankSummary.draft()">${S.busy ? "📑 Summarizing the week…" : d ? "🔄 Update from the week's progress" : "📑 Summarize the week for management"}</button>
         ${d ? `<button class="btn btn-ghost btn-sm" onclick="FTRankSummary.toggleEdit()">${S.edit ? "✓ Done editing" : "✎ Edit"}</button><button class="btn btn-ghost btn-sm" ${S.sharing ? "disabled" : ""} onclick="FTRankSummary.share()" title="Each trainee sees only their own card: their scores, comments and the trainer's feedback, and their rank">${S.sharing ? "📤 Sharing…" : d.sharedAt ? "📤 Share again" : "📤 Share with the trainees"}</button><button class="btn btn-navy btn-sm" onclick="FTRankSummary.excel()">⬇ Excel</button>` : ""}${window.FTBatchSheet && typeof FTBatchSheet.weeklyActs === "function" ? FTBatchSheet.weeklyActs() : ""}`;
     S.acts = d && !S.loading ? acts : "";
     return `<div class="rks-wrap">${S.acts ? "" : `<div class="rks-bar-acts">${acts}</div>`}
