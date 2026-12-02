@@ -40,6 +40,9 @@ function scored(it, s){
   if(sid === "drive" && /^assess:/.test(ref)) return assessScored(ref.slice(7));
   // (🎧 Call Listening counts on the Score Card: each set's share logged, and the Reception Listening Activity by its grade)
   if(sid === "listening") return true;
+  // (✍️ each lesson's Knowledge Check — its Process Questions, the curriculum's assessment after the lesson and after each
+  // Breakout Session — counts: the trainer's final score, else the graded best attempt)
+  if(sid === "kc") return true;
   return false;
 }
 // a lesson is finished once its Knowledge Check is submitted or graded, whatever its mark (no 70% gate: the guide grades none)
@@ -49,7 +52,7 @@ const lessonDone = p => !!p && (p.done === true || typeof p.score === "number" |
 function refCol(c){
   const src = String((c && c.src) || "");
   if(!src) return false;
-  if(/^trainer:/.test(src) || src === "drive:") return false;
+  if(/^trainer:/.test(src) || src === "drive:" || /^kc:/.test(src)) return false;   // (✍️ a Knowledge Check column too)
   if(/^drive:/.test(src)) return !/common terms|auto liability|policy disclosure|claim (and|&) liability/i.test(src);
   return true;
 }
