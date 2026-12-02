@@ -137,6 +137,7 @@ async function msLoad(force){
     const vals = await sharedGetMany(ids.flatMap(id => ["labreview:" + id, "trackerreview:" + id]));
     ids.forEach((id, i) => { MS.rv[id] = vals[i * 2] || {}; MS.tr[id] = vals[i * 2 + 1] || {}; });
     Object.keys(MS.draft).forEach(k => { if(!MS.draft[k].dirty) delete MS.draft[k]; });   // (what isn't being edited shows what is saved)
+    restoreDrafts();   // (💾 scores typed before a refresh or a closed tab, not saved yet: back on their sheets)
     MS.loadedFor = sig;
   }catch(err){ toast("Couldn’t load the scorecards. Check your connection."); }
   MS.loading = false;
@@ -313,6 +314,29 @@ function refreshCol(id){
   const n = dirtyIds().length, btn = document.querySelector("[data-ms-save]");
   if(btn){ btn.disabled = !n || MS.saving; btn.textContent = `💾 Save ${n} trainee${n === 1 ? "’s" : "s’"} scores`; }
 }
+/* 💾 SCORES TYPED BUT NOT SAVED YET are never lost: kept on this device as they are typed (every 2 s), put back on their
+   sheets when Graders opens the same batch again (a refresh, a closed tab, a crash), and leaving the page with any unsaved asks
+   first. A sheet saved, or its scores reset, is dropped from the kept copy. (Two trainees' MedLOR Recorded Demonstration
+   scores were typed and never saved, with no copy anywhere to recover them from.) */
+const KEEP = "ft_graders_unsaved_v1";
+const dirtyAll = () => Object.keys(MS.draft).filter(k => MS.draft[k] && MS.draft[k].dirty);
+let kept = "";
+function keepDrafts(){
+  try{
+    const ks = dirtyAll(), v = ks.length ? JSON.stringify({batch: MS.batch, at: Date.now(), drafts: Object.fromEntries(ks.map(k => [k, MS.draft[k]]))}) : "";
+    if(v === kept) return; kept = v;
+    if(v) localStorage.setItem(KEEP, v); else localStorage.removeItem(KEEP);
+  }catch(err){}
+}
+function restoreDrafts(){
+  try{
+    const v = JSON.parse(localStorage.getItem(KEEP) || "null"); if(!v || v.batch !== MS.batch || !v.drafts) return;
+    let n = 0; Object.entries(v.drafts).forEach(([k, d]) => { if(d && !(MS.draft[k] && MS.draft[k].dirty)){ MS.draft[k] = Object.assign({}, d, {dirty: true}); n++; } });
+    if(n && typeof toast === "function") toast(`💾 ${n} scoresheet${n === 1 ? "" : "s"} typed before and not saved yet ${n === 1 ? "is" : "are"} back: press 💾 Save to keep ${n === 1 ? "it" : "them"}.`);
+  }catch(err){}
+}
+setInterval(keepDrafts, 2000);
+window.addEventListener("beforeunload", ev => { keepDrafts(); if(dirtyAll().length){ ev.preventDefault(); ev.returnValue = ""; } });
 window.FTMockScores = {
   // ⬇ the batch's Mock Call & Demo Scorecards (the same file as its ⬇ Records: every criterion, score and feedback)
   async download(){
