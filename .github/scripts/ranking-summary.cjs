@@ -60,7 +60,8 @@ const failures = []; const fail = m => failures.push(m);
     { const due = await page.evaluate(() => { const ymd = n => FTTrackerRules.ptDate(new Date(Date.now() + n * 864e5)), r = [ymd(-3), ymd(2)];
         return { yesterday: FTRankSummary.stale({ at: new Date(Date.now() - 864e5).toISOString() }, r), today: FTRankSummary.stale({ at: new Date().toISOString() }, r),
           justOver: FTRankSummary.stale({ at: new Date(Date.now() - 3 * 864e5).toISOString() }, [ymd(-8), ymd(-1)]), longOver: FTRankSummary.stale({ at: new Date(Date.now() - 20 * 864e5).toISOString() }, [ymd(-30), ymd(-10)]) }; });
-      if (!due.yesterday || due.today || !due.justOver || due.longOver) fail(`the daily update is due at the wrong times: ${JSON.stringify(due)}`);
+      // (🔒 a week that is over is final: not updated by itself any more, the day after it ends included)
+      if (!due.yesterday || due.today || due.justOver || due.longOver) fail(`the daily update is due at the wrong times: ${JSON.stringify(due)}`);
       await page.evaluate(() => { window.__asked = 0; window.confirm = () => { window.__asked++; return true; }; });
       await page.evaluate(() => FTRankSummary.share({ quiet: true })); await page.waitForTimeout(800);
       const s1 = await get('rankshare:' + id), c1 = s1 && s1.reports && s1.reports[`${BATCH}|1`];

@@ -58,7 +58,7 @@ const LABEL_DAY = [[/data extraction/i, 1]];
 function dayWeek(n){
   const s0 = typeof batchStartDate === "function" ? batchStartDate(R.batch) : ""; if(!s0 || !window.ftWeeks || !(n > 0)) return null;
   let t = Date.parse(`${s0}T12:00:00Z`), k = 0;
-  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(); if(wd >= 1 && wd <= 5 && ++k >= n) return ftWeeks.now(R.batch, new Date(t).toISOString().slice(0, 10)); }
+  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(), ds = new Date(t).toISOString().slice(0, 10); if((window.FTTrackerRules ? FTTrackerRules.isTrainingDay(ds) : wd >= 1 && wd <= 5) && ++k >= n) return ftWeeks.now(R.batch, new Date(t).toISOString().slice(0, 10)); }
   return null;
 }
 const actDay = a => ACT_DAY[a.id] || Math.min(...((window.FTDays && FTDays.forAct(a.id)) || []).concat([Infinity]));
@@ -722,6 +722,9 @@ function xlsxParts(){
 }
 
 function renderRanking(){
+  // (🔄 the background pass holds the report state while it runs — every batch's reports brought up to date: the page waits for it,
+  //  then reads its report afresh, any draft left half-way going on from its saved state)
+  if(R.sweeping) return `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">🔄 Bringing every batch’s weekly reports up to date… one moment.</div>`;
   if(!R.people){ if(!R.loading) loadPeople(); return `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">Loading the batches…</div>`; }
   const bs = batches();
   if(R.batch && R.key !== keyOf(R.batch, R.week)) loadWeek();
@@ -801,7 +804,7 @@ async function autoDraft(){
 // screen, and loadWeek picks a draft that isn't done back up here, so it never stops halfway at "filling…"
 async function finishDraft(key){
   if(R.draftRun === key) return; R.draftRun = key;
-  const D = R.data, live = () => R.key === key && R.data === D && !!D && !!D.auto && !D.auto.approved;
+  const D = R.data, live = () => R.key === key && R.data === D && !!D && !!D.auto && !D.auto.approved && !(R.sweeping && onReports());   // (the background pass's draft gives way at once to a report opened on screen)
   try{
     if(!live()) return;
     if(R.data.auto.state === "filling"){ await fillFromPortal(); if(!live()) return; R.data.auto.state = "notes"; save(); rerender(); }
@@ -846,6 +849,7 @@ async function sweep(){
   }catch(err){}
   finally{
     // (the trainer's own place back as it was; one who opened the reports meanwhile gets them read afresh)
+    R.sweeping = false;
     if(stopped || onReports()){ R.key = ""; R.data = null; R.batch = keep.batch; R.week = keep.week; R.weekSet = keep.weekSet; setTimeout(rerender, 0); }
     else Object.assign(R, keep);
     R.sweeping = false;
