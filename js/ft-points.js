@@ -40,11 +40,14 @@ function convert(root){
       const p = pts(pct), how = el.getAttribute("title") || (el.parentElement && el.parentElement.children.length === 1 && el.parentElement.getAttribute("title")) || "";
       el.dataset.ftPts = String(pct);
       el.textContent = (m[1] || "") + fmt(p) + "/5";
+      el.classList.add("ft-pts", p >= 4 ? "ft-pts-hi" : p >= PASS ? "ft-pts-ok" : "ft-pts-lo");
+      // (a score in a box with its own pop-up — the trainee's banner on 📋 Scorecards, js/ft-batch-sheet.js kPop — keeps that one:
+      // no second pop-up over it)
+      if(el.closest(".bs-pt-k, .bs-pt-pop")){ el.removeAttribute("title"); return; }
       // (💬 a real pop-up, not the browser's own tooltip — which shows only a "?" cursor, slowly or not at all, and never on a phone)
       el.tabIndex = 0;
       el.title = el.dataset.ftTip = [how ? "How it was worked out: " + how.replace(/\n+/g, " ") : "How it was worked out: the average of the scores counted here.",
         `${Math.round(pct)}% = ${fmt(p)} out of 5 (the percentage ÷ 20; 3 is passing, 5 the highest).`, insight(p, rowWhy(el))].join("\n");
-      el.classList.add("ft-pts", p >= 4 ? "ft-pts-hi" : p >= PASS ? "ft-pts-ok" : "ft-pts-lo");
     });
   });
 }
