@@ -13,6 +13,9 @@ const failures = []; const fail = (m) => failures.push(m);
 (async () => {
   const worker = (await import(pathToFileURL(path.join(process.cwd(), 'worker.js')).href)).default;
   const TR = globalThis.FTTrackerRules;
+  // (📅 this batch trains on Veterans Day, 11/11 — as 🛡 Admin Master Control → 📅 Holidays' "We train this day" sets it — so its
+  // training days are every weekday from 11/02, as the dates below count them)
+  const HOL = { off: { '2026-11-11': true } }; TR.setHolidays(HOL);
   // the schedule: Day 3's item #12, Day 4's items #10–11; nothing on Day 11 or Day 13 (Days 5, 6, 9, 12, 16, 18: a topic just covered)
   { const st = '2026-11-02';
     if (!TR.monitorDueOn(st, '2026-11-04') || TR.monitorDueOn(st, '2026-11-04').items.join() !== '12') fail(`Day 3 doesn't ask for item #12: ${JSON.stringify(TR.monitorDueOn(st, '2026-11-04'))}`);
@@ -26,6 +29,7 @@ const failures = []; const fail = (m) => failures.push(m);
     if (Object.values(TR.MONITOR_SCHEDULE).some((x) => !x.topic || !x.what || !x.where || x.on > Number(Object.keys(TR.MONITOR_SCHEDULE).find((k) => TR.MONITOR_SCHEDULE[k] === x)))) fail('a schedule entry lacks its topic, instruction or source, or is due before its topic is covered'); }
 
   const store = new Map(), id = 'mia-mon--b110226';
+  store.set('ft:settings:holidays', JSON.stringify(HOL));   // (and the Worker reads the same, worker.js loadHolidays)
   const env = { MASTER_ADMIN_PASSWORD: 'ci-pass', SESSION_SECRET: 'ci-secret', PORTAL_ONLY: 'off',
     LSH_KV: { get: async (k) => store.has(k) ? store.get(k) : null, put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k),
       list: async ({ prefix = '' } = {}) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }) } };
