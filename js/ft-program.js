@@ -91,7 +91,7 @@ window.LSH_PROGRAM = {
   // 🏅 Scorecards and 📈 Overall Performance are folded into the 📋 Batch Sheet (its 🏅 Scores and 📤 Daily outputs): no tabs of their own
   adminScorecardsTab: "batchsheet",
   sources: [
-    {id:"kc", reference:true, icon:"✍️", label:"Knowledge Checks", key:"kcreview:",
+    {id:"kc", icon:"✍️", label:"Knowledge Checks", key:"kcreview:",   // (scored: the curriculum's assessment after each lesson and breakout, js/ft-reference.js)
       about:"Each lesson’s process questions, graded out of 100 in the facilitator’s feedback style. Your best attempt counts, or your trainer’s final score once they give one; 70% passes the lesson.",
       items: ctx => DAYS.filter(d => typeof window.ftKcQuestions === "function" && window.ftKcQuestions(d.id).length).map(d => {
         const p = ctx.progress[d.id] || {}, rv = (((ctx.rec["kcreview:"] || {}).lessons) || {})[d.id];

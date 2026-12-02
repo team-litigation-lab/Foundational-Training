@@ -1763,7 +1763,8 @@ function scoreOf(R, d, it, p){
   // (📤 Day 11's LOR Drafting Activity: the trainer's score on 🧑‍🏫 Graders, from the letters handed in on Drive)
   if(it.id === "lor"){ const a = (((src["labreview:"] || {}).acts) || {})["lor-drafting"];
     return a && a.score != null && a.score !== "" && a.status !== "Redo" && !a.redo ? {pct: numOr(a.score), how: `trainer's score on 🧑‍🏫 Graders${a.date ? ", " + a.date : ""}`} : null; }
-  if(it.id === "process"){ if(REF) return null;
+  // (✍️ the day's Process Questions — its Knowledge Check, the assessment after the breakout — scored)
+  if(it.id === "process"){
     const rv = src["kcreview:"] || {}, xs = [];
     (d.lessons || []).forEach(l => { const x = dp[l] || {}, t = numOr(((rv.lessons || {})[l] || {}).score), g = t != null ? t : typeof x.score === "number" ? x.score : null;
       if(g != null) xs.push({pct: g, how: `${lessonName(l)} ${g}%${t != null ? " (trainer's final)" : ""}`});
