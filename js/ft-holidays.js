@@ -4,7 +4,7 @@
    The training runs Monday to Friday. A holiday is not a training day: the training days are counted without it — Week 1 is
    the first 5 training days, Week 2 the next 5, Week 3 the rest (index.html ftWeeks, worker.js weekRange) — each training day's
    date moves past it, and the nightly compliance check skips it.
-     · The US federal holidays are holidays by themselves (js/ft-tracker-rules.js usHolidays: as observed — one on a Saturday is
+     · The US federal holidays, and the day after Thanksgiving, are holidays by themselves (js/ft-tracker-rules.js usHolidays: as observed — one on a Saturday is
        taken the Friday before, one on a Sunday the Monday after). One the training is held on is switched off here.
      · ➕ Add holiday: any other no-training day of the training schedule (the day after Thanksgiving, a company day), named.
    settings:holidays = {add: {<YYYY-MM-DD>: <name>}, off: {<YYYY-MM-DD>: true}, by, at} — written by trainers, read by every page

@@ -31,7 +31,7 @@
   }
   function isWeekday(iso){ const d = new Date(iso + "T12:00:00Z").getUTCDay(); return d >= 1 && d <= 5; }
   /* 📅 TRAINING DAYS: Monday to Friday, less the holidays — the US federal holidays (as observed: one on a Saturday is taken the
-     Friday before, one on a Sunday the Monday after), and the trainers' own (🛡 Admin Master Control → 📅 Holidays,
+     Friday before, one on a Sunday the Monday after) and the day after Thanksgiving, the training's own day off, and the trainers' own (🛡 Admin Master Control → 📅 Holidays,
      settings:holidays = {add: {<date>: <name>}, off: {<date>: true}}: a holiday added, or a federal one the training is held
      on). Week 1 is the first 5 training days, Week 2 the next 5, Week 3 the rest (js/ft-holidays.js, index.html ftWeeks). */
   const HOL = {add: {}, off: {}}, USH = new Map();
@@ -44,7 +44,7 @@
     const out = {};
     [[obs(iso(1, 1)), "New Year’s Day"], [nth(1, 1, 3), "Martin Luther King Jr. Day"], [nth(2, 1, 3), "Presidents’ Day"], [last(5, 1), "Memorial Day"],
       [obs(iso(6, 19)), "Juneteenth"], [obs(iso(7, 4)), "Independence Day"], [nth(9, 1, 1), "Labor Day"], [nth(10, 1, 2), "Columbus Day"],
-      [obs(iso(11, 11)), "Veterans Day"], [nth(11, 4, 4), "Thanksgiving Day"], [obs(iso(12, 25)), "Christmas Day"]].forEach(([d, n]) => { out[d] = n; });
+      [obs(iso(11, 11)), "Veterans Day"], [nth(11, 4, 4), "Thanksgiving Day"], [new Date(Date.parse(nth(11, 4, 4) + "T12:00:00Z") + 864e5).toISOString().slice(0, 10), "Day after Thanksgiving"], [obs(iso(12, 25)), "Christmas Day"]].forEach(([d, n]) => { out[d] = n; });
     USH.set(y, out); return out;
   }
   function setHolidays(v){ HOL.add = (v && typeof v.add === "object" && v.add) || {}; HOL.off = (v && typeof v.off === "object" && v.off) || {}; if(typeof TD !== "undefined") TD.clear(); }
