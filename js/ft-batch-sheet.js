@@ -2942,12 +2942,18 @@ html body #bs-scores .bs-wrap{background:#fff;border-color:rgba(255,255,255,.35)
    shows, or the bar covers the pop-up's top) */
 .bs-pt-k:hover, .bs-pt-k:focus, .bs-pt-k:focus-within{z-index:60;}
 .bs-pt-h:has(.bs-pt-k:hover, .bs-pt-k:focus, .bs-pt-k:focus-within){position:relative;z-index:40;}
+:has(> .bs-pt-h .bs-pt-k:hover, > .bs-pt-h .bs-pt-k:focus, > .bs-pt-h .bs-pt-k:focus-within){position:relative;z-index:50 !important;}   /* (the banner's card too: it is its own layer, z-index 1, under what follows it) */
 .bs-pt-pop-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18);}
 .bs-pt-pop-h span{font:800 13px Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#F0C08A;}
 .bs-pt-pop-h b{font-size:34px !important;color:#fff !important;font-weight:900;}
 .bs-pt-pop-l{display:block;font:800 12px Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.65);margin-bottom:6px;}
 .bs-pt-pop ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;}
-.bs-pt-pop li{padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.1);font-size:14.5px;}
+.bs-pt-pop li{padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.14);font-size:15px;}
+/* (readable over the navy: the pop-up's text white and bold — not the score box's own dark-blue figure or grey reference text,
+   which it would otherwise take on) */
+.bs-pt-k .bs-pt-pop, .bs-pt-k .bs-pt-pop li, .bs-pt-k .bs-pt-pop-p{color:#fff !important;font-weight:700 !important;}
+.bs-pt-k .bs-pt-pop-h b, .bs-pt-k.bs-pt-ref .bs-pt-pop-h b{color:#fff !important;font-size:34px !important;}
+.bs-pt-k .bs-pt-pop-h span{color:#F6C08F !important;}
 .bs-pt-pop-p{display:block;}
 .bs-pt-pop-n{display:block;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.18);font-size:13.5px;color:#F0C08A;}   /* 📎 a short label; the topics it covers on a hover (title) */
 .bs-pt-t .bs-pt-v.bs-pt-vref{white-space:normal !important;font-size:12.5px !important;line-height:1.25;color:#5B6478;background:#F4F6FB;text-align:center;vertical-align:middle;padding:6px 3px !important;overflow:hidden;overflow-wrap:anywhere;}   /* (📎 Reference: inside its narrow column at any width) */
