@@ -221,7 +221,8 @@ const failures = []; const fail = (m) => failures.push(m);
     if (!ses.hidden || !ses.noOverall || ses.card) fail(`Practice Sessions should be off the Scorecard (hidden, not in the overall): ${JSON.stringify(ses)}`);
     if (avg.trainer !== 88) fail(`the Scorecard's trainer inputs: ${JSON.stringify(sc)}`);
     // (📎 the Knowledge Checks are Additional Reference — js/ft-reference.js: shown, no average)
-    if (avg.kc !== null) fail(`the Scorecard's Knowledge Checks have an average: ${JSON.stringify(sc)}`);
+    // (✍️ Knowledge Checks are scored: the source has its average)
+    if (typeof avg.kc !== 'number') fail(`the Scorecard's Knowledge Checks have no average: ${JSON.stringify(sc)}`);
 
     // 7. 👁 Switch View (the trainee view): an admin previewing the portal is not a signed-out visitor. The engine sets
     //    isAdmin=false and adminPreview=true there, so a "!traineeId && !isAdmin" guard would read it
