@@ -157,8 +157,9 @@ async function walk(page, label) {
     // Every blueprint link leads to the Portal's 🧭 Blueprint page: the old #/blueprint address forwards there
     // and opens no deck here. The Portal is stubbed so the test stays offline.
     const PORTAL_BP = 'https://cm-training-activity.pages.dev/blueprint';
-    await page.route('https://cm-training-activity.pages.dev/**', (route) =>
-        route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Portal Blueprint</title>' }));
+    await page.route('https://cm-training-activity.pages.dev/**', (route) => route.request().url().endsWith('/lsh-refresh.js')
+        ? route.fulfill({ contentType: 'text/javascript', body: '' })   // (the Portal's 🔄 refresh script, still a script)
+        : route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Portal Blueprint</title>' }));
     await page.evaluate(() => { location.hash = '#/blueprint'; });
     await page.waitForURL(PORTAL_BP, { timeout: 5000 }).catch(() => {});
     if (page.url() !== PORTAL_BP) fail(`#/blueprint should forward to the Portal's Blueprint page; it stayed on ${page.url()}`);
