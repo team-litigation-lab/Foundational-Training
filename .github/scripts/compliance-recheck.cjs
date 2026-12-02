@@ -21,7 +21,7 @@ const failures = []; const fail = (m) => failures.push(m);
     };
     const admin = (await call('/api/auth/admin', { passphrase: 'ci-pass' })).body.token;
     // three weekdays before today (PT): D, D2, D3
-    const days = []; for (let t = Date.parse(TR.ptDate() + 'T12:00:00Z') - 864e5; days.length < 3; t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (TR.isWeekday(d)) days.unshift(d); }
+    const days = []; for (let t = Date.parse(TR.ptDate() + 'T12:00:00Z') - 864e5; days.length < 3; t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (TR.isTrainingDay(d)) days.unshift(d); }
     const [D, D2, D3] = days, at = (d, hh) => new Date(Date.parse(d + 'T' + hh + ':00:00Z')).toISOString();
     const zero = { tracker: null, monitor: null, tam: null, instructions: null, platform: 0, tests: 0, outputs: 0, eod: 0 };
     const dan = 'dan-reyes--b1';

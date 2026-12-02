@@ -29,7 +29,7 @@ const BASE = process.argv[2] || '';
   };
   put('trainee:' + id, { id, name: 'Pia Pdp', batch: B, approved: true });
   // (two past weekdays: D1 stored while 📏 Following instructions was its own part, with outputs; D2 the same with nothing handed in)
-  const past = []; for (let t = Date.parse(TR.ptDate() + 'T12:00:00Z') - 864e5; past.length < 3; t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (TR.isWeekday(d)) past.unshift(d); }
+  const past = []; for (let t = Date.parse(TR.ptDate() + 'T12:00:00Z') - 864e5; past.length < 3; t -= 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (TR.isTrainingDay(d)) past.unshift(d); }
   const [D1, D2, D3] = past;
   put('trackerreview:' + id, { days: {}, compliance: {
     [D1]: { v: 2, pct: 83, parts: { tests: 100, outputs: 100, instructions: 50, eod: 80 }, instr: { v: 2, pct: 50, ok: 1, of: 2, issues: [{ k: 'name', why: 'answer sheet not named by the convention' }], links: [] }, final: true },
