@@ -30,6 +30,29 @@
     return `${g("year")}-${g("month")}-${g("day")}`;
   }
   function isWeekday(iso){ const d = new Date(iso + "T12:00:00Z").getUTCDay(); return d >= 1 && d <= 5; }
+  /* 📅 TRAINING DAYS: Monday to Friday, less the holidays — the US federal holidays (as observed: one on a Saturday is taken the
+     Friday before, one on a Sunday the Monday after), and the trainers' own (🛡 Admin Master Control → 📅 Holidays,
+     settings:holidays = {add: {<date>: <name>}, off: {<date>: true}}: a holiday added, or a federal one the training is held
+     on). Week 1 is the first 5 training days, Week 2 the next 5, Week 3 the rest (js/ft-holidays.js, index.html ftWeeks). */
+  const HOL = {add: {}, off: {}}, USH = new Map();
+  function usHolidays(y){
+    if(USH.has(y)) return USH.get(y);
+    const iso = (m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const nth = (m, wd, k) => { const f = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); return iso(m, 1 + ((wd - f + 7) % 7) + (k - 1) * 7); };
+    const last = (m, wd) => { const n = new Date(Date.UTC(y, m, 0)).getUTCDate(), l = new Date(Date.UTC(y, m - 1, n)).getUTCDay(); return iso(m, n - ((l - wd + 7) % 7)); };
+    const obs = d => { const t = Date.parse(d + "T12:00:00Z"), w = new Date(t).getUTCDay(); return w === 6 ? new Date(t - 864e5).toISOString().slice(0, 10) : w === 0 ? new Date(t + 864e5).toISOString().slice(0, 10) : d; };
+    const out = {};
+    [[obs(iso(1, 1)), "New Year’s Day"], [nth(1, 1, 3), "Martin Luther King Jr. Day"], [nth(2, 1, 3), "Presidents’ Day"], [last(5, 1), "Memorial Day"],
+      [obs(iso(6, 19)), "Juneteenth"], [obs(iso(7, 4)), "Independence Day"], [nth(9, 1, 1), "Labor Day"], [nth(10, 1, 2), "Columbus Day"],
+      [obs(iso(11, 11)), "Veterans Day"], [nth(11, 4, 4), "Thanksgiving Day"], [obs(iso(12, 25)), "Christmas Day"]].forEach(([d, n]) => { out[d] = n; });
+    USH.set(y, out); return out;
+  }
+  function setHolidays(v){ HOL.add = (v && typeof v.add === "object" && v.add) || {}; HOL.off = (v && typeof v.off === "object" && v.off) || {}; if(typeof TD !== "undefined") TD.clear(); }
+  // (the holiday a date is, by name; "" for a training day's date)
+  function holidayName(iso){ if(!iso) return ""; if(HOL.add[iso]) return HOL.add[iso]; if(HOL.off[iso]) return ""; return usHolidays(Number(iso.slice(0, 4)))[iso] || ""; }
+  const isTrainingDay = iso => isWeekday(iso) && !holidayName(iso);
+  // (training day n's date from the batch's first day; and the date's training day)
+  function trainingDate(start, n){ if(!start || !(n >= 1)) return null; let k = 0; for(let t = Date.parse(start + "T12:00:00Z"), i = 0; i < 120; i++, t += 864e5){ const d = new Date(t).toISOString().slice(0, 10); if(isTrainingDay(d) && ++k >= n) return d; } return null; }
   function fmtDate(iso){
     if(typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";   // (a trainee can write anything into a date cell)
     const [y, m, d] = iso.split("-");
@@ -613,7 +636,7 @@
   function trainingDay(start, D){
     if(!start || !D || D < start) return 0;
     const k = start + "|" + D; if(TD.has(k)) return TD.get(k);
-    let n = 0; for(let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && n < 40; t += 864e5) if(isWeekday(new Date(t).toISOString().slice(0, 10))) n++;
+    let n = 0; for(let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && n < 40; t += 864e5) if(isTrainingDay(new Date(t).toISOString().slice(0, 10))) n++;
     if(TD.size > 5000) TD.clear(); TD.set(k, n);
     return n;
   }
@@ -781,6 +804,6 @@
   }
 
   root.FTTrackerRules = {MONITOR_TOPICS, OPTIONAL_MONITOR_TOPICS, optionalTopic, MONITOR_SCHEDULE, monitorDue, monitorDueOn, trainingDay, googleFile, parseCsv, isoDate, findDate, fromSheetCsv, gradeMonitorText, parseTestShot, TZ, STATUSES, TASK_TYPES, PERIODS, NATURES, DEADLINES, SECTIONS, DEFAULT_CRITERIA,
-    ptDate, isWeekday, fmtDate, rid, taskRow, template, isTask, openOn, RULES, startDate, staleDates, checkDay, dayExcerpt, reviewPrompt,
+    ptDate, isWeekday, isTrainingDay, holidayName, usHolidays, setHolidays, trainingDate, HOL, fmtDate, rid, taskRow, template, isTask, openOn, RULES, startDate, staleDates, checkDay, dayExcerpt, reviewPrompt,
     TRACKER_METRICS, TRACKER_STANDARDS, TRACKER_EXPECTED, TRACKER_CREDIT, evalLabel, coverage, weekExcerpt, weekEval, evalHtml, evalText, isSample, checkEod, checkPacket, PACKET_DOCS, intakeName};
 })(typeof globalThis !== "undefined" ? globalThis : this);

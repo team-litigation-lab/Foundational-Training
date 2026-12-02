@@ -666,7 +666,7 @@ function sheetDue(s, batch){
   const days = st && window.FTDays && typeof FTDays.forLesson === "function" ? FTDays.forLesson(s.lesson) : [];
   if(!days.length) return true;
   const n = Math.max(...days); let t = Date.parse(st + "T12:00:00Z"), k = 0, d = "";
-  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(); if(wd >= 1 && wd <= 5 && ++k >= n){ d = new Date(t).toISOString().slice(0, 10); break; } }
+  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(), ds = new Date(t).toISOString().slice(0, 10); if((window.FTTrackerRules ? FTTrackerRules.isTrainingDay(ds) : wd >= 1 && wd <= 5) && ++k >= n){ d = new Date(t).toISOString().slice(0, 10); break; } }
   const today = window.FTTrackerRules ? FTTrackerRules.ptDate() : new Date().toISOString().slice(0, 10);
   return !d || d < today;
 }

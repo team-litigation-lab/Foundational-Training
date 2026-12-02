@@ -58,7 +58,7 @@ const LABEL_DAY = [[/data extraction/i, 1]];
 function dayWeek(n){
   const s0 = typeof batchStartDate === "function" ? batchStartDate(R.batch) : ""; if(!s0 || !window.ftWeeks || !(n > 0)) return null;
   let t = Date.parse(`${s0}T12:00:00Z`), k = 0;
-  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(); if(wd >= 1 && wd <= 5 && ++k >= n) return ftWeeks.now(R.batch, new Date(t).toISOString().slice(0, 10)); }
+  for(let i = 0; i < 60; i++, t += 864e5){ const wd = new Date(t).getUTCDay(), ds = new Date(t).toISOString().slice(0, 10); if((window.FTTrackerRules ? FTTrackerRules.isTrainingDay(ds) : wd >= 1 && wd <= 5) && ++k >= n) return ftWeeks.now(R.batch, new Date(t).toISOString().slice(0, 10)); }
   return null;
 }
 const actDay = a => ACT_DAY[a.id] || Math.min(...((window.FTDays && FTDays.forAct(a.id)) || []).concat([Infinity]));

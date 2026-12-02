@@ -189,7 +189,7 @@ const failures = []; const fail = (m) => failures.push(m);
       await call('/api/drive/backtrack', { id: ana }, admin);
       const after = (((get('trackerreview:' + ana).compliance || {})['2026-10-30'] || {}).instr || {}).pct;
       if (after !== before) fail(`a backtrack changed a past day's following instructions mark: ${before} → ${after}`);
-      if (TR.isWeekday(TR.ptDate())) {
+      if (TR.isTrainingDay(TR.ptDate())) {
         const rv = get('trackerreview:' + ana), A2 = get('drive:' + ana), at = new Date().toISOString();
         rv.verify = {}; for (const k of ['monitor', 'tam', 'typing', 'spelling', 'folder', 'tracker']) rv.verify[k] = { ok: k !== 'monitor', url: A2[k], at, v: 2, error: k === 'monitor' ? "It opens, but it isn't yours." : '' };
         delete (rv.compliance || {})[TR.ptDate()]; put('trackerreview:' + ana, rv);
