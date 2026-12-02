@@ -1651,6 +1651,9 @@ for(const [from, ids] of Object.entries(MOVE)) for(const [id, [to, nid, rh, rx, 
   if(before && k < 0) throw new Error(`Day ${to} has no ${before} to put ${nid} before`);
   b.splice(k < 0 ? b.length : k, 0, Object.assign({}, x, {id: nid}, rh ? {h: rh(x.h)} : {}, rx ? {html: rx(x.html)} : {}));
 }
+// (✂ "Before Your Recorded Demonstration", the tutorial video again before Day 15's recording, is off Day 14's deck: the
+// trainer asked, the Reference Video opens the day; Day 15's slide is moved to it above and dropped here)
+{ const a = decks[14].slides, i = a.findIndex(x => x.id === "r15v"); if(i < 0) throw new Error("Day 14 has no r15v to take off"); a.splice(i, 1); }
 function noKB(html){
   return String(html || "")
     .replace(/<p>Knowledge Base:[^<]*<\/p>\n?<p><a [^>]*lsh-knowledge-base[^>]*>[^<]*<\/a><\/p>\n?/g, "")
