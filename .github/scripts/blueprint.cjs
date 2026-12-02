@@ -41,6 +41,8 @@ async function open(browser, viewport, admin) {
     const page = await context.newPage();
     page.on('pageerror', e => fail(`${viewport.width}px: page error: ${e.message}`));
     await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/4\.2\.1\/jspdf\.umd\.min\.js/, r => r.fulfill({ contentType: 'text/javascript', body: JSPDF }));
+    // the Portal's 🔄 refresh script (lsh-refresh.js) answered offline, as the rest of the Portal is below
+    await page.route('https://cm-training-activity.pages.dev/lsh-refresh.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.route(/\/version$/, r => r.fulfill({ contentType: 'text/plain', body: `Portal build deployed: test\nDeployment: ${deployment}\n` }));
     await page.goto(BASE, { waitUntil: 'load' }); await page.waitForTimeout(800);
     await signIn(page, 'Blue', admin ? 'Trainer' : 'Print', 'B100926'); await page.waitForTimeout(1200);
