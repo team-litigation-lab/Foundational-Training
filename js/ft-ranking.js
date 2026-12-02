@@ -74,7 +74,13 @@ function colDay(c){
   if(!src){ const m = LABEL_DAY.find(([re]) => re.test(c.label || "")); return m ? m[1] : null; }
   return null;
 }
+// (🏅 a column read from the scorecards — an activity, an assessment, a Knowledge Check, the Scorecard overall — takes its grade
+// whenever it was given, not only one dated in the week: a Week 1 assessment graded on the Monday after still fills Week 1's
+// sheet. The day's deliverables and the Daily / Drive-links compliance stay the week's own. Once per column: one whose period a
+// trainer set in ✎ Columns keeps it, periodSet)
+const WHOLE = c => c && c.type === "score" && !c.periodSet && (/^(kc|trainer):/.test(c.src || "") || /^drive:./.test(c.src || "") || c.src === "overall");
 function connectAll(cols){ cols = cols.slice();
+  cols.forEach(c => { if(WHOLE(c) && c.period !== "all"){ c.period = "all"; c.periodSet = "auto"; } });
   cols.forEach(c => { if(c.type === "score" && DAY_OF[c.src]){ c.src = DAY_OF[c.src]; c.period = "week"; } });
   // (a TAM column added before the TAM stopped being a daily part goes again)
   cols = cols.filter(c => c.src !== "day:tam" || typedIn(c)).map(c => c.src === "day:tam" ? Object.assign(c, {src: ""}) : c);
@@ -937,7 +943,7 @@ window.FTRanking = {
     R.data = {batch: R.batch, week: R.week, cols, rows: {}, createdAt: new Date().toISOString()}; R.edit = k !== "last"; save(); render();
   },
   toggleEdit(){ R.edit = !R.edit; render(); },
-  col(i, f, v){ const c = R.data.cols[i]; if(!c) return; c[f] = f === "max" ? (num(v) > 0 ? num(v) : 5) : String(v).trim(); if(f === "type" && v === "score" && c.max == null) c.max = 5; save(); render(); },
+  col(i, f, v){ const c = R.data.cols[i]; if(!c) return; c[f] = f === "max" ? (num(v) > 0 ? num(v) : 5) : String(v).trim(); if(f === "period") c.periodSet = "trainer"; if(f === "type" && v === "score" && c.max == null) c.max = 5; save(); render(); },
   addCol(t){ R.data.cols.push(t === "notes" ? {id: uid(), label: "Notes", sub: "", type: "notes"} : COL("New activity", "", 5)); save(); render(); },
   delCol(i){ if(!confirm("Remove this column and its scores?")) return; const c = R.data.cols.splice(i, 1)[0]; Object.values(R.data.rows).forEach(r => { if(r.cells) delete r.cells[c.id]; }); save(); render(); },
   moveCol(i, d){ const l = R.data.cols, j = i + d; if(j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; save(); render(); },
