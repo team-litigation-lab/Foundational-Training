@@ -88,7 +88,11 @@ function connectAll(cols){ cols = cols.slice();
   DAY_PARTS.forEach(([k, label]) => { if(!has("day:" + k)){ out.push(COL(label, "", 5, "day:" + k, "week")); n++; } });
   // 🧑‍🏫 this week's scored activities, each its column; an earlier week's activity column, never typed into, off this week's
   if(R.batch && R.week){
-    for(let i = out.length - 1; i >= 0; i--){ const c = out[i]; if(c.type !== "score" || typedIn(c)) continue; const d = colDay(c); const w = d ? dayWeek(d) : null;
+    // (only off a draft not yet approved or shared, and only a column holding no score at all — typed or filled: a finished
+    // report, a past batch's above all, never loses a column)
+    const draft = !(R.data && ((R.data.auto && R.data.auto.approved) || R.data.sharedAt || R.data.approvedAt));
+    const scoredIn = c => !!(R.data && Object.values(R.data.rows || {}).some(r => { const x = ((r || {}).cells || {})[c.id]; return x && (num(x.raw) != null || String(x.note || "").trim()); }));
+    if(draft) for(let i = out.length - 1; i >= 0; i--){ const c = out[i]; if(c.type !== "score" || typedIn(c) || scoredIn(c)) continue; const d = colDay(c); const w = d ? dayWeek(d) : null;
       if(w && w !== Number(R.week)){ out.splice(i, 1); n++; } }
     gradedActs().forEach(a => { const d = actDay(a); if(!isFinite(d) || dayWeek(d) !== Number(R.week)) return;
       const t = a.title.toLowerCase(); if(out.some(c => /^trainer:/i.test(c.src || "") && t.includes(String(c.src).slice(8).trim().toLowerCase()))) return;
@@ -165,6 +169,13 @@ async function loadWeek(){
   if(R.data) R.data.cols.forEach(c => { if(c.src) return; const k = Object.keys(KNOWN_SRC).find(x => String(c.label || "").toLowerCase().includes(x)); if(k && (KNOWN_SRC[k] === "skills") === (c.type === "notes")){ c.src = KNOWN_SRC[k]; named++; } });
   // (🔗 a report not approved yet gets the scorecards it doesn't have a column for yet: connectAll)
   // (every report, approved too: the day's deliverables and the scorecards follow what the trainees do)
+  // ♻ a column taken off before though its cells still hold scores (the scores stay in each trainee's row under the column's
+  // id): put back, named and sized from what its cells say they were filled from, so no score is lost from the report
+  if(R.data){ const have = new Set(R.data.cols.map(c => c.id)), lost = {};
+    Object.values(R.data.rows || {}).forEach(r => Object.entries((r || {}).cells || {}).forEach(([id, x]) => { if(!have.has(id) && x && (num(x.raw) != null || String(x.note || "").trim())) (lost[id] = lost[id] || []).push(x); }));
+    const back = Object.entries(lost).map(([id, xs]) => restoreCol(id, xs)).filter(Boolean);
+    if(back.length){ const at = Math.max(0, R.data.cols.findIndex(c => c.type === "score" && /^(compliance|links|overall|day:)/.test(c.src || "")));
+      R.data.cols.splice(at < 0 ? R.data.cols.length : at, 0, ...back); named++; } }
   if(R.data){ const before = JSON.stringify(R.data.cols.map(c => c.src + "|" + (c.period || ""))), cc = connectAll(R.data.cols);
     if(cc.added || JSON.stringify(cc.map(c => c.src + "|" + (c.period || ""))) !== before){ R.data.cols = cc.map(c => c.id ? c : Object.assign(c, {id: uid()})); named++; } }
   if(named) save();
@@ -175,6 +186,17 @@ async function loadWeek(){
   if(R.data && R.data.auto && !R.data.auto.approved && R.data.auto.state !== "done") setTimeout(() => { if(R.key === key) finishDraft(key); }, 0);
   // (an approved report too: its platform-filled cells keep following the scorecards — a trainer's typed ones never change)
   else if(R.data) setTimeout(() => { if(R.key === key) fillFromPortal(true); }, 0);
+}
+// (♻ a lost column back: from its cells' "why", the source they were filled from, else kept as the trainer's own column)
+const RESTORE = [[/reading task/i, "PI Reading Task", 40, "kc:Reading Task"], [/common terms/i, "Ass: Common Terms", 27, "drive:Common Terms"],
+  [/auto liability/i, "Ass: Auto Liability Insurance", 45, "drive:Auto Liability"], [/data extraction/i, "RC: Data Extraction", 125, ""],
+  [/reception mock call/i, "Reception Mock Calls", 5, "trainer:Reception Mock Call"]];
+function restoreCol(id, xs){
+  const why = xs.map(x => String(x.why || "")).join(" "), hit = RESTORE.find(([re]) => re.test(why));
+  if(hit) return {id, label: hit[1], sub: "", max: hit[2], type: "score", src: hit[3], period: "all"};
+  const t = /^([^:·]{3,80})[:·]/.exec(xs.map(x => String(x.why || "")).find(Boolean) || "");
+  const top = Math.max(5, ...xs.map(x => num(x.raw) || 0));
+  return {id, label: t ? t[1].trim() : "Restored scores", sub: "", max: top <= 5 ? 5 : top, type: "score", src: ""};
 }
 // a column's name → the platform's grade it is filled from (for reports whose columns were made before they had a source)
 const KNOWN_SRC = {"pi reading task": "kc:Reading Task", "common terms": "drive:Common Terms", "auto liability": "drive:Auto Liability",
