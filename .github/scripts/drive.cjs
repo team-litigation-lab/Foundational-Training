@@ -257,9 +257,9 @@ const failures = []; const fail = (m) => failures.push(m);
     // 🔄 the past training days: from when she registered to yesterday, each weekday without a compliance record gets one
     // (backfillCompliance, /api/compliance/backfill, and the end of every shift), marked backfilled; a tracker not checked
     // that day is "not checked", not 0
-    // (the past weekdays as the backfill counts them: from the registration's date, Pacific time, up to today, by calendar date)
+    // (the past training days as the backfill counts them (weekdays less the holidays): from the registration's date, Pacific time, up to today, by calendar date)
     { const back = new Date(Date.now() - 9 * 864e5), wk = [], today = TR.ptDate();
-      for (let t = Date.parse(TR.ptDate(back) + 'T12:00:00Z'); ; t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d >= today) break; if (TR.isWeekday(d)) wk.push(d); }
+      for (let t = Date.parse(TR.ptDate(back) + 'T12:00:00Z'); ; t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d >= today) break; if (TR.isTrainingDay(d)) wk.push(d); }
       const tr0 = JSON.parse(store.get('ft:trainee:' + id)); tr0.registeredAt = back.toISOString(); store.set('ft:trainee:' + id, JSON.stringify(tr0));
       // (a day worked out before the platform's own work counted, v1: worked out again; practice logged on the platform the
       // second day: 🖥 Platform 100%)
@@ -267,7 +267,7 @@ const failures = []; const fail = (m) => failures.push(m);
       store.set('ft:progress:' + id, JSON.stringify({ traineeId: id, data: { 'work-log': [{ at: wk[1] + 'T16:00:00Z', kind: 'lab', label: 'Intake Practice', score: 80 }] } }));
       store.set('ft:skills:' + id, JSON.stringify({ typing: [{ id: 'bt', at: new Date(wk[0] + 'T15:00:00Z').toISOString(), date: wk[0], slot: 'AM', net: 40, acc: 95 }], spelling: [] }));
       const bf = await call('/api/compliance/backfill', { ids: [id] }, admin);
-      if (!bf.body || !bf.body.ok || bf.body.filled[id] !== wk.length) fail(`the backfill didn't work out the ${wk.length} past weekdays: ${JSON.stringify(bf.body)}`);
+      if (!bf.body || !bf.body.ok || bf.body.filled[id] !== wk.length) fail(`the backfill didn't work out the ${wk.length} past training days: ${JSON.stringify(bf.body)}`);
       const c = JSON.parse(store.get('ft:trackerreview:' + id)).compliance || {}, c0 = c[wk[0]] || {};
       if (!c0.backfilled || !c0.tests || !c0.tests.AM || c0.parts.tracker !== null) fail(`a backfilled day isn't marked, misses its test, or counts an unchecked tracker as 0: ${JSON.stringify(c0)}`);
       if (!(c0.v >= 2)) fail(`a day worked out before the new rules wasn't worked out again: ${JSON.stringify(c0)}`);
@@ -285,7 +285,7 @@ const failures = []; const fail = (m) => failures.push(m);
       const before = (JSON.parse(store.get('ft:trackerreview:' + id)).compliance[w1] || {}).pct;
       if ((await call('/api/compliance/backfill', { ids: [id], redo: true }, trainee)).status !== 403) fail('a trainee could update all scores');
       const rd = await call('/api/compliance/backfill', { ids: [id], redo: true }, admin);
-      if (!rd.body || !rd.body.ok || rd.body.redone[id] !== wk.length + (TR.isWeekday(today) ? 1 : 0)) fail(`Update all scores didn't work out every training day: ${JSON.stringify(rd.body)}`);
+      if (!rd.body || !rd.body.ok || rd.body.redone[id] !== wk.length + (TR.isTrainingDay(today) ? 1 : 0)) fail(`Update all scores didn't work out every training day: ${JSON.stringify(rd.body)}`);
       const cRedo = JSON.parse(store.get('ft:trackerreview:' + id)).compliance[w1] || {};
       if (cRedo.parts.platform !== 100 || !(cRedo.platform || []).some(x => /Lesson 3 deck finished/.test(x)) || !(cRedo.platform || []).some(x => /Knowledge Check/.test(x))) fail(`a day's progress on the platform isn't counted: ${JSON.stringify(cRedo)}`);
       if (cRedo.parts.tracker !== 80 || !cRedo.backfilled || !(cRedo.pct > before)) fail(`Update all scores lost the day's tracker check or the backfilled mark, or the score didn't go up: ${JSON.stringify(cRedo)} (was ${before})`);

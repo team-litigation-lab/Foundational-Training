@@ -366,19 +366,23 @@ function batchStartDate(batch) {
 const batchStart = (rec) => batchStartDate(rec.batch) || (rec.registeredAt ? TR.ptDate(new Date(rec.registeredAt)) : "");
 function weekdaysSince(start, today, max = 120) {
   const out = [];
-  if (start) for (let t = Date.parse(start + "T12:00:00Z"); out.length < max; t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d > today) break; if (TR.isWeekday(d)) out.push(d); }
+  if (start) for (let t = Date.parse(start + "T12:00:00Z"); out.length < max; t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); if (d > today) break; if (TR.isTrainingDay(d)) out.push(d); }
   return out;
 }
-// 📅 the platform's training weeks, as index.html ftWeeks.range counts them: Week 1 from the batch's first day to the Sunday
-// after its first Friday with 3 training days or more; then Monday to Sunday. weekOf: the week a date falls in, 1 to 6.
+// 📅 the platform's training weeks, as index.html ftWeeks.range counts them: in TRAINING DAYS (Monday to Friday less the holidays,
+// js/ft-tracker-rules.js isTrainingDay): Week 1 the first 5, Week 2 the next 5, Week 3 the rest (Days 11–16); a week runs from its
+// first training day to the day before the next week's first. weekOf: the week a date falls in, 1 to 3.
 function weekRange(st, n) {
-  if (!st) return null; const DAY = 864e5, iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-  let t = Date.parse(st + "T00:00:00Z"), k = 0;
-  for (let i = 0; i < 14; i++, t += DAY) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5) k++; if (w === 5 && k >= 3) break; }
-  if (!(Number(n) > 1)) return [st, iso(t + 2 * DAY)];
-  const a = t + 3 * DAY + (Math.floor(Number(n)) - 2) * 7 * DAY; return [iso(a), iso(a + 6 * DAY)];
+  if (!st || !TR.trainingDate(st, 1)) return null; const DAY = 864e5, iso = (ms) => new Date(ms).toISOString().slice(0, 10), day = (k) => TR.trainingDate(st, k);
+  const m = Math.max(1, Math.min(3, Math.floor(Number(n) || 1))), a = m === 1 ? st : day(5 * (m - 1) + 1);
+  const end = m === 3 ? iso(Date.parse((day(16) || day(15)) + "T12:00:00Z") + 2 * DAY) : iso(Date.parse(day(5 * m + 1) + "T12:00:00Z") - DAY);
+  return [a, end];
 }
-function weekOf(st, d) { for (let n = 1; n <= 6; n++) { const r = weekRange(st, n); if (!r) return 1; if (d <= r[1]) return n; } return 6; }
+function weekOf(st, d) { for (let n = 1; n <= 3; n++) { const r = weekRange(st, n); if (!r) return 1; if (d <= r[1]) return n; } return 3; }
+// 📅 the trainers' holidays (🛡 Admin Master Control → 📅 Holidays, settings:holidays), read again every 5 minutes, so every
+// training-day count here skips them as the pages do
+let HOLS_AT = 0;
+async function loadHolidays(kv) { if (!kv || Date.now() - HOLS_AT < 5 * 60 * 1000) return; HOLS_AT = Date.now(); try { TR.setHolidays(JSON.parse((await kv.get("settings:holidays")) || "null")); } catch (e) { /* the federal holidays still stand */ } }
 // 📅 a date's training day (1 = the batch's first weekday) and what the Training Guide expects of it (FTDays, js/ft-day-activities.js),
 // with the recurring tests every day asks for
 // 🌱 trackerreview:<id> written back after a long read (Drive, the AI): the trainer's Professional Development &
@@ -387,7 +391,7 @@ async function putKeepPdp(kv, rk, cur) {
   try { const f = JSON.parse((await kv.get(rk)) || "null"); if (f && f.pdp && typeof f.pdp === "object") cur.pdp = f.pdp; else if (f && !f.pdp) delete cur.pdp; } catch (e) {}
   await kv.put(rk, JSON.stringify(cur));
 }
-function trainingDay(st, D) { let k = 0; if (st && st <= D) for (let t = Date.parse(st + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 60; t += 864e5) if (TR.isWeekday(new Date(t).toISOString().slice(0, 10))) k++; return k; }
+function trainingDay(st, D) { let k = 0; if (st && st <= D) for (let t = Date.parse(st + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 60; t += 864e5) if (TR.isTrainingDay(new Date(t).toISOString().slice(0, 10))) k++; return k; }
 function expectedFor(st, D) {
   const FD = globalThis.FTDays, k = trainingDay(st, D), items = FD && FD.items && k ? FD.items(k) : [];
   // (📒 the Monitoring Sheet only on a day the slides ask for an update — TR.monitorDue —, never as an every-day expectation)
@@ -2367,7 +2371,7 @@ async function runTrackerChecks(env, opts) {
   const kv = kvOf(env);
   const o = opts || {};
   const D = o.date || TR.ptDate();
-  if (!o.force && !TR.isWeekday(D)) return { date: D, skipped: "weekend", checked: 0 };
+  if (!o.force && !TR.isTrainingDay(D)) return { date: D, skipped: "not a training day", checked: 0 };
   const criteria = await criteriaOf(kv);
   const voice = await voiceOf(kv);
   const keys = o.id ? [`tracker:${o.id}`] : await listAll(env, "tracker:");
@@ -2446,7 +2450,7 @@ async function backfillCompliance(env, id, o = {}) {
   let first = "", seen1 = !batchStartDate(rec.batch);
   for (let t = Date.parse(start + "T12:00:00Z"); want.length < (o.max || 10); t += 864e5) {
     const d = new Date(t).toISOString().slice(0, 10); if (d >= today) break;
-    if (!TR.isWeekday(d)) continue; const d1 = !seen1; if (d1) { seen1 = true; first = d; }
+    if (!TR.isTrainingDay(d)) continue; const d1 = !seen1; if (d1) { seen1 = true; first = d; }
     if (!have[d] || !(have[d].v >= 2) || unfinished(have[d], d) || (d1 && !(have[d].day1v >= 2))) want.push(d);
   }
   if (!want.length) return 0;
@@ -2877,7 +2881,7 @@ async function dailyCompliance(env, id, D, o = {}) {
   let instr = wasI || null;
   if (!over || !wasI || wasI.v !== 2 || o.raise) instr = instrOf(D, wasI && wasI.links) || wasI || null;
   // (the past days this trainee has no mark for yet — checked before it was kept — get theirs from what is on record for them)
-  Object.entries(cur.compliance || {}).forEach(([Dx, x]) => { if (!x || x.day1 || Dx === D || Dx >= todayPT || !TR.isWeekday(Dx) || (x.instr && x.instr.v === 2)) return;
+  Object.entries(cur.compliance || {}).forEach(([Dx, x]) => { if (!x || x.day1 || Dx === D || Dx >= todayPT || !TR.isTrainingDay(Dx) || (x.instr && x.instr.v === 2)) return;
     const I = instrOf(Dx, x.instr && x.instr.links); if (!I) return; x.instr = I; x.parts = x.parts || {};
     // (📤 into its Day's outputs: the hand-in half kept as it was, outputsWork)
     if (typeof x.parts.outputs === "number") { x.outputsWork = typeof x.outputsWork === "number" ? x.outputsWork : x.parts.outputs; x.parts.outputs = outputsOf(x.outputsWork, I.pct); }
@@ -2926,7 +2930,7 @@ async function dailyCompliance(env, id, D, o = {}) {
   // in — an assessment, an answer sheet, an activity or exercise, homework for the Assessments/Activities folder — and the
   // Platform only on a day with work on the platform; the Typing & Spelling Tests and the EOD are every day's)
   { const st1 = batchStartDate(rec.batch) || (drive && drive.startDate) || "";
-    if (st1 && D >= st1) { let k = 0; for (let t = Date.parse(st1 + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 40; t += 864e5) if (TR.isWeekday(new Date(t).toISOString().slice(0, 10))) k++;
+    if (st1 && D >= st1) { let k = 0; for (let t = Date.parse(st1 + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 40; t += 864e5) if (TR.isTrainingDay(new Date(t).toISOString().slice(0, 10))) k++;
       const FD = globalThis.FTDays, dd = FD && FD.of ? FD.of(k) : null;
       if (dd) { const its = (dd.items || []).filter((x) => !/^(Typing Test|Spelling Test|Free Communication)/.test(x.t || ""));
         const handIn = its.some((x) => x.at === "drive" || x.assess || (x.at === "gc" && !/Metrics/i.test(x.t || "")) || (x.at === "offline" && /folder|upload|submit/i.test(x.t || "")));
@@ -2946,7 +2950,7 @@ async function dailyCompliance(env, id, D, o = {}) {
   // day1Parts to show; the parts are left out and the day's % is null, so no average counts it — index.html ftDay1 the same)
   let day1Parts = null, isDay1 = false;
   { const st1 = batchStartDate(rec.batch) || (drive && drive.startDate) || "";
-    if (st1 && D >= st1) { let k = 0; for (let t = Date.parse(st1 + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 3; t += 864e5) if (TR.isWeekday(new Date(t).toISOString().slice(0, 10))) k++;
+    if (st1 && D >= st1) { let k = 0; for (let t = Date.parse(st1 + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && k < 3; t += 864e5) if (TR.isTrainingDay(new Date(t).toISOString().slice(0, 10))) k++;
       // (📅 no longer held back: Day 1 counts like any day, by the day's own input — day1Parts stays null)
       if (k === 1) isDay1 = true;
       if (k === 1 && DAY1_HELD) { day1Parts = Object.assign({}, parts); for (const key of Object.keys(parts)) parts[key] = null; } } }
@@ -3078,10 +3082,11 @@ export default {
     } catch (e) { /* an email that can't be read is dropped quietly */ }
   },
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runTrackerChecks(env, {}));
+    HOLS_AT = 0; ctx.waitUntil(loadHolidays(kvOf(env)).then(() => runTrackerChecks(env, {})));
   },
   async fetch(request, env, ctx) {
     const kv = kvOf(env);
+    await loadHolidays(kv);
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -3644,7 +3649,7 @@ export default {
         const b = await request.json().catch(() => ({}));
         const id = String(b.id || "").slice(0, 100); if (!id) return json({ error: "Missing trainee" }, 400);
         const D = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? String(b.date) : TR.ptDate();
-        if (D > TR.ptDate() || !TR.isWeekday(D)) return json({ error: "Pick a training day (a weekday, today or before)." }, 400);
+        if (D > TR.ptDate() || !TR.isTrainingDay(D)) return json({ error: "Pick a training day (a weekday that isn’t a holiday, today or before)." }, 400);
         try {
           const kv = kvOf(env), rk = `trackerreview:${id}`;
           if (b.off) { const cur = JSON.parse((await kv.get(rk)) || "null") || { days: {} }; if (cur.tamGrades) delete cur.tamGrades[D]; await kv.put(rk, JSON.stringify(cur)); }
@@ -3676,7 +3681,7 @@ export default {
         if (tok.role !== "a") return json({ error: "Not allowed" }, 403);
         const b = await request.json().catch(() => ({}));
         const ids = (Array.isArray(b.ids) ? b.ids : []).map((x) => String(x || "").slice(0, 100)).filter(Boolean).slice(0, 40), D = TR.ptDate(), out = {};
-        if (!TR.isWeekday(D)) return json({ ok: true, date: D, skipped: "weekend" });
+        if (!TR.isTrainingDay(D)) return json({ ok: true, date: D, skipped: "not a training day" });
         // (⚡ a day checked in the last 10 minutes isn't worked out again; the rest 5 at a time, not one after another)
         const fresh = async (id) => { try { const c = ((JSON.parse((await kv.get(`trackerreview:${id}`)) || "null") || {}).compliance || {})[D]; return c && c.checkedAt && Date.now() - Date.parse(c.checkedAt) < 10 * 60 * 1000 ? c : null; } catch (e) { return null; } };
         const one = async (id) => { const f = await fresh(id); if (f) { out[id] = f.pct; return; } try { const c = await dailyCompliance(env, id, D); out[id] = c ? c.pct : null; } catch (e) { out[id] = null; } };
@@ -3722,7 +3727,7 @@ export default {
         const b = await request.json().catch(() => ({}));
         const id = String(b.id || "").slice(0, 100), D = String(b.date || "").slice(0, 10);
         if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(D)) return json({ error: "Missing trainee or date" }, 400);
-        if (D > TR.ptDate() || !TR.isWeekday(D)) return json({ error: "Pick a training day (a weekday, today or before)." }, 400);
+        if (D > TR.ptDate() || !TR.isTrainingDay(D)) return json({ error: "Pick a training day (a weekday that isn’t a holiday, today or before)." }, 400);
         const kv = kvOf(env), rk = `trackerreview:${id}`, cur = JSON.parse((await kv.get(rk)) || "null") || { days: {} };
         const sc = b.score == null || b.score === "" ? null : Number(b.score);
         if (sc != null && !(isFinite(sc) && sc >= 0 && sc <= 100)) return json({ error: "The score is 0 to 100." }, 400);
@@ -3847,7 +3852,7 @@ export default {
         // (and the day's compliance, with the new checks in: dailyCompliance — a training day only, never a weekend; and also for a
         // trainee with no Task Tracker or Monitoring Sheet linked, whose tests, EOD and work still count)
         const cD = b.date && /^\d{4}-\d\d-\d\d$/.test(b.date) ? b.date : TR.ptDate();
-        if (TR.isWeekday(cD)) { try { await dailyCompliance(env, id, cD); } catch (e) { /* the checks above still stand */ } }
+        if (TR.isTrainingDay(cD)) { try { await dailyCompliance(env, id, cD); } catch (e) { /* the checks above still stand */ } }
         if (!r) return json({ error: "Save your Google Drive links first.", code: "no-links" }, 400);
         if (tok.role !== "a") { const cur = JSON.parse((await kv.get(`trackerreview:${id}`)) || "{}"); cur.selfCheckAt = new Date().toISOString(); await kv.put(`trackerreview:${id}`, JSON.stringify(cur)); }
         return json({ ok: true, result: r, review: JSON.parse((await kv.get(`trackerreview:${id}`)) || "null") });
