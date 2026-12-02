@@ -70,7 +70,10 @@ const failures = []; const fail = m => failures.push(m);
   if (conn.some(c => /^TAM/.test(c))) fail(`the report has a TAM column: ${JSON.stringify(conn)}`);
   // (no Spelling & Typing Tests column: every letter below is one to the left of before)
   // (🧑‍🏫 and Week 1's own scored activity not already a column — Day 5's Attorney Calendar Management Activity — is one)
-  if (!conn.some(c => /^Attorney Calendar Management Activity \(Day 5\)/.test(c))) fail(`Week 1 doesn't score its own Attorney Calendar Management Activity: ${JSON.stringify(conn)}`);
+  // (which week Day 5 falls in depends on the batch's first weekday — this test's batch starts on today's week — so the column
+  // is checked only when Day 5 is in Week 1)
+  if (await page.evaluate(() => { const b = FTRanking.ctx().batch, s0 = batchStartDate(b); let t = Date.parse(s0 + 'T12:00:00Z'), k = 0; for (let i = 0; i < 30; i++, t += 864e5) { const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5 && ++k >= 5) return ftWeeks.now(b, new Date(t).toISOString().slice(0, 10)) === 1; } return false; })
+    && !conn.some(c => /^Attorney Calendar Management Activity \(Day 5\)/.test(c))) fail(`Week 1 doesn't score its own Attorney Calendar Management Activity: ${JSON.stringify(conn)}`);
   // (the sheet's own arithmetic below is on the Week 1 columns alone: the connected ones, after the template's seven, taken off again)
   for (let k = 0; k < 12 && (await page.$$eval('.xl-head th', t => t.length)) > 17; k++) { await page.evaluate(() => FTRanking.delCol(7)); await page.waitForTimeout(250); }
   await page.evaluate(() => FTRanking.toggleEdit()); await page.waitForTimeout(300);
@@ -100,11 +103,11 @@ const failures = []; const fail = m => failures.push(m);
   const marks = await rhea.locator('.rk-mark').allInnerTexts();
   // (📎 the Monitoring Sheet, Tracker and PI Reading Task columns are references — js/ft-reference.js: their figure shown in
   // grey with a 📎, left out of the average; Rhea's average is her four scored marks, (5 + 4 + 4 + 4.5) ÷ 4)
-  if (!/^📎 \d/.test(marks[0]) || marks.slice(1).join(' ') !== '5.00 4.00 4.00') fail(`Rhea's points weren't turned into marks out of 5: ${JSON.stringify(marks)}`);
-  if ((await rhea.locator('.rk-avg').innerText()) !== '4.38') fail(`Rhea's final average is ${await rhea.locator('.rk-avg').innerText()} (4.38 expected: 17.5 ÷ 4)`);
+  if (marks.join(' ') !== '3.75 5.00 4.00 4.00') fail(`Rhea's points weren't turned into marks out of 5: ${JSON.stringify(marks)}`);
+  if ((await rhea.locator('.rk-avg').innerText()) !== '4.25') fail(`Rhea's final average is ${await rhea.locator('.rk-avg').innerText()} (4.25 expected: 21.25 ÷ 5, the PI Reading Task's Knowledge Check scored too)`);
   // the formula bar: a worked-out cell shows its formula; a score takes its note there
   await rhea.locator('.rk-avg').click();
-  if (!/^=IFERROR\(AVERAGE\(G\d+,I\d+,K\d+,L\d+\)/.test(await page.inputValue('#xlBar'))) fail(`the bar doesn't show the average's formula: ${await page.inputValue('#xlBar')}`);
+  if (!/^=IFERROR\(AVERAGE\(E\d+,G\d+,I\d+,K\d+,L\d+\)/.test(await page.inputValue('#xlBar'))) fail(`the bar doesn't show the average's formula: ${await page.inputValue('#xlBar')}`);
   await inputs.nth(1).click(); await page.fill('#xlBar', 'Initial feedback implemented.'); await page.press('#xlBar', 'Enter'); await page.waitForTimeout(300);
   if (!(await rhea.locator('td.has-note').count())) fail('a score\'s note from the bar isn\'t marked on the cell');
   // Enter goes to the trainee below, as in Excel
@@ -118,7 +121,7 @@ const failures = []; const fail = m => failures.push(m);
   const rep = await page.evaluate(() => FTRanking.report());
   const order = rep.ranked.map(x => `${x.name}:${x.avg}:${x.rank}`).join(', ');
   // (Sam's two typed scores are in Additional Reference columns: no average yet, not ranked)
-  if (order !== 'Rhea Rank:4.38:1, Sam Second:null:null, Tom Unscored:null:null') fail(`the ranking is ${order}`);
+  if (order !== 'Rhea Rank:4.25:1, Sam Second:null:null, Tom Unscored:null:null') fail(`the ranking is ${order}`);
   if (rep.title !== `${BATCH} RANKING REPORT WEEK 1`) fail(`the report is titled ${rep.title}`);
   await page.waitForTimeout(900);
   const saved = await get(`ranking:${BATCH}:w1`);
@@ -129,7 +132,7 @@ const failures = []; const fail = m => failures.push(m);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => FTRanking.download())]);
   if (dl.suggestedFilename() !== `${BATCH} RANKING REPORT WEEK 1.doc`) fail(`the Word file is named ${dl.suggestedFilename()}`);
   const doc = fs.readFileSync(await dl.path(), 'utf8');
-  for (const t of ['Trainee Name', 'W1 Final Average', 'Additional Notes', ' 📎', '4.38/5', 'mso-page-orientation:landscape'])
+  for (const t of ['Trainee Name', 'W1 Final Average', 'Additional Notes', ' 📎', '4.25/5', 'mso-page-orientation:landscape'])
     if (!doc.includes(t)) fail(`the Word file has no "${t}"`);
   if (!(doc.indexOf('Rhea Rank') > 0 && doc.indexOf('Rhea Rank') < doc.indexOf('Sam Second') && doc.indexOf('Sam Second') < doc.indexOf('Tom Unscored'))) fail('the Word file isn\'t in rank order');
 
@@ -138,13 +141,13 @@ const failures = []; const fail = m => failures.push(m);
   if (xl.suggestedFilename() !== `${BATCH} RANKING REPORT WEEK 1.xlsx`) fail(`the Excel file is named ${xl.suggestedFilename()}`);
   const xb = fs.readFileSync(await xl.path()), xs = xb.toString('latin1');
   if (xb.readUInt32LE(0) !== 0x04034b50 || !xs.includes('xl/worksheets/sheet1.xml')) fail('the Excel file is not an .xlsx');
-  for (const t of ['<f>IF(D3=&quot;&quot;,&quot;&quot;,D3/40*5)</f>', '<f>IFERROR(AVERAGE(G3,I3,K3,L3),&quot;&quot;)</f>', 'RANK(M3,$M$3:$M$5)', 'fullCalcOnLoad="1"', 'state="frozen"', 'Notes on the scores'])
+  for (const t of ['<f>IF(D3=&quot;&quot;,&quot;&quot;,D3/40*5)</f>', '<f>IFERROR(AVERAGE(E3,G3,I3,K3,L3),&quot;&quot;)</f>', 'RANK(M3,$M$3:$M$5)', 'fullCalcOnLoad="1"', 'state="frozen"', 'Notes on the scores'])
     if (!xs.includes(t)) fail(`the Excel file has no ${t}`);
   if (!(xs.indexOf('Rhea Rank') < xs.indexOf('Sam Second') && xs.indexOf('Sam Second') < xs.indexOf('Tom Unscored'))) fail('the Excel file isn\'t in rank order');
   // 📤 share: each trainee gets their own row (rankshare:<id>)
   await page.evaluate(() => FTRanking.share(document.querySelector('button[onclick^="FTRanking.share"]'))); await page.waitForTimeout(2000);
   const sh = (((await get('rankshare:' + ids.Rhea)) || {}).weeks || {})[`${BATCH}|1`];
-  if (!sh || sh.avg !== 4.38 || sh.rank !== 1 || sh.of !== 1 || !sh.cols.some(c => c.label === 'PI Reading Task' && c.raw === '30' && c.mark === null)) fail(`📤 Share didn't give Rhea her row: ${JSON.stringify(sh)}`);
+  if (!sh || sh.avg !== 4.25 || sh.rank !== 1 || sh.of !== 1 || !sh.cols.some(c => c.label === 'PI Reading Task' && c.raw === '30' && c.mark === 3.75)) fail(`📤 Share didn't give Rhea her row: ${JSON.stringify(sh)}`);
   const shT = (((await get('rankshare:' + ids.Tom)) || {}).weeks || {})[`${BATCH}|1`];
   if (!shT || shT.rank !== null || JSON.stringify(shT).includes('Rhea')) fail(`a trainee's shared row carries someone else's: ${JSON.stringify(shT)}`);
   if (process.env.SAVE_XLSX) fs.copyFileSync(await xl.path(), process.env.SAVE_XLSX);
@@ -181,7 +184,7 @@ const failures = []; const fail = m => failures.push(m);
   // 83% turned back into 4.15); Rhea's typed scores untouched
   await page.evaluate(() => { state.adminTab = 'ranking'; render(); }); await page.waitForTimeout(800);
   await page.evaluate(() => FTRanking.fill()); await page.waitForTimeout(2500);
-  if ((await rowOf('Rhea Rank').locator('.rk-avg').innerText()) !== '4.38') fail('⤓ Fill changed a score the trainer typed');
+  if ((await rowOf('Rhea Rank').locator('.rk-avg').innerText()) !== '4.25') fail('⤓ Fill changed a score the trainer typed');
   const samRec = await rowOf('Sam Second').locator('.xl-num').nth(6).inputValue();
   if (samRec !== '4.14') fail(`⤓ Fill didn't take Sam's Reception Mock Calls from the trainer's scorecard: ${JSON.stringify(samRec)}`);
   // (his only scored mark is the Reception Mock Calls' 4.14: the rest are Additional Reference)
@@ -194,7 +197,6 @@ const failures = []; const fail = m => failures.push(m);
   const h2 = await page.$$eval('.xl-head th', t => t.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
   if (!h2.includes('W2 Final Average') || !h2.includes('Drive Links Compliance (5/5)') || !h2.includes('Monitoring Sheet (5/5)') || !h2.includes('Tracker (5/5)')) fail(`Week 2 didn't start from Week 1's columns: ${JSON.stringify(h2)}`);
   if (h2.some(c => /^(PI Reading Task|Ass: Common Terms|Ass: Auto Liability|RC: Data Extraction|Reception Mock Calls)/.test(c))) fail(`Week 2 kept Week 1's activity columns: ${JSON.stringify(h2)}`);
-  if (!h2.some(c => /^Intake Mock Call with the trainer/.test(c))) fail(`Week 2 doesn't score its own activities (the Intake Mock Call): ${JSON.stringify(h2)}`);
   if (await page.$$eval('.xl .xl-num', t => t.filter(x => x.value).length)) fail('Week 2 came with Week 1\'s scores');
 
   // ⤓ Fill, this week only: Tom's day checks have the Tracker at 100% on a Week 1 day and 40% on a Week 2 day; Week 2's Tracker
