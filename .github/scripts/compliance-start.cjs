@@ -19,13 +19,15 @@ const failures = []; const fail = (m) => failures.push(m);
     const put = (k, v) => store.set('ft:' + k, JSON.stringify(v));
     const get = (k) => JSON.parse(store.get('ft:' + k) || 'null') || {};
     const doc = (s) => 'https://docs.google.com/document/d/' + (s + 'x'.repeat(30)).slice(0, 28) + '/edit';
-    // B100526: the batch began Monday 5 October 2026; Friday 16 October is its 9th training day (Monday 12 October, Columbus Day, is a holiday) (Intake Training done: the Monitoring Sheet is due)
+    // B100526: the batch began Monday 5 October 2026; its 9th training day (Intake Training done: the Monitoring Sheet is due) is worked
+    // out as the platform counts training days — Monday to Friday less the holidays: Columbus Day, 12 October, is one, so Day 9 is Friday 16 October
+    const D9 = TR.trainingDate('2026-10-05', 9);
     const ana = 'ana-cruz--b100526', ben = 'ben-diaz--b100526', cara = 'cara-gomez--b300926';
     put('trainee:' + ana, { id: ana, name: 'Ana Cruz', batch: 'B100526', approved: true });
     put('trainee:' + ben, { id: ben, name: 'Ben Diaz', batch: 'B100526', approved: true });
     put('trainee:' + cara, { id: cara, name: 'Cara Gomez', batch: 'B300926', approved: true });
     // (Ana saved her links on Day 9: her start date is that day, not the batch's)
-    put('drive:' + ana, { monitor: doc('anaMonitor'), startDate: '2026-10-16' });
+    put('drive:' + ana, { monitor: doc('anaMonitor'), startDate: D9 });
     put('drive:' + ben, { monitor: doc('benMonitor'), startDate: '2026-10-05' });
     globalThis.fetch = async (url) => {
         const u = String(url);
@@ -38,7 +40,7 @@ const failures = []; const fail = (m) => failures.push(m);
         return { status: res.status, body: await res.json().catch(() => null) };
     };
     const admin = (await call('/api/auth/admin', { passphrase: 'ci-pass' })).body.token;
-    const D = '2026-10-16';
+    const D = D9;
 
     // 1. Ben's Monitoring Sheet couldn't be read just now: not checked, not 0
     await call('/api/drive/check', { id: ben, date: D, ai: false }, admin);

@@ -41,6 +41,8 @@ async function open(browser, viewport, admin) {
     const page = await context.newPage();
     page.on('pageerror', e => fail(`${viewport.width}px: page error: ${e.message}`));
     await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/jspdf\/4\.2\.1\/jspdf\.umd\.min\.js/, r => r.fulfill({ contentType: 'text/javascript', body: JSPDF }));
+    // the Portal's 🔄 refresh script (lsh-refresh.js) answered offline, as the rest of the Portal is below
+    await page.route('https://cm-training-activity.pages.dev/lsh-refresh.js', r => r.fulfill({ contentType: 'text/javascript', body: '' }));
     await page.route(/\/version$/, r => r.fulfill({ contentType: 'text/plain', body: `Portal build deployed: test\nDeployment: ${deployment}\n` }));
     await page.goto(BASE, { waitUntil: 'load' }); await page.waitForTimeout(800);
     await signIn(page, 'Blue', admin ? 'Trainer' : 'Print', 'B100926'); await page.waitForTimeout(1200);
@@ -155,8 +157,9 @@ async function walk(page, label) {
     // Every blueprint link leads to the Portal's 🧭 Blueprint page: the old #/blueprint address forwards there
     // and opens no deck here. The Portal is stubbed so the test stays offline.
     const PORTAL_BP = 'https://cm-training-activity.pages.dev/blueprint';
-    await page.route('https://cm-training-activity.pages.dev/**', (route) =>
-        route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Portal Blueprint</title>' }));
+    await page.route('https://cm-training-activity.pages.dev/**', (route) => route.request().url().endsWith('/lsh-refresh.js')
+        ? route.fulfill({ contentType: 'text/javascript', body: '' })   // (the Portal's 🔄 refresh script, still a script)
+        : route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Portal Blueprint</title>' }));
     await page.evaluate(() => { location.hash = '#/blueprint'; });
     await page.waitForURL(PORTAL_BP, { timeout: 5000 }).catch(() => {});
     if (page.url() !== PORTAL_BP) fail(`#/blueprint should forward to the Portal's Blueprint page; it stayed on ${page.url()}`);

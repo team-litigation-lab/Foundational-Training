@@ -13630,7 +13630,7 @@ window.refreshAdminData = refreshAdminData;
    that was clicked, and any failure is shown on screen instead of
    disappearing silently in the browser console.
    ============================================================ */
-var APP_BUILD = "ft-2026.12.02-dd3a37dc";
+var APP_BUILD = "ft-2026.12.02-1b7556d7";
 console.info("LSH EA/PA portal build", APP_BUILD);
 let busyDepth = 0;
 function showActionError(e, label){
@@ -13692,7 +13692,7 @@ window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message &&
 <script src="/js/ft-score-recover.js?v=155809c37c"></script>
 <script src="/js/ft-holidays.js?v=ea1a54a8c3"></script>
 <script src="/js/ft-utilization.js?v=353cd7b5e9"></script>
-<script src="/js/ft-ranking.js?v=20e939f85c"></script>
+<script src="/js/ft-ranking.js?v=b978c4b830"></script>
 <script src="/js/ft-ranking-summary.js?v=d4a9251585"></script>
 <script src="/js/ft-overall.js?v=e1c701131a"></script>
 <script src="/js/ft-batch-sheet.js?v=b04643c3e9"></script>
@@ -13706,7 +13706,7 @@ window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message &&
 <script src="/js/ft-listening.js?v=727bd0a1a1"></script>
 <script src="/js/ft-todo.js?v=dc1a7e6767"></script>
 <script src="/js/ft-next-step.js?v=70c138162b"></script>
-<script src="/js/ft-day-decks.js?v=7f2b14c0b3"></script>
+<script src="/js/ft-day-decks.js?v=33006006d2"></script>
 <script src="/js/ft-deck-motion.js?v=b320f9fe11"></script>
 <script src="/js/ft-checkin.js?v=c334f24366"></script>
 <script src="/js/ft-lor-data.js?v=61d68793de"></script>
@@ -13762,5 +13762,7 @@ window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message &&
 <script src="/js/ft-lab-route.js?v=9b244af5a3"></script>
 <!-- 🗓 the Attorney Calendar Management Activity, its own page: its cards beside the Portal's calendar, its score coming in (js/ft-calactivity.js) -->
 <script src="/js/ft-calactivity.js?v=476f864e88"></script>
+    <!-- 🔄 Refresh everyone's Portal and programs: this page reloads the latest version when an LSH admin presses it in the Portal -->
+    <script src="https://cm-training-activity.pages.dev/lsh-refresh.js" defer></script>
 </body>
 </html>
