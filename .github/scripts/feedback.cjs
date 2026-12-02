@@ -76,8 +76,8 @@ if (!/trainerfb:\$\{id\}/.test(owned) || !/rankshare:\$\{id\}/.test(owned)) fail
   await page.evaluate(() => { state.adminData = null; }); await page.evaluate(k => FTFeedback.act('m|kc-' + k), kl); await page.waitForTimeout(500);
   await page.click('.tfb-tbl tbody tr:has-text("Fey")'); await page.waitForTimeout(2000);
   const kw = await page.evaluate(() => (document.querySelector('.tfb-panel') || {}).innerText || '');
-  // (📎 a Knowledge Check is Additional Reference: recorded as done, with no score)
-  if (!/What the platform recorded/i.test(kw) || !/📎 done, not scored/.test(kw) || /85%/.test(kw)) fail(`a Knowledge Check isn't shown for the feedback as recorded Additional Reference: ${kw.slice(0, 300)}`);
+  // (✍️ a Knowledge Check is scored — the curriculum's assessment after each lesson and breakout: recorded with its score)
+  if (!/What the platform recorded/i.test(kw) || /📎 done, not scored/.test(kw) || !/85%/.test(kw)) fail(`a Knowledge Check isn't shown for the feedback with its score: ${kw.slice(0, 300)}`);
   await page.evaluate(() => { FTFeedback.close(); FTFeedback.act(''); FTFeedback.status('todo'); }); await page.waitForTimeout(300);
   // the guide: read when opened, nothing in it runs
   await page.click('.tfb-tbl tbody tr:has-text("Sending the MedLOR")'); await page.waitForTimeout(1500);

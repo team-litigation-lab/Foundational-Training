@@ -308,8 +308,8 @@ const failures = []; const fail = m => failures.push(m);
   if (dd.head.length !== 7 + await page.evaluate(() => FTDays.DAYS.length) || dd.head[7] !== 'Day 1' || dd.head[1] !== 'Average score' || dd.head[2] !== 'Days complete' || JSON.stringify(dd.head.slice(3, 7)) !== JSON.stringify(['✍️ Knowledge Checks', '🛠 Practice', '🎙 Mock Calls & Demos', '🏫 Classroom & outputs'])) fail(`📅 Day by Day's columns: ${dd.head.slice(0, 8)}`);
   const adaKinds = dd.rows.find(r => /Ada/.test(r[0]));
   // (scores, not counts: Ada's Knowledge Check 90%; her Reception Mock Call, scored 76% by the trainer)
-  // (📎 the Knowledge Checks column counts what is done, with no score; the mock call keeps its score)
-  if (!adaKinds || !/done/.test(adaKinds[3]) || /%/.test(adaKinds[3]) || !/^\d+%$/.test(adaKinds[5]) || !/^\d+%$/.test(adaKinds[1])) fail(`Ada's average / Knowledge Checks / Mock Calls & Demos across the days: ${adaKinds && adaKinds.slice(1, 7)}`);
+  // (✍️ the Knowledge Checks column is scored — Ada's 90% — as the mock call keeps its score)
+  if (!adaKinds || !/^\d+%$/.test(adaKinds[3]) || !/^\d+%$/.test(adaKinds[5]) || !/^\d+%$/.test(adaKinds[1])) fail(`Ada's average / Knowledge Checks / Mock Calls & Demos across the days: ${adaKinds && adaKinds.slice(1, 7)}`);
   // (no ✅ Checklist panel under the table any more; a trainer's tick, saved as before, still counts in the day)
   if (await page.$('#bs-days .bs-ck, .bs-ck-who select[onchange*="ckWho"]')) fail('the ✅ Checklist panel is still under 📅 Day by Day');
   // (a classroom activity the trainer ticks — at: "gc", scored by being done: Day 1's breakout handout; the Exercises are off
@@ -321,8 +321,8 @@ const failures = []; const fail = m => failures.push(m);
   const dc = await get('daycheck:' + ids.Ada);
   if (!dc || !dc.items || !dc.items['1|' + roomT] || !dc.items['1|' + roomT].done) fail(`a trainer's tick wasn't saved: ${JSON.stringify(dc)}`);
   const d1 = (await page.evaluate(() => FTBatchSheet.tables().find(t => t.id === 'days').rows.find(r => /Ada/.test(r[0].v))))[7];
-  // (📎 Day 1 has nothing the guide scores — its Process Questions are Additional Reference — so it counts its ticks, with no score)
-  if (/Process Questions 90%/.test(d1.f) || !/ [2-9]\d* of \d+ done/.test(d1.f)) fail(`Ada's Day 1 isn't her score with the ticks counted: ${d1.v} · ${d1.f}`);
+  // (✍️ Day 1's Process Questions — its Knowledge Check — are scored: the day's score is theirs, and the trainer's tick counts as done)
+  if (!/Process Questions 90%/.test(d1.f) || !/ [2-9]\d* of \d+ done/.test(d1.f)) fail(`Ada's Day 1 isn't her score with the ticks counted: ${d1.v} · ${d1.f}`);
 
   // (no 📘 Process Guide among the days' scored activities: the trainee builds it, it isn't scored)
   if (await page.evaluate(() => FTBatchSheet.tables().find(t => t.id === 'days').rows.some(r => r.some(c => /Process Guide/.test((c && c.f) || ''))))) fail('a 📘 Process Guide is still on the scorecards');

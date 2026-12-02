@@ -15,9 +15,9 @@ const failures = []; const fail = (m) => failures.push(m);
   try {
     await page.goto(BASE); await page.waitForFunction(() => typeof FTBatchSheet === 'object', null, { timeout: 20000 });
     const K = 'valeria-sarti--b103026', F = 'valeria-sarti--b110226';
-    await put('trainee:' + K, { id: K, name: 'Valeria Sarti', batch: 'B103026', approved: true, registeredAt: '2026-10-30T12:00:00Z', dayProgress: { 1: { done: true, score: 80 }, 2: { done: true, score: 85 } } });
-    await put('trainee:' + F, { id: F, name: 'Valeria Sarti', batch: 'B110226', approved: true, registeredAt: '2026-11-02T12:00:00Z', dayProgress: { 3: { done: true, score: 90 } } });
-    await put('trainee:tia-other--b103026', { id: 'tia-other--b103026', name: 'Tia Other', batch: 'B103026', approved: true, registeredAt: '2026-10-30T12:00:00Z' });
+    await put('trainee:' + K, { id: K, name: 'Valeria Sarti', batch: 'B103026', approved: true, registeredAt: new Date(Date.now() - 6 * 864e5).toISOString(), dayProgress: { 1: { done: true, score: 80 }, 2: { done: true, score: 85 } } });
+    await put('trainee:' + F, { id: F, name: 'Valeria Sarti', batch: 'B110226', approved: true, registeredAt: new Date(Date.now() - 3 * 864e5).toISOString(), dayProgress: { 3: { done: true, score: 90 } } });
+    await put('trainee:tia-other--b103026', { id: 'tia-other--b103026', name: 'Tia Other', batch: 'B103026', approved: true, registeredAt: new Date(Date.now() - 6 * 864e5).toISOString() });
     await put('progress:' + F, { data: { 'work-log': [{ at: '2026-11-03T10:00:00Z', kind: 'lab', label: 'from the faulty account' }] } });
     await page.evaluate(() => { state.isAdmin = true; state.adminData = null; state.adminTab = 'batchsheet'; goto('admin'); });
     await page.waitForTimeout(1500);
