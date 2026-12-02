@@ -2938,6 +2938,10 @@ html body #bs-scores .bs-wrap{background:#fff;border-color:rgba(255,255,255,.35)
 .bs-pt-pop{position:absolute;top:calc(100% + 12px);left:50%;transform:translate(-50%, 6px);width:max-content;min-width:300px;max-width:440px;padding:16px 18px 14px;border-radius:16px;background:linear-gradient(160deg,#1B2452,#27418F);border:1px solid rgba(240,192,138,.6);border-top:4px solid #F0C08A;box-shadow:0 22px 48px rgba(10,14,40,.45);color:#fff;text-align:left;font:600 15.5px/1.45 Arial,sans-serif;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s ease, transform .15s ease;z-index:50;}
 .bs-pt-pop::before{content:"";position:absolute;top:-11px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom-color:#F0C08A;border-top:0;}
 .bs-pt-k:hover .bs-pt-pop, .bs-pt-k:focus .bs-pt-pop{opacity:1;visibility:visible;transform:translate(-50%, 0);}
+/* (the pop-up over the sticky section bar under the banner, bs-pt-jump: the score box and its banner are lifted above it while it
+   shows, or the bar covers the pop-up's top) */
+.bs-pt-k:hover, .bs-pt-k:focus, .bs-pt-k:focus-within{z-index:60;}
+.bs-pt-h:has(.bs-pt-k:hover, .bs-pt-k:focus, .bs-pt-k:focus-within){position:relative;z-index:40;}
 .bs-pt-pop-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.18);}
 .bs-pt-pop-h span{font:800 13px Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#F0C08A;}
 .bs-pt-pop-h b{font-size:34px !important;color:#fff !important;font-weight:900;}
