@@ -468,7 +468,7 @@ const SLIDES = [
       {h:"Your Assessment and Activities Folder", steps:["Save your daily outputs here."]},
       {h:"Link Them Once", steps:["Paste the links of your six: Monitoring Sheet, TAM, Typing Tests and Spelling Tests folders, Assessments/Activities folder and Task Tracker.", "Use your own copies: each has your Batch ID and name in its name.", "Save: the system checks each link and tells you if one isn’t right."], link:true},
     ])}</div>
-    <div class="ftr-links ftr-mon ftr-drive-acts">${monGet()}${!FT_AUDIENCE() ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTDrive.linkMine()">📁 Link My Google Drive</button>` : ""}</div>`],
+    <div class="ftr-links ftr-mon ftr-drive-acts">${monGet()}</div>`],   // (📁 Link My Google Drive is on the next slide, How to Correctly Link Your Google Drive)
   // how to copy each item's link in Google Drive (the trainer's screenshot: ⋮ → Share → Copy link), then 📁 Link My Google Drive
   ["drive-copy-link", "How to Correctly Link Your Google Drive", ()=>`<div class="ftr-dcl">
       <figure class="ftr-dcl-shot"><img src="/img/drive-copy-link.webp" alt="Google Drive: your LSH Trainee folder, the ⋮ menu of an item open at Share, then Copy link" loading="lazy"></figure>
