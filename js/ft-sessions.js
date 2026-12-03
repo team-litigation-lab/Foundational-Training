@@ -597,9 +597,49 @@ function renderTrainerInputs(){
         <label>Score <input type="number" min="0" max="100" data-score value="${tScore(c) != null ? tScore(c) : au && au.pct != null ? au.pct : ""}"> %</label>
         <label>Date <input type="date" data-date value="${e(c.date || new Date().toISOString().slice(0, 10))}"></label>
         <label class="fss-wide">Comment<textarea rows="3" data-comment placeholder="What went well, what to improve (the trainee sees it)">${e(c.comment || "")}</textarea></label>
-        ${RUB().forAct(a) ? `<button class="btn btn-ghost btn-sm" onclick="FTInputs.draft(this)">✨ Draft the comment in the facilitator’s voice</button>` : ""}
+        ${RUB().forAct(a) ? `<button class="btn btn-ghost btn-sm" onclick="FTInputs.draft(this)">✨ Draft the comment in the facilitator’s voice</button>${SANDWICH_BTN("FTInputs.sandwich(this)")}` : ""}
         <button class="btn btn-navy btn-sm" onclick="FTInputs.save(this)">Save</button><button class="btn btn-ghost btn-sm" onclick="FTInputs.cell()">Close</button></div>`; })() : ""}</div>`;
 }
+/* ✨ HUMANIZE (SANDWICH): the trainer's Remarks, rewritten by the AI in a warm, human voice with the Sandwich Method — what
+   went well, then what to fix, then encouragement — on every grading sheet (🧑‍🏫 Graders, the deck's scoresheet pop-up,
+   Trainer Inputs). A criterion the trainer marked with a miss ("Missed this") keeps its point, rewritten kindly and
+   specifically; a criterion with no remark and no miss (scored 4/5 or more, or not marked down) gets a short, specific
+   "did great" line; one scored low with no remark gets a gentle note on what to work on. Nothing is invented beyond the
+   criterion, its score and the trainer's words. The trainer reviews it and saves: nothing is saved by this.
+   opts: {title, kind, name, criteria:[{n, score, remark, retired}], comment}; returns {remarks:[…by criterion], comment} */
+window.ftSandwich = async function(o){
+  const first = String(o.name || "").split(/\s+/)[0] || "the trainee";
+  const rows = o.criteria.map((c, i) => c.retired ? null : `${i}. ${c.n} | score: ${c.score == null || c.score === "" ? "not scored" : c.score + "/5"} | trainer's remark: ${String(c.remark || "").trim() || "(none)"}`).filter(Boolean);
+  const prompt = `You are the training facilitator of Legal Support Help. Rewrite your grading remarks for ${first}'s ${o.kind || "activity"}: ${o.title}, so they read as warm, natural feedback from a real person (humanized: plain words, no jargon, no robotic phrasing, no "As an AI"), using the Sandwich Method.
+
+THE SCORESHEET (index. criterion | score | your remark):
+${rows.join("\n")}
+${String(o.comment || "").trim() ? `Your overall notes so far: ${o.comment}` : ""}
+
+RULES, for each criterion's remark (1–2 short sentences, addressed to ${first} as "you"):
+- A remark that names a miss or a problem (e.g. "Missed this", "forgot the DOB", "late"): keep exactly that point, say it kindly and specifically with what to do next time, and end on a short encouraging note.
+- No remark and no miss (scored 4/5 or more, or not scored and not marked down): a short, specific "did great" line about that criterion (e.g. "Did great here: …"). Vary the wording; don't repeat the same phrase.
+- No remark but a low score (under 3/5): a gentle, specific note on what to work on for that criterion, then encouragement.
+- A remark that is already positive: keep it positive, just make it sound natural.
+- Never invent details beyond the criterion, its score and your remark. No scores or numbers in the remarks.
+Then the OVERALL COMMENT (3–4 sentences, Sandwich Method): start with what ${first} did well (name criteria), then what to improve (the misses, specifically), then end with encouragement.
+
+Return ONLY JSON: {"remarks":{"<index>":"..."},"comment":"..."}`;
+  const out = await callAIJson(prompt, 1400, undefined, "grading");
+  const rm = (out && out.remarks) || {};
+  return {remarks: o.criteria.map((c, i) => c.retired ? null : String(rm[i] != null ? rm[i] : Array.isArray(rm) ? rm[i] || "" : "").trim().slice(0, 600) || null),
+    comment: String((out && out.comment) || "").trim().slice(0, 4000)};
+};
+// (the button's busy state, shared by the sheets)
+window.ftSandwichRun = async function(btn, opts, apply){
+  if(!opts.criteria.some(c => !c.retired && ((c.score != null && c.score !== "") || String(c.remark || "").trim()))){ toast("Score the criteria or write a remark first."); return; }
+  const was = btn.textContent; btn.disabled = true; btn.textContent = "✨ Rewriting…";
+  try{ const r = await ftSandwich(opts); if(!r.remarks.some(Boolean) && !r.comment) toast("The AI returned nothing. Try again."); else { apply(r); toast("✨ Rewritten in the Sandwich Method. Review it, then Save."); } }
+  catch(err){ toast("The AI isn’t available right now. Try again in a moment."); }
+  btn.disabled = false; btn.textContent = was;
+};
+const SANDWICH_BTN = (on) => `<button type="button" class="btn btn-ghost btn-sm ft-sandwich" title="The AI rewrites your Remarks (and the comment) warmly, in the Sandwich Method: a criterion you marked with a miss keeps its point, said kindly; one with no miss is filled with what went well. Review it, then Save." onclick="${on}">✨ Humanize remarks (Sandwich)</button>`;
+window.ftSandwichBtn = SANDWICH_BTN;
 window.FTInputs = {
   // a criterion typed: the weighted average, and the score in % that follows it
   calc(inp){
@@ -633,6 +673,16 @@ Return ONLY JSON: {"comment":"..."}`;
       if(t) box.querySelector("[data-comment]").value = t; else toast("The AI returned nothing. Try again.");
     }catch(err){ toast("The AI isn’t available right now. Write the comment yourself."); }
     btn.disabled = false; btn.textContent = was;
+  },
+  // ✨ Humanize remarks (Sandwich): the Remarks and the comment rewritten (ftSandwich); a scorecard with no Remarks column gets the comment
+  sandwich(btn){
+    const box = btn.closest(".fss-cellform"), r = rubricRead(box), [id, act] = TI.cell || [];
+    const row = (AD.rows || []).find(x => x.id === id), a = acts().find(x => x.id === act); if(!r || !row || !a) return;
+    const cm = box.querySelector("[data-comment]");
+    return ftSandwichRun(btn, {title: a.title, kind: a.kind, name: row.name, comment: cm ? cm.value : "",
+      criteria: r.rb.criteria.map((k, i) => ({n: k.n, retired: k.retired, score: r.scores[i], remark: r.feedback[i]}))}, out => {
+      out.remarks.forEach((t, i) => { const f = box.querySelector(`[data-rubric] [data-fb="${i}"]`); if(f && t) f.value = t; });
+      if(cm && out.comment) cm.value = out.comment; });
   },
   cell(id, act){ TI.cell = id ? [id, act] : null; render(); },
   list(){ TI.editList = !TI.editList; render(); },
@@ -750,6 +800,7 @@ function metricsSheet(key){
       ${row && RES(c) !== "Not yet" ? `<span class="fss-pill ${pillCls(RES(c))}">Saved: ${e(RES(c))}${tScore(c) != null ? " · " + tScore(c) + "%" : ""}</span>` : ""}
       <label>Facilitated by <input data-fac list="ftmsFacList" maxlength="120" value="${e((dr && dr.facilitator != null ? dr.facilitator : c.facilitator) || facLast())}" placeholder="Trainer’s name" ${row ? "" : "disabled"} oninput="FTMetrics.calc(this)"><datalist id="ftmsFacList">${[...new Set([facLast(), ...AD.rows.flatMap(x => Object.values(((x.rv || {}).acts) || {}).map(v => v && v.facilitator))].map(x => String(x || "").trim()).filter(Boolean))].sort().map(n => `<option value="${e(n)}">`).join("")}</datalist></label>
       <label>Result <select data-status ${row ? "" : "disabled"} onchange="FTMetrics.calc(this)">${STATUSES.map(x => `<option ${x === status ? "selected" : ""}>${x}</option>`).join("")}</select></label>
+      ${row ? SANDWICH_BTN("FTMetrics.sandwich(this)") : ""}
       <button type="button" class="btn btn-navy btn-sm ftms-save" title="The weighted average becomes the score in %, saved to the trainee’s scores (🧑‍🏫 Trainer Inputs)" ${row ? "" : "disabled"} onclick="FTMetrics.save(this)">💾 Save to ${row ? e(String(row.name).split(/\s+/)[0]) + "’s" : "the trainee’s"} scores</button></div>
     ${rb.time ? `<p class="ti-rub-time">⏱ ${e(rb.time)}</p>` : ""}
     ${a.id === "intake-packet-demo" && row ? `<div class="ftis-mcase" data-trainee="${e(id)}"></div>` : ""}
@@ -787,6 +838,14 @@ window.FTMetrics = {
   batch(b){ MS.batch = b; redraw(); },
   who(key, id){ MS.who[key] = id; redraw(); },
   act(key, id){ MS.act[key] = id; redraw(); },
+  // ✨ Humanize remarks (Sandwich) on the deck's scoresheet: the Remarks rewritten (ftSandwich), kept in the sheet's draft
+  sandwich(btn){
+    const box = btn.closest(".ftms"), r = rubricRead(box), key = box.getAttribute("data-ms"), a = acts().find(x => x.id === box.getAttribute("data-act")), row = (AD.rows || []).find(x => x.id === MS.who[key]);
+    if(!r || !a || !row) return;
+    return ftSandwichRun(btn, {title: a.title, kind: a.kind, name: row.name, criteria: r.rb.criteria.map((k, i) => ({n: k.n, retired: k.retired, score: r.scores[i], remark: r.feedback[i]}))}, out => {
+      let last = null; out.remarks.forEach((t, i) => { const f = box.querySelector(`[data-fb="${i}"]`); if(f && t){ f.value = t; last = f; } });
+      if(last) FTMetrics.calc(last); });
+  },
   calc(inp){ const box = inp.closest(".ftms"), r = rubricRead(box); if(!r) return;
     box.querySelector("[data-avg]").textContent = r.avg == null ? "0" : (Math.round(r.avg * 100) / 100).toFixed(2);
     // (what is typed, and the Result picked, kept for this sheet, activity and trainee until saved: a redraw doesn't lose them)
