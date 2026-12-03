@@ -71,6 +71,8 @@ function colDay(c){
   const src = String(c.src || "").toLowerCase();
   if(/^trainer:/.test(src)){ const w = src.slice(8).trim(); const a = gradedActs().find(x => x.title.toLowerCase().includes(w)); const d = a ? actDay(a) : Infinity; return isFinite(d) ? d : null; }
   if(SRC_DAY[src]) return SRC_DAY[src];
+  // (✍️ a breakout's Process Questions: its breakout's day)
+  if(/^kc:/.test(src) && window.ftPq){ const w = src.slice(3).trim(), q = ftPq.list().find(x => [x.key, x.title].some(k => String(k).toLowerCase() === w)); if(q && q.day) return q.day; }
   if(!src){ const m = LABEL_DAY.find(([re]) => re.test(c.label || "")); return m ? m[1] : null; }
   return null;
 }
@@ -100,6 +102,12 @@ function connectAll(cols){ cols = cols.slice();
     const scoredIn = c => !!(R.data && Object.values(R.data.rows || {}).some(r => { const x = ((r || {}).cells || {})[c.id]; return x && (num(x.raw) != null || String(x.note || "").trim()); }));
     if(draft) for(let i = out.length - 1; i >= 0; i--){ const c = out[i]; if(c.type !== "score" || typedIn(c) || scoredIn(c)) continue; const d = colDay(c); const w = d ? dayWeek(d) : null;
       if(w && w !== Number(R.week)){ out.splice(i, 1); n++; } }
+    // ✍️ each breakout's Process Questions held this week: a column of its own, named by the breakout's topics (js/ft-process.js
+    // ftPq), out of 100; one made before under the lesson's name counts as it
+    if(window.ftPq) ftPq.list().forEach(q => { if(!q.day || dayWeek(q.day) !== Number(R.week)) return;
+      const ks = [q.key, q.title].map(x => String(x).toLowerCase());
+      if(out.some(c => /^kc:/i.test(c.src || "") && ks.some(k => k && (k.includes(String(c.src).slice(3).trim().toLowerCase()) || String(c.src).slice(3).trim().toLowerCase().includes(k))) && !/reading task/i.test(c.src))) return;
+      out.push(Object.assign(COL("Process Questions", q.topics.join(" · "), 100, "kc:" + q.key, "all"), {pq: q.lesson})); n++; });
     gradedActs().forEach(a => { const d = actDay(a); if(!isFinite(d) || dayWeek(d) !== Number(R.week)) return;
       const t = a.title.toLowerCase(); if(out.some(c => /^trainer:/i.test(c.src || "") && t.includes(String(c.src).slice(8).trim().toLowerCase()))) return;
       out.push(COL(a.title, "", 5, "trainer:" + a.title, "all")); n++; });
@@ -396,7 +404,9 @@ async function fillFromPortal(quiet){
           // the item named so first (the Monitoring Sheet itself, not "Monitoring Sheet items #5, #7"), else the first that
           // names the words
           const w = words.toLowerCase(), graded = items.filter(x => gp(x) != null), nm = x => String(x.name).toLowerCase();
-          const it = graded.find(x => nm(x) === w || nm(x).endsWith(" " + w) || nm(x).startsWith(w + " ·")) || graded.find(x => nm(x).includes(w));
+          const it = graded.find(x => nm(x) === w || nm(x).endsWith(" " + w) || nm(x).startsWith(w + " ·")) || graded.find(x => nm(x).includes(w))
+            // (an item renamed since the column was made — ✍️ a Knowledge Check, now named by its breakout's topics — by its old name)
+            || graded.find(x => String(x.alt || "").toLowerCase() === w || String(x.alt || "").toLowerCase().includes(w));
           pct = it ? gp(it) : null; mark5 = it && typeof it.mark5 === "number" ? it.mark5 : null;
           if(it) whyIt = `${it.name}: ${gp(it)}%${it.note ? " (" + it.note + ")" : ""}${it.at ? ", " + String(it.at).slice(0, 10) : ""}`;
         }
