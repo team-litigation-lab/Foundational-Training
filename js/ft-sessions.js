@@ -375,9 +375,9 @@ const DEFAULT_ACTS = [
   {id:"transcription-1", title:"Minutes Transcription: Recording 1 (🎧 Transcription Activity)", lesson:6, kind:"Transcription"},
   {id:"transcription-2", title:"Minutes Transcription: Recording 2 (🎧 Transcription Activity)", lesson:6, kind:"Transcription"},
   {id:"lor-demo", title:"LOR Uploading and Sending Demo (1P & 3P)", lesson:7, kind:"Demo"},
-  {id:"medlor-demo", title:"Sending MedLOR and Requesting Medical Bills & Records Demo", lesson:8, kind:"Demo"},
-  // (no Day 15 "MedLOR Recorded Demonstration": the same demo as the MedLOR Demo above, one activity; a score given
-  // under it counts as the MedLOR Demo's: ONE_MEDLOR)
+  // (no "Sending MedLOR and Requesting Medical Bills & Records Demo": the MedLOR Recorded Demonstration below is the MedLOR demo,
+  // the one scored; a score given under the old entry counts as its: ONE_MEDLOR)
+  {id:"medlor-recorded-demo", title:"MedLOR Recorded Demonstration (Day 15)", lesson:8, kind:"Demo"},
   {id:"lv-demo", title:"LV (Lien Verification) Request Demo", lesson:8, kind:"Demo"},
   {id:"settlement-demo", title:"Reduction / Closing & Settlement Demo", lesson:9, kind:"Demo"},
   // 📝 the two worksheet-style activities the trainer grades too (🧑‍🏫 Graders → 📝 Assessments): a score in % and a comment,
@@ -392,14 +392,14 @@ const DEFAULT_ACTS = [
 ];
 const T = {acts:null};
 // (an activity added after a trainer saved their own list joins it, unless that list already has one for its scorecard)
-const ADDED_ACTS = ["atty-calendar-activity", "intake-worksheet", "lor-drafting"];
-// (🧑‍🏫 the Day 15 MedLOR Recorded Demonstration was the MedLOR Demo again: off a trainer's own saved list too)
-const RETIRED_ACTS = a => !a || a.id === "medlor-recorded-demo" || a.rubric === "medlor-recorded";
-const withAdded = list => !list ? DEFAULT_ACTS : list.filter(a => !RETIRED_ACTS(a)).concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id)));
-// a trainee's 🧑‍🏫 activity records, a score given under the retired Day 15 entry counted as the MedLOR Demo's (when the MedLOR
-// Demo has none of its own)
-const ONE_MEDLOR = acts => { acts = acts || {}; const rec = acts["medlor-recorded-demo"], own = acts["medlor-demo"];
-  return rec && isScored(rec) && !isScored(own) ? Object.assign({}, acts, {"medlor-demo": rec}) : acts; };
+const ADDED_ACTS = ["medlor-recorded-demo", "atty-calendar-activity", "intake-worksheet", "lor-drafting"];
+// (🧑‍🏫 the Sending MedLOR Demo was the MedLOR demo again: off a trainer's own saved list too)
+const RETIRED_ACTS = a => !a || a.id === "medlor-demo" || a.rubric === "medlor";
+// a trainee's 🧑‍🏫 activity records, a score given under the retired Sending MedLOR Demo counted as the MedLOR Recorded
+// Demonstration's (when that has none of its own; not a copy that came from it)
+const ONE_MEDLOR = acts => { acts = acts || {}; const old = acts["medlor-demo"], own = acts["medlor-recorded-demo"];
+  return old && isScored(old) && old.movedFrom !== "medlor-recorded-demo" && !isScored(own) ? Object.assign({}, acts, {"medlor-recorded-demo": old}) : acts; };
+const withAdded = list => !list ? DEFAULT_ACTS : list.filter(a => !RETIRED_ACTS(a)).concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id || (d.id === "medlor-recorded-demo" && a.rubric && a.rubric === "medlor-recorded"))));
 const acts = () => withAdded(T.acts);
 // (the Result: Passed or Failed by the score, 3/5 passes — js/ft-rubrics.js ftResult; the trainer's own choice is only a
 // Redo, which keeps the score off the scorecards until it is done again)
@@ -468,10 +468,11 @@ async function loadAdmin(quiet){
     AD.rows = people.map((r, i) => ({id:r.id, name:r.name || r.id, batch:r.batch || "", s:vals[i * 3] || {runs:{}}, rv:vals[i * 3 + 1] || {}, tr:vals[i * 3 + 2] || {}}))
       .sort((a, b) => a.batch.localeCompare(b.batch) || a.name.localeCompare(b.name));
     if(!AD.batch) AD.batch = ftLatestBatch(AD.rows);
-    // (🧑‍🏫 a score given under the retired Day 15 MedLOR Recorded Demonstration, saved as the MedLOR Demo's — once, only where the
-    // MedLOR Demo has no score of its own; the old entry is kept as it was)
+    // (🧑‍🏫 a score given under the retired Sending MedLOR Demo, saved as the MedLOR Recorded Demonstration's — once, only where
+    // that has no score of its own; the old entry is kept as it was)
     AD.rows.forEach(r => { const a = (r.rv || {}).acts || {}; if(ONE_MEDLOR(a) === a) return;
-      writeReview(r.id, cur => { cur.acts = cur.acts || {}; if(isScored(cur.acts["medlor-recorded-demo"]) && !isScored(cur.acts["medlor-demo"])) cur.acts["medlor-demo"] = Object.assign({}, cur.acts["medlor-recorded-demo"], {movedFrom: "medlor-recorded-demo"}); }).catch(() => {}); });
+      writeReview(r.id, cur => { cur.acts = cur.acts || {}; const o = cur.acts["medlor-demo"];
+        if(isScored(o) && o.movedFrom !== "medlor-recorded-demo" && !isScored(cur.acts["medlor-recorded-demo"])) cur.acts["medlor-recorded-demo"] = Object.assign({}, o, {movedFrom: "medlor-demo"}); else return false; }).catch(() => {}); });
     // the trainer-led activities as the trainer listed them (Admin → Trainer Inputs → ✏️ Edit the activities), so the deck's
     // metrics sheet saves to the same activity Trainer Inputs shows
     try{ const v = await sharedGet("settings:trainer-acts"); if(v && Array.isArray(v.acts) && v.acts.length) T.acts = v.acts; }catch(err){}
