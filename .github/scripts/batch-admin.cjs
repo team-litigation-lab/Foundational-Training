@@ -109,7 +109,7 @@ async function workerChecks() {
     await page.evaluate(() => { state.isAdmin = true; state.adminTab = 'graders'; goto('admin'); });
     await page.waitForFunction(() => !!document.querySelector('.fms-sheet .fms-tbl'), null, { timeout: 20000 });
     // (no 🧑‍🏫 Trainer Inputs on the Graders tab, and no separate list of grader buttons: one sheet scores every mock call and demo)
-    if (await page.evaluate(() => [...document.querySelectorAll('main h3')].some(h => /Trainer Inputs/.test(h.textContent)))) fail('🧑‍🏫 Trainer Inputs is still on 🧑‍🏫 Graders');
+    if (await page.evaluate(() => [...document.querySelectorAll('main h3')].some(h => /(?:Trainer|Facilitator) Inputs/.test(h.textContent)))) fail('🧑‍🏫 Trainer Inputs is still on 🧑‍🏫 Graders');
     if (await page.$('.ftgr')) fail('the old list of grader buttons is still on 🧑‍🏫 Graders');
     // the current batch (started last); the Activity list holds every mock call and demo, in two groups
     const sel = await page.evaluate(() => { const s = document.querySelector('.fms-pick select[aria-label=Batch]'); return s.options[s.selectedIndex].text; });

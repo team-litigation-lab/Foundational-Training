@@ -764,7 +764,7 @@ function renderRanking(){
    The trainer's weekly score of each trainee (📋 Batch Sheet → the trainee's page → 📤 Daily outputs, under the week; worker.js
    /api/pdp/set → trackerreview:<id>.pdp[<week>]): Competency in taking on a role, Communication and Quality of output, each
    out of 5. Kept apart from the ranking table (no column, not in the final average or the rank), shown here for the week. */
-const PD = {key: "", rvs: null, loading: false};
+const PD = {key: "", rvs: null, loading: false, d: {}, busy: false};
 function pdpLoad(key, ppl){
   if(PD.loading) return; PD.loading = true;
   sharedGetMany(ppl.map(p => "trackerreview:" + p.id)).then(v => { PD.key = key; PD.rvs = {}; ppl.forEach((p, i) => { PD.rvs[p.id] = v[i] || {}; }); })
@@ -774,14 +774,35 @@ function pdpHtml(){
   const P = window.ftPdp, ppl = people(); if(!P || !ppl.length) return "";
   const key = R.key + "|" + ppl.map(p => p.id).join(",");
   if(PD.key !== key){ pdpLoad(key, ppl); return `<div class="rk-pdp"><h3>🌱 Professional Development &amp; Progress · Week ${R.week}</h3><p class="sc-about">Loading…</p></div>`; }
+  // ✎ filled in here (a trainer): each of the three 1–5 (half points) and a note, 💾 Save per trainee (worker.js /api/pdp/set), as on
+  // 📋 Batch Sheet → the trainee's page → 📤 Daily outputs; what is picked stays put while the report redraws (PD.d)
+  const ed = typeof state === "object" && state.isAdmin && !state.adminPreview && !state.traineeId;
+  const OPTS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
   const rows = ppl.slice().sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""))).map(p => {
-    const x = P.of(PD.rvs[p.id], R.week);
-    return `<tr><td class="rk-pdp-n">${e(p.name || p.id)}</td>${x ? P.CRIT.map(([c]) => `<td>${e(x[c])}/5</td>`).join("") + `<td><b>${x.avg5.toFixed(1)}/5</b></td><td class="rk-pdp-note">${e(x.note || "")}</td>`
-      : `<td colspan="5" class="rk-pdp-none">Not scored yet</td>`}</tr>`; }).join("");
+    const x = P.of(PD.rvs[p.id], R.week), raw = (((PD.rvs[p.id] || {}).pdp) || {})[R.week] || {}, D = PD.d[p.id + "|" + R.week] || {};
+    const v = c => c in D ? D[c] : raw[c] != null ? raw[c] : "", id = e(p.id);
+    const score = x ? `<b>${x.avg5.toFixed(1)}/5</b>` : `<span class="rk-pdp-none">Not scored yet</span>`;
+    if(!ed) return `<tr><td class="rk-pdp-n">${e(p.name || p.id)}</td>${x ? P.CRIT.map(([c]) => `<td>${e(x[c])}/5</td>`).join("") + `<td>${score}</td><td class="rk-pdp-note">${e(x.note || "")}</td>`
+      : `<td colspan="5" class="rk-pdp-none">Not scored yet</td>`}</tr>`;
+    return `<tr><td class="rk-pdp-n">${e(p.name || p.id)}</td>${P.CRIT.map(([c, n]) => `<td><select class="rk-pdp-s" aria-label="${e(n)}" onchange="FTRanking.pdpKeep('${id}','${c}',this.value)"><option value="">–</option>${OPTS.map(o => `<option value="${o}"${String(v(c)) !== "" && Number(v(c)) === o ? " selected" : ""}>${o}</option>`).join("")}</select></td>`).join("")}
+      <td>${score}</td><td class="rk-pdp-note"><input type="text" class="rk-pdp-i" maxlength="1000" placeholder="Note (optional)" value="${e(v("note"))}" oninput="FTRanking.pdpKeep('${id}','note',this.value)">
+      <button type="button" class="btn btn-navy btn-sm" ${PD.busy ? "disabled" : ""} onclick="FTRanking.pdpSave('${id}')">💾 Save</button></td></tr>`; }).join("");
   const n = ppl.filter(p => P.of(PD.rvs[p.id], R.week)).length;
   return `<div class="rk-pdp"><h3>🌱 Professional Development &amp; Progress · Week ${R.week} <small>${n} of ${ppl.length} scored</small></h3>
-    <p class="sc-about">The trainer’s weekly score of each trainee, kept apart from the ranking table (not in the final average or the rank). Score it on 📋 Batch Sheet → the trainee’s page → 📤 Daily outputs, under Week ${R.week}.</p>
+    <p class="sc-about">The trainer’s weekly score of each trainee, kept apart from the ranking table (not in the final average or the rank)${ed ? `: score each of the three 1 to 5 and 💾 Save (clear all three to take the week’s score off). It counts in the week’s Daily Compliance, as on 📋 Batch Sheet → the trainee’s page → 📤 Daily outputs` : ""}.</p>
     <table class="rk-pdp-t"><thead><tr><th>Trainee</th>${P.CRIT.map(([, n]) => `<th>${e(n)}</th>`).join("")}<th>Score</th><th>Trainer’s note</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+async function pdpSave(id){
+  const w = R.week, k = id + "|" + w, raw = (((PD.rvs || {})[id] || {}).pdp || {})[w] || {}, D = PD.d[k] || {};
+  const v = c => c in D ? D[c] : raw[c] != null ? raw[c] : "", C = {role: v("role"), comm: v("comm"), quality: v("quality")}, none = Object.values(C).every(x => x === "" || x == null);
+  if(!none && !Object.values(C).every(x => x !== "" && x != null && Number(x) >= 1 && Number(x) <= 5)){ toast("Score each of the three, 1 to 5 (or clear all three to take the week's score off)."); return; }
+  PD.busy = true; rerender();
+  try{ const r = await authFetch("/api/pdp/set", Object.assign({id, week: w, note: v("note")}, none ? {role: null, comm: null, quality: null} : {role: Number(C.role), comm: Number(C.comm), quality: Number(C.quality)})), j = await r.json().catch(() => null);
+    if(!r.ok || !j || !j.ok){ toast((j && j.error) || "Couldn’t save the score. Try again."); return; }
+    delete PD.d[k]; const rv = PD.rvs[id] = PD.rvs[id] || {}; rv.pdp = Object.assign({}, rv.pdp || {}); if(j.pdp) rv.pdp[w] = j.pdp; else delete rv.pdp[w];
+    toast(j.pdp ? `🌱 Week ${w} scored ${Number(j.pdp.avg).toFixed(1)}/5: counted in the week's Daily Compliance (⤓ Fill updates the column).` : `🌱 Week ${w}'s score taken off: not counted.`);
+  }catch(err){ toast("Couldn’t save the score. Try again."); }
+  finally{ PD.busy = false; rerender(); }
 }
 
 /* ---------- 🤖 the week's report, drafted by itself ----------
@@ -916,6 +937,9 @@ function explainHtml(){
     ${ev ? mine : `<p class="rk-xn">Reading…</p>`}</div>`;
 }
 window.FTRanking = {
+  // (🌱 Professional Development & Progress filled in under the table: what is picked kept, then 💾 Save)
+  pdpKeep(id, c, v){ (PD.d[id + "|" + R.week] = PD.d[id + "|" + R.week] || {})[c] = v; },
+  pdpSave,
   explain(){ R.explain = R.explain ? null : {}; rerender(); },
   async explainWho(id){ if(!R.explain) return; R.explain.who = id; R.explain.loading = true;
     let v = []; try{ v = await sharedGetMany(["trackerreview:", "drive:", "skills:"].map(k => k + id)); }catch(err){}
@@ -1042,6 +1066,7 @@ ftAdminTab("ranking", "📊 Weekly Ranking", () => { setTimeout(() => toRanking(
 .rk-pdp{margin-top:18px;} .rk-pdp h3{margin:0 0 4px;color:#1E2340;} .rk-pdp h3 small{font-weight:600;color:#5A6080;font-size:14px;margin-left:6px;}
 .rk-pdp-t{border-collapse:collapse;width:100%;font-size:15px;} .rk-pdp-t th{background:#1E2340;color:#fff;text-align:left;padding:8px 10px;font-weight:800;}
 .rk-pdp-t td{border-bottom:1px solid #E1E5EE;padding:8px 10px;color:#1E2340;font-weight:600;} .rk-pdp-n{font-weight:800 !important;} .rk-pdp-none{color:#8A90A6 !important;font-style:italic;} .rk-pdp-note{font-weight:500 !important;}
+.rk-pdp-s{padding:5px 6px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;font-weight:700;} .rk-pdp-i{padding:6px 9px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:14px;min-width:180px;margin-right:6px;}
 .rk-src{display:flex;flex-direction:column;gap:4px;} .rk-src select{width:100%;}
 .rk-max input{width:64px;}
 .rk-col-ad{display:flex;gap:4px;}

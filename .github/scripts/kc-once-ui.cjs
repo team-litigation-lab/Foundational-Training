@@ -65,7 +65,7 @@ const failures = []; const fail = (m) => failures.push(m);
     await page.evaluate(() => { state.isAdmin = false; }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2000);
     await page.evaluate(() => FTKc.open(2)); await page.waitForTimeout(2500);
     const t2 = await page.evaluate(() => { const b = document.getElementById('kcSubmit'); return { b: b && b.textContent, dis: b && b.disabled, ro: [...document.querySelectorAll('.kc-card textarea')].some(t => t.readOnly) }; });
-    if (t2.dis || !/Retry granted by your trainer/.test(t2.b) || t2.ro) fail(`after the retry the trainee can't submit once more: ${JSON.stringify(t2)}`);
+    if (t2.dis || !/Retry granted by your (?:trainer|facilitator)/.test(t2.b) || t2.ro) fail(`after the retry the trainee can't submit once more: ${JSON.stringify(t2)}`);
   } catch (err) { fail(String(err && err.stack || err)); }
   await browser.close();
   if (failures.length) { console.error('Knowledge Check once (page) test FAILED:\n - ' + failures.join('\n - ')); process.exit(1); }
