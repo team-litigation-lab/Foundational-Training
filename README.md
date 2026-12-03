@@ -1,5 +1,7 @@
 # LSH Legal VA Foundational Track
 
+> **Standard for every linear module:** this platform is the reference setup — see [docs/LINEAR-MODULE-STANDARD.md](docs/LINEAR-MODULE-STANDARD.md) (buttons, linking and progress; training days and weeks; scoring and reports; autograding).
+
 **🖥 One screen fits all, no scrolling.** The window never scrolls: the top bar and the footer line keep their place, the page's body takes the height left between them, and a page with more in it than fits scrolls inside that body. A lesson's slide is sized to the room the page has left, so the slide and its Previous / Next bar stay above the footer line. Phones and tiny windows (under 1001 x 480) keep the ordinary page scroll. It's `js/lsh-one-screen.js`, loaded last, the same file in every LSH course repo; change it in all of them. (Everyone already lands on the modules screen here — `js/portal-gate.js` — which is the same rule.)
 
 **📱 Phones.** On a phone (760 px wide or less) the pages keep their own narrow-screen rules (`index.html`'s `@media(max-width:760px)` block: one column, a wide table scrolling sideways in its own box), and `js/ft-screen-fit.js` adds a safety net under them so nothing runs off the right edge out of reach: a select, input or picture is never wider than its box, a long word breaks, and the phone doesn't inflate the text when turned sideways. Its rules are wrapped in `:where()`, so a page's own rule always wins, and none of them apply on a wider screen.
