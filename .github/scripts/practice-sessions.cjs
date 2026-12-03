@@ -188,8 +188,10 @@ const failures = []; const fail = (m) => failures.push(m);
     const adm = await page.evaluate(() => document.querySelector('main') ? document.querySelector('main').innerText : document.body.innerText);
     if (!/Pia Session/.test(adm) || !/to review/.test(adm)) fail('Admin → Practice Sessions doesn\'t list the submission to review');
     await page.evaluate(async ([id, key]) => {
-        FTSessionsAdmin.open(id + '§' + key); await new Promise(r => setTimeout(r, 200));
-        const form = document.querySelector('.fss-rvform'); form.querySelector('[data-score]').value = '95'; form.querySelector('[data-comment]').value = 'Good. Complete request.';
+        FTSessionsAdmin.open(id + '§' + key);
+        // (the review form, once it has drawn: a slow runner takes longer than a fixed wait)
+        for (let i = 0; i < 50 && !document.querySelector('.fss-rvform'); i++) await new Promise(r => setTimeout(r, 100));
+        const form = document.querySelector('.fss-rvform'); if (!form) throw new Error('the review form never opened'); form.querySelector('[data-score]').value = '95'; form.querySelector('[data-comment]').value = 'Good. Complete request.';
         await FTSessionsAdmin.save(id, key, form.querySelector('button'));
         state.adminTab = 'trainerinputs'; render(); await new Promise(r => setTimeout(r, 300));
         FTInputs.cell(id, 'intake-packet-demo'); await new Promise(r => setTimeout(r, 200));
