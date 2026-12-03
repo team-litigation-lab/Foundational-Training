@@ -5408,6 +5408,13 @@ window.ftDay1 = {
   // check marks it final — so a week that has just started has no score yet)
   comp(rv, b){
     if(!rv || !rv.compliance) return rv;
+    // (📅 a day that isn't a training day for the batch — a weekend, a holiday such as Thanksgiving and the day after, or a day
+    // skipped for no activity in the batch: FTTrackerRules.isTrainingDayFor — is no day at all: a check the Worker stored for it
+    // before it was made a holiday is left out, so it shows no row, no ⚠ missed and counts in no average. Kept in storage: a
+    // holiday switched off in 📅 Holidays brings its day back)
+    { const TRd = window.FTTrackerRules, s0 = batchStartDate(b);
+      if(TRd && TRd.isTrainingDayFor && s0){ const off = Object.keys(rv.compliance).filter(Dx => /^\d{4}-\d{2}-\d{2}$/.test(Dx) && !TRd.isTrainingDayFor(s0, Dx));
+        if(off.length){ const c = Object.assign({}, rv.compliance); off.forEach(k => { delete c[k]; }); rv = Object.assign({}, rv, {compliance: c}); } } }
     const D = this.date(b), T = window.FTTrackerRules ? FTTrackerRules.ptDate() : "";
     const hold = (z, f) => Object.assign({}, z, {[f]: true, [f + "Parts"]: z.parts, parts: Object.fromEntries(Object.keys(z.parts).map(k => [k, null])), pct: null});
     const add = {}, TR = window.FTTrackerRules, st = batchStartDate(b), avg = p => { const v = Object.values(p).filter(n => typeof n === "number"); return v.length ? Math.round(v.reduce((a, n) => a + n, 0) / v.length) : null; };
