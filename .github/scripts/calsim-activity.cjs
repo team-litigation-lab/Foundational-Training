@@ -91,7 +91,7 @@ expect('the review\'s rows are the Check\'s', p0.rows, own);
 expect('the review\'s Check score is the Check\'s', p0.check, CK.score(own));
 expect('every Check event has an entry', Object.keys(p0.entries).sort(), N.slice().sort());
 if (Object.keys(C.flags(S, perfect())).length) fail('a perfect calendar has warnings on the grid: ' + JSON.stringify(C.flags(S, perfect())));
-['6.2', '6.3', '8.2', '8.3', '8.6', '8.7'].forEach(n => { if (!p0.items.find(i => i.id === n).info.some(t => /Your trainer confirms the attorney’s preferred lead time/.test(t))) fail(`${n}: no ℹ line on its travel reminder`); });
+['6.2', '6.3', '8.2', '8.3', '8.6', '8.7'].forEach(n => { if (!p0.items.find(i => i.id === n).info.some(t => /Your (?:trainer|facilitator) confirms the attorney’s preferred lead time/.test(t))) fail(`${n}: no ℹ line on its travel reminder`); });
 ['8.2', '8.3'].forEach(n => { if (!p0.items.find(i => i.id === n).info.some(t => /8:30–9:00 AM/.test(t))) fail(`${n}: no ℹ line on the airport buffer`); });
 if (/Mitch/.test(JSON.stringify(p0))) fail('the review calls Mitch the attorney');
 // the mapping, for one event: what the trainee would type on the Check
@@ -130,7 +130,7 @@ for (const [name, fn] of Object.entries(ok)) { const g = mut(fn); if (g.pct !== 
 { const g = mut((ev, g) => { g('3').color = 'peacock'; }); if (!g.items.find(i => i.id === '3').info.some(t => /Blue is accepted/.test(t))) fail('an accepted alternative color has no ℹ line saying so'); }
 { const g = mut((ev, g) => { g('8.3').reminders = [{ type: 'email', n: 1, unit: 'days' }]; }), inf = g.items.find(i => i.id === '8.3').info.join(' ');
   if (!/a practical reminder of its own/.test(inf)) fail(`a travel block's ℹ lines: ${inf}`); }
-{ const g = mut(ev => { ev.push({ id: 'x1', title: 'Hotel check-in', date: '2026-07-13', start: 780, dur: 30, tz: A.CAL_TZ }); }); if (!(g.extras.length === 1 && !g.extras[0].why.length && /your trainer will look at it/.test(g.extras[0].info))) fail('an unmatched event isn\'t shown as an ℹ for the trainer'); }
+{ const g = mut(ev => { ev.push({ id: 'x1', title: 'Hotel check-in', date: '2026-07-13', start: 780, dur: 30, tz: A.CAL_TZ }); }); if (!(g.extras.length === 1 && !g.extras[0].why.length && /your (?:trainer|facilitator) will look at it/.test(g.extras[0].info))) fail('an unmatched event isn\'t shown as an ℹ for the trainer'); }
 
 // ---------- each mistake: the field the Check marks ✗, with the Check's fix (and the simulator's own checks) ----------
 const bad = [

@@ -76,7 +76,7 @@ const leaks = (fb, ans) => { const t = String(fb).replace(/📘[^\n]*/g, '');
       if (!/Not quite/.test(fb)) fail(`a wrong answer isn't marked wrong: ${fb}`);
       if (!/📘/.test(fb)) fail(`a wrong answer doesn't show the convention it follows: ${fb}`);
       if (/The convention gives/.test(fb) || leaks(fb, ans)) fail(`the answer is shown to the trainee: ${fb}`);
-      if (!/your trainer has the line/i.test(fb)) fail(`the trainee isn't told where the answer is: ${fb}`);
+      if (!/your (?:trainer|facilitator) has the line/i.test(fb)) fail(`the trainee isn't told where the answer is: ${fb}`);
     }
     await page.click('#drNext'); await page.waitForTimeout(120);
   }
