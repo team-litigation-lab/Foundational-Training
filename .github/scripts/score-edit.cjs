@@ -99,7 +99,8 @@ async function workerChecks() {
     { const pg = await box();
       if (!pg) fail('Eve\'s page isn\'t on the Batch Sheet');
       else {
-        if (JSON.stringify(pg.opts) !== JSON.stringify(['act:reception-live'])) fail(`✎ Edit a score should offer the scored mock call alone: ${pg.opts.join(', ')}`);
+        // (the scored mock call graded first, then every scored activity not graded yet, for its first score; nothing not scored)
+        if (pg.opts[0] !== 'act:reception-live' || pg.opts.filter(o => o === 'act:reception-live').length !== 1 || !pg.opts.includes('act:intake-live') || pg.opts.some(o => !/^act:/.test(o))) fail(`✎ Edit a score should offer the scored mock call, then the scored activities not graded yet: ${pg.opts.join(', ')}`);
         if (pg.fields !== 1 || pg.ref !== 'act:reception-live') fail(`✎ Edit a score shows ${pg.fields} score fields (${pg.ref}), not the mock call's`);
         if (pg.extra) fail('the + points field is still there: there is no overall score to add points to');
         if (pg.grades) fail('the trainee\'s page still has a 🏅 Grades table');
