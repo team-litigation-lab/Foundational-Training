@@ -28,7 +28,7 @@ function entriesOf(key, val){
   const out = [], push = (k, kind, title, x, crit) => { if(!x || !recent(x.at) || !(has(x.comment) || has(crit) || (x.score != null && x.score !== ""))) return;
     out.push({k: k + "|" + x.at, kind, title: clip(title, 120), verdict: clip(x.verdict || x.status || "", 80), score: x.score == null || x.score === "" ? null : Number(x.score),
       comment: clip(x.comment, 900), crit: clip(crit || "", 700), at: x.at}); };
-  if(key.startsWith("trainerfb:")) Object.entries(val.items || {}).forEach(([k, x]) => push("fb:" + k, x && x.act === "manual" ? "Manual feedback" : "Feedback on work", (x && x.title) || k, x));
+  if(key.startsWith("trainerfb:")) Object.entries(val.items || {}).forEach(([k, x]) => x && x.act === "scorecard" ? null : push("fb:" + k, x && x.act === "manual" ? "Manual feedback" : "Feedback on work", (x && x.title) || k, x));
   if(key.startsWith("labreview:")){
     const rub = window.FT_RUBRICS && FT_RUBRICS.list;
     Object.entries(val.acts || {}).forEach(([k, x]) => { if(!x) return; const rb = x.rubric && rub ? rub[x.rubric.key] : null;

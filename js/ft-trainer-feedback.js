@@ -46,7 +46,7 @@ const ACTS = {
 // ✍️ manual feedback, on any activity of the training (Admin → 📝 Send Feedback, the activity picked from every one): kept as
 // trainerfb:<id>.items["manual:<activity>"] = {act: "manual", item, title, group, verdict, score, comment, at}
 ACTS.manual = {icon: "✍️", label: "Trainer's feedback", items: () => []};
-const actInfo = a => ACTS[a] || {icon: "📝", label: String(a || "")};
+const actInfo = a => ACTS[a] || (a === "scorecard" ? {icon: "🏅", label: "Your Scorecard"} : {icon: "📝", label: String(a || "")});
 // every activity a trainer can give feedback on: the Knowledge Checks, the Practice Lab, the mock calls and demos, the side
 // activities, and each day's classroom activities and outputs (js/ft-day-activities.js, the Training Guide's own list)
 function catalogue(){
@@ -349,6 +349,17 @@ Return ONLY JSON: {"verdict":"...","score":0,"comment":"..."}`;
     }catch(err){ toast("Couldn’t send. Check your connection."); }
     btn.disabled = false; render();
   },
+  // 📝 Batch Sheet → Send Feedback to all: each trainee told to check their Scorecard (with the facilitator's note); the
+  // notification pops up on their screen (fbPopup) with 🏅 Check my Scorecard. Returns how many were sent.
+  async scorecardAll(ids, note){
+    const at = new Date().toISOString();
+    const one = async id => { try{ const cur = (await sharedGet("trainerfb:" + id)) || {}; cur.items = cur.items || {};
+      cur.items["scorecard:update"] = ({act: "scorecard", item: "update", title: "Your Scorecard is updated", verdict: "", score: null,
+        comment: (note ? note.slice(0, 2000) + "\n\n" : "") + "Check your Scorecard for your latest scores and feedback.", at});
+      cur.updatedAt = at; return await sharedSet("trainerfb:" + id, cur) !== false; }catch(err){ return false; } };
+    let n = 0; for(const id of ids) if(await one(id)) n++;
+    A.rows = null; return n;
+  },
   // for the checks and 🏅 the Scorecard
   acts: ACTS, mine: () => loadMine(true)
 };
@@ -368,7 +379,7 @@ function fbPopup(){
   m.innerHTML = `<div class="tfb-pop-box"><div class="tfb-pop-h">🔔 New feedback from your trainer${items.length > 1 ? ` (${items.length})` : ""}</div>
     <div class="tfb-pop-b">${items.slice(0, 3).map(([k, it]) => `<div class="tfb-pop-it"><p class="tfb-pop-k">${actInfo(it.act).icon} ${e(it.act === "manual" ? (it.group || "").replace(/^\S+\s/, "") || "Trainer's feedback" : actInfo(it.act).label)}</p>${fbCard(it, k)}</div>`).join("")}
       ${items.length > 3 ? `<p class="fss-muted">and ${items.length - 3} more in 📬 My Feedback.</p>` : ""}</div>
-    <div class="tfb-pop-f"><button type="button" class="btn btn-ghost btn-sm" onclick="FTFeedback.popClose(true)">✓ Got it</button><button type="button" class="btn btn-navy btn-sm" onclick="FTFeedback.popClose(true); goto('myfeedback')">📬 Open My Feedback</button></div></div>`;
+    <div class="tfb-pop-f"><button type="button" class="btn btn-ghost btn-sm" onclick="FTFeedback.popClose(true)">✓ Got it</button>${items.some(([, it]) => it.act === "scorecard") ? `<button type="button" class="btn btn-navy btn-sm" onclick="FTFeedback.popClose(true); goto('mysheet')">🏅 Check my Scorecard</button>` : ""}<button type="button" class="btn btn-navy btn-sm" onclick="FTFeedback.popClose(true); goto('myfeedback')">📬 Open My Feedback</button></div></div>`;
   m.dataset.keys = JSON.stringify(items.map(([k]) => k));
   document.body.appendChild(m);
 }
