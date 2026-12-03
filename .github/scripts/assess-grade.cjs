@@ -60,7 +60,7 @@ const failures = []; const fail = (m) => failures.push(m);
   await call('/api/assess/grade', { id, doc: 'recact' }, admin);
   const it2 = items();
   if (!it2.c1_caller.ok || !it2.c1_callback.ok || !it2.c1_verified.ok) fail(`without the AI, call 1's caller, callback and birth year aren't ✓ by the key: ${JSON.stringify([it2.c1_caller, it2.c1_callback, it2.c1_verified])}`);
-  if (!it2.c1_reason.pending || !/trainer/.test(it2.c1_reason.note || '')) fail(`without the AI, an answer the key has no pattern for isn't left to the trainer: ${JSON.stringify(it2.c1_reason)}`);
+  if (!it2.c1_reason.pending || !/(?:trainer|facilitator)/.test(it2.c1_reason.note || '')) fail(`without the AI, an answer the key has no pattern for isn't left to the trainer: ${JSON.stringify(it2.c1_reason)}`);
   if (it2.c2_caller.ok) fail('a wrong caller passed the key\'s pattern');
 
   // 3. with the Portal's shared AI gateway alone (AI_GATEWAY_SECRET, no key of its own): the AI still grades

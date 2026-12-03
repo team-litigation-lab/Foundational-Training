@@ -116,7 +116,7 @@ const failures = []; const fail = (m) => failures.push(m);
     const first = await page.evaluate(() => FTFirms.firms()[0].name);
     if (firm.indexOf(first) < 0) fail(`My Firm doesn't show the firm every trainee works for (${first}): ${firm.slice(0, 300)}`);
     if (!/The firm’s rules|The firm's rules/.test(firm)) fail('My Firm doesn\'t show the firm\'s rules');
-    if (/trainer/i.test(firm)) fail(`My Firm still sends the trainee to a trainer: ${firm.slice(0, 300)}`);
+    if (/(?:trainer|facilitator)/i.test(firm)) fail(`My Firm still sends the trainee to a trainer: ${firm.slice(0, 300)}`);
     const firmId = await page.evaluate(() => FTFirms.firms()[0].id);
     await page.evaluate((f) => FTSessions.acknowledge(f), firmId); await page.waitForTimeout(800);
     if (!((await get('sessions:' + id)) || {}).ack) fail('✓ I\'ve read my firm\'s rules wasn\'t saved');
@@ -208,7 +208,7 @@ const failures = []; const fail = (m) => failures.push(m);
     await page.evaluate(() => { state.isAdmin = false; }); await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
     await page.evaluate(() => FTKc.open(1)); await page.waitForTimeout(2000);
     const kc = await page.evaluate(() => ({ text: document.querySelector('main').innerText, p: state.progress[1] }));
-    if (!/Your trainer’s review/.test(kc.text) || !kc.p || kc.p.score !== 82 || !kc.p.done) fail(`the trainer's Knowledge Check score should be final and finish the lesson: ${JSON.stringify(kc.p)}`);
+    if (!/Your (?:trainer|facilitator)’s review/.test(kc.text) || !kc.p || kc.p.score !== 82 || !kc.p.done) fail(`the trainer's Knowledge Check score should be final and finish the lesson: ${JSON.stringify(kc.p)}`);
     if (/These are this lesson's Knowledge Check/.test(await page.evaluate(() => JSON.stringify(DAYS.map(d => d.sections.map(s => s.id)))))) fail('the process questions are still a slide');
     if (await page.evaluate(() => DAYS.some(d => d.sections.some(s => s.id === 'process-questions')))) fail('the process questions are still a slide');
 
