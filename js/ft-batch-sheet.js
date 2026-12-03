@@ -202,6 +202,10 @@ async function readData(quiet, ppl, key){
       ppl.forEach(p => kcSheets().forEach(k => { const g = sheetGrade(p, k); if(g.pct == null && g.subm) todo.push({p, k}); }));
       if(todo.length) (async () => { let n = 0; for(const t of todo){ try{ if(await ftKcGradeFor(t.p.id, t.k.l, t.k.read)) n++; }catch(err){} }
         if(n){ toast(`✍️ ${n} submitted answer sheet${n === 1 ? "" : "s"} graded.`); if(B.batch === bb) reloadSoon(); } })(); }
+    // 🤖 the Intake Worksheets submitted on the platform and not graded yet: autograded now (js/ft-intake.js), once a session
+    if(adminOn() && !meOn() && window.ftIntakeWsAutoGrade && !(B.wsAuto || {})[B.batch]){ (B.wsAuto = B.wsAuto || {})[B.batch] = 1; const bb = B.batch;
+      (async () => { let n = 0; for(const p of ppl){ try{ if(await ftIntakeWsAutoGrade(p.id)) n++; }catch(err){} }
+        if(n){ toast(`🤖 ${n} Intake Worksheet${n === 1 ? "" : "s"} autograded.`); if(B.batch === bb) reloadSoon(); } })(); }
     // 🔁 the batch's grades saved by the broken grading (window.ftStaleGrade, js/ft-listening.js): graded again, once a
     // session, then the sheet is read again
     if(adminOn() && !meOn() && window.ftStaleGrade && !(B.regraded || {})[B.batch]){ (B.regraded = B.regraded || {})[B.batch] = 1; const bb = B.batch, jobs = [];

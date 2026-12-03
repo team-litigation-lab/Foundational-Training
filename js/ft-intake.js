@@ -408,7 +408,9 @@ function loadCard(id){
     .then(async () => { if(x.ws) return; try{ const r = await authFetch("/api/intake/worksheet", {id}), j = await r.json().catch(() => ({}));
       if(j && j.link) x.ws = {answer: j.link, submittedAt: j.submittedAt || "", found: !!j.found}; }catch(err){} })
     .catch(() => {})
-    .then(() => { x.loading = false; x.at = Date.now(); if(onSheet()) render(); });
+    .then(() => { x.loading = false; x.at = Date.now(); if(onSheet()) render();
+      // (🤖 answered on the platform, not graded yet: autograded now)
+      if(!x.g && x.ws && Array.isArray(x.ws.answers)) wsAutoGrade(id).then(g => { if(g && onSheet()) render(); }); });
 }
 function cardHtml(id){
   if(!id || !(state.isAdmin && !state.adminPreview)) return "";
@@ -475,8 +477,48 @@ function wsGradeHtml(id, g){
   return `<div class="ftis-wsg" data-wsg="${e(id)}"><label>Grade <input type="number" min="0" max="100" step="1" data-wss value="${g ? e(String(g.score)) : ""}" style="width:64px"> / 100</label>
     <input type="text" data-wsc placeholder="Comment for the trainee" value="${g ? e(g.comment || "") : ""}" style="min-width:220px">
     <button type="button" class="btn btn-ghost btn-sm" onclick="FTIntakeAdmin.gradeWs('${e(id)}', this)">💾 Save grade</button>
-    <small>${e(WS_HOW)}${g ? ` · graded ${e(g.when || "")}` : ""}</small></div> `;
+    <small>${g && g.auto ? `🤖 Autograded ${e(g.when || "")} on their understanding and critical thinking: change the grade and 💾 Save to put yours in its place.` : e(WS_HOW) + (g ? ` · graded ${e(g.when || "")}` : "")}</small></div> `;
 }
+// 🤖 the worksheet AUTOGRADED: once submitted on the platform (actsub:<id>.items.intakews.answers) and not graded yet, graded by
+// the AI grader on the trainer's side — each intake document's answer judged on the trainee's understanding and critical
+// thinking against what that document is and why the firm uses it (no answer sheet) — saved as the grade
+// (trackerreview:<id>.assess.intakews, auto: true). The trainer reads it on the card and can change it: 💾 Save grade puts
+// theirs in its place. Called when 📦 Intake Packets / 📋 Batch Sheet loads a trainee (once a visit each).
+const WS_AUTO = {};
+async function wsAutoGrade(id){
+  if(!id || WS_AUTO[id] || typeof callAIJson !== "function" || !(state.isAdmin && !state.adminPreview)) return null;
+  WS_AUTO[id] = 1;
+  try{
+    const [w, rv0] = await Promise.all([sharedGet("actsub:" + id), sharedGet("trackerreview:" + id)]);
+    const sub = ((w && w.items) || {})[WS], a = sub && Array.isArray(sub.answers) ? sub.answers.map(x => String(x || "").trim()) : [];
+    if(!a.some(Boolean) || (rv0 && rv0.assess && rv0.assess[WS] && rv0.assess[WS].score != null)) return null;
+    const prompt = `You are the facilitator grading a Personal Injury law firm virtual assistant trainee's "Worksheet for Intake Documents". For each intake document the trainee wrote what the document contains and its purpose. There is no answer sheet: judge the trainee's UNDERSTANDING and CRITICAL THINKING against what each document really is in a US personal injury (motor vehicle accident) intake and why the firm needs it.
+
+Score each document 0-10: 9-10 accurate content AND a clear, specific purpose in the case; 6-8 mostly right but thin or partly vague; 3-5 vague, generic or partly wrong; 1-2 mostly wrong; 0 unanswered or copied the document's name only.
+
+${WS_ROWS.map((t, i) => `${i + 1}. INTAKE - ${t}\nTrainee's answer: ${a[i] ? a[i].slice(0, 1200) : "(unanswered)"}`).join("\n\n")}
+
+Answer in JSON only:
+{"items":[{"n":1,"score":<integer 0-10>,"feedback":"one short sentence"}, ... one per document, in order], "summary":"the facilitator's overall evaluation, 2-3 sentences, encouraging and specific"}`;
+    const raw = await callAIJson(prompt, 1800, undefined, "grading");
+    const items = raw && Array.isArray(raw.items) ? raw.items : null; if(!items) return null;
+    const sc = WS_ROWS.map((t, i) => { const it = items.find(x => Number(x && x.n) === i + 1) || items[i] || {}, v = Number(it.score);
+      return a[i] ? (isFinite(v) ? Math.max(0, Math.min(10, v)) : 0) : 0; });
+    const score = Math.round(sc.reduce((x, y) => x + y, 0) / (WS_ROWS.length * 10) * 100), now = new Date();
+    const when = now.toLocaleString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " ET";
+    const comment = String(raw.summary || "").slice(0, 1500);
+    const g = {at: now.toISOString(), when, title: "Intake Worksheet", score, max: 100, pct: score, comment, by: "🤖 autograded", auto: true,
+      items: WS_ROWS.map((t, i) => ({doc: t, score: sc[i], feedback: String(((items.find(x => Number(x && x.n) === i + 1) || items[i] || {}).feedback) || "").slice(0, 300)}))};
+    // (read again just before writing: a trainer's grade saved meanwhile wins)
+    const cur = (await sharedGet("trackerreview:" + id)) || {days: {}};
+    if(cur.assess && cur.assess[WS] && cur.assess[WS].score != null) return null;
+    cur.assess = Object.assign({}, cur.assess, {[WS]: g});
+    if(await sharedSet("trackerreview:" + id, cur) === false){ delete WS_AUTO[id]; return null; }
+    (TC[id] = TC[id] || {}).g = g;
+    return g;
+  }catch(err){ delete WS_AUTO[id]; return null; }
+}
+window.ftIntakeWsAutoGrade = wsAutoGrade;
 window.FTIntakeAdmin = {
   batch(b){ AD.batch = b; render(); },
   async gradeWs(id, btn){
