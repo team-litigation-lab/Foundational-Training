@@ -99,7 +99,10 @@ window.LSH_PROGRAM = {
         // (ref: the item a trainer can edit in place, js/ft-batch-sheet.js; why: what the score rests on, for a hover)
         if(t != null) return {name:d.title, ref:"kc:" + d.id, pct:t, note:`${t >= 70 ? "Passed" : "Not yet · 70% passes"} · trainer’s final score`, why:rv.comment || ""};
         // (a trainer's score taken away, before the trainee's page has caught up: the graded best kept beside it)
-        const sc = p.trainerScore != null && "gradedScore" in p ? p.gradedScore : p.score;
+        // (a sheet graded on the trainer's side — submitted, graded when the Batch Sheet opened, js/ft-process.js ftKcGradeFor —
+        // is in process:<id>.kc[lesson] only, until the trainee's page catches up: read there too)
+        const kr = ((((ctx.rec["process:"] || {}).kc) || {})[d.id]) || null;
+        const sc0 = p.trainerScore != null && "gradedScore" in p ? p.gradedScore : p.score, sc = typeof sc0 === "number" ? sc0 : kr && kr.attempts && typeof kr.best === "number" ? kr.best : sc0;
         if(typeof sc !== "number") return {name:d.title, ref:"kc:" + d.id, pct:null, note:"Not taken yet"};
         return {name:d.title, ref:"kc:" + d.id, pct:sc, note:`${sc >= 70 ? "Passed" : "Not yet · 70% passes"} · ${plural(p.kcAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""};
       }).flatMap((it, k, arr) => {
@@ -110,9 +113,13 @@ window.LSH_PROGRAM = {
         // (the trainer's final score for it, kcreview:<id>.read[lesson], straight from their review, as the lesson's is)
         const rv = (((ctx.rec["kcreview:"] || {}).read) || {})[d.id], t = rv && rv.score != null && rv.score !== "" && isFinite(Number(rv.score)) ? Number(rv.score) : null;
         if(t != null) return [it, {name:`📖 ${rs.title}`, ref:"kcread:" + d.id, pct:t, note:"Reading Task · trainer’s final score", why:rv.comment || ""}];
-        const g = p.readTrainer != null && typeof p.readGraded === "number" ? p.readGraded : p.readScore;
-        return [it, typeof g === "number" ? {name:`📖 ${rs.title}`, ref:"kcread:" + d.id, pct:g, note:`Reading Task · ${plural(p.readAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""} : {name:`📖 ${rs.title}`, ref:"kcread:" + d.id, pct:null, note:"Reading Task · not graded yet"}];
+        // (graded on the trainer's side, process:<id>.kcRead[lesson], before the trainee's page has caught up: read there too)
+        const kr = ((((ctx.rec["process:"] || {}).kcRead) || {})[d.id]) || null;
+        const g0 = p.readTrainer != null && typeof p.readGraded === "number" ? p.readGraded : p.readScore, g = typeof g0 === "number" ? g0 : kr && kr.attempts && typeof kr.best === "number" ? kr.best : g0;
+        return [it, typeof g === "number" ? {name:`📖 ${rs.title}`, ref:"kcread:" + d.id, pct:g, note:`Reading Task · ${plural(p.readAttempts || (kr && kr.attempts) || 1, "attempt")}`, why:(rv && rv.comment) || ""} : {name:`📖 ${rs.title}`, ref:"kcread:" + d.id, pct:null, note:"Reading Task · not graded yet"}];
       })},
+    // (hidden: the Knowledge Checks' graded attempts, process:<id>.kc / .kcRead — read for ✍️ Knowledge Checks above, no card)
+    {id:"kcrec", reference:true, icon:"✍️", label:"Knowledge Check attempts", key:"process:", hidden:true, noOverall:true, items: () => []},
     {id:"calls", reference:true, icon:"🎯", label:"Graded calls", key:"callsim:",
       about:"Each mock-call line: your trainer’s Mock Call scorecard (🧑‍🏫 Graders, Passed or Failed); until your trainer scores it, your best graded call on the Call Sim.",
       items: ctx => CALL_LESSONS.map(id => {
