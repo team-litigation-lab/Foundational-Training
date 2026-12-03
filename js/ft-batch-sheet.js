@@ -820,6 +820,7 @@ function lessonDays(){
 function dayDate(n){
   // (a B + DDMMYY Batch ID reads as its day: index.html batchStartDate)
   const s0 = typeof batchStartDate === "function" ? batchStartDate(B.batch) : ""; if(!s0) return null;
+  if(window.FTTrackerRules && FTTrackerRules.trainingDate) return FTTrackerRules.trainingDate(s0, n);
   let t = Date.parse(`${s0}T12:00:00Z`), k = 0;
   while(true){ const ds = new Date(t).toISOString().slice(0, 10); if(window.FTTrackerRules ? FTTrackerRules.isTrainingDay(ds) : [1, 2, 3, 4, 5].includes(new Date(t).getUTCDay())){ k++; if(k >= n) return new Date(t).toISOString().slice(0, 10); } t += 864e5; if(k > 40) return null; }
 }
