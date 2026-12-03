@@ -285,7 +285,7 @@ function renderMockScores(){
       ${rb ? `<tr class="ftms-avg"><td>WEIGHTED AVERAGE</td><td data-avg>${avgTxt(RUB().average(rb, d.scores))}</td><td></td></tr>` : ""}
     </tbody></table>
     <div class="fms-savebar"><span class="fms-result ${d.status === "Passed" ? "ok" : d.status === "Failed" ? "bad" : d.status === "Redo" ? "mid" : ""}">Result: <b data-ms-result>${e(d.status)}</b></span>
-      <button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
+      ${rb && window.ftSandwichBtn ? ftSandwichBtn(`FTMockScores.sandwich('${id}', this)`) : ""}<button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
     <div class="fms-foot">
       <label>Score (%) <input type="number" min="0" max="100" data-score value="${e(d.score)}" oninput="FTMockScores.score('${id}',this.value)"></label>
       <label>Facilitated by <input class="fms-fac" list="fmsFacList" maxlength="120" value="${e(d.facilitator || "")}" placeholder="Trainer’s name" oninput="FTMockScores.field('${id}','facilitator',this.value)"><datalist id="fmsFacList">${facNames().map(n => `<option value="${e(n)}">`).join("")}</datalist></label>
@@ -393,6 +393,16 @@ window.FTMockScores = {
     if(window.FTMockLinks) FTMockLinks.refresh(); if(typeof loadAdminLedger === "function") loadAdminLedger(); else render(); },
   crit(id, i, val){ const d = draftOf(id), t = String(val).trim(); d.scores[i] = t === "" ? null : Math.max(0, Math.min(5, Number(t))); refreshCol(id); },
   fb(id, i, val){ draftOf(id).feedback[i] = String(val).slice(0, 600); refreshCol(id); },
+  // ✨ Humanize remarks (Sandwich): the trainee's Remarks and comment rewritten by the AI (js/ft-sessions.js ftSandwich), into the
+  // draft — reviewed, then 💾 Save
+  sandwich(id, btn){
+    const d = draftOf(id), a = curAct(), rb = RUB().forAct(a), r = registered(MS.batch).find(x => x.id === id) || {};
+    if(!rb || !window.ftSandwichRun) return;
+    return ftSandwichRun(btn, {title: a.title, kind: a.kind, name: r.name || "", comment: d.comment,
+      criteria: rb.criteria.map((k, i) => ({n: k.n, retired: k.retired, score: d.scores[i], remark: d.feedback[i]}))}, out => {
+      out.remarks.forEach((t, i) => { if(t) d.feedback[i] = t; }); if(out.comment) d.comment = out.comment;
+      d.dirty = true; if(!d.date) d.date = today(); render(); });
+  },
   score(id, val){ const d = draftOf(id); d.score = String(val).trim(); d.scoreTyped = d.score !== ""; refreshCol(id); },
   field(id, f, val){ if(f === "status") draftOf(id).statusTyped = true; draftOf(id)[f] = f === "comment" ? String(val).slice(0, 4000) : f === "facilitator" ? String(val).slice(0, 120) : String(val); refreshCol(id); },
   async save(btn){
