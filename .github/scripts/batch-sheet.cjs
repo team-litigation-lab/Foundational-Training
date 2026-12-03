@@ -555,7 +555,7 @@ const failures = []; const fail = m => failures.push(m);
   if (myRk && (/Ben/.test(myRk.text) || /Cy/.test(myRk.text))) fail('a trainee sees another trainee in her Weekly Progress Report');
   if (myRk && /<textarea|type="number"|FTRankSummary\.(share|toggleEdit|draft)|FTRanking\./.test(myRk.html)) fail('a trainee\'s Weekly Progress Report has the trainer\'s editing, sharing or the batch\'s marks sheet');
   // (her 📤 Daily outputs with each activity's score box and its comment, in the table)
-  if (!/TRAINER-NOTE/.test(await page.evaluate(() => [...document.querySelectorAll('.bs-mine #bs-outputs td.bs-ocell')].map(td => td.innerText).join(' ')))) fail('the trainee doesn\'t see her days\' comments in 📤 Daily outputs');
+  if (!/(?:TRAINER|FACILITATOR)-NOTE/.test(await page.evaluate(() => [...document.querySelectorAll('.bs-mine #bs-outputs td.bs-ocell')].map(td => td.innerText).join(' ')))) fail('the trainee doesn\'t see her days\' comments in 📤 Daily outputs');
   // (no checklist on her page either, and no trainer's picker)
   if (await page.$('.bs-mine .bs-item, .bs-mine .bs-ck-who')) fail('the trainee\'s page still has the checklist or a trainer\'s picker');
   // (✍️ her Knowledge Checks in detail, shared to her page: each answer with its grade and feedback, the trainer's comments)
@@ -624,7 +624,7 @@ const failures = []; const fail = m => failures.push(m);
     // (📒 the Monitoring Sheet is listed every day: on a day the slides don't ask for an update it reads "Not expected today", greyed)
     if (oc.acts.map(a => a.k).join() !== 'tracker,monitor,tests,outputs,eod') fail(`Ada's day doesn't list her activities: ${oc.acts.map(a => a.k)}`);
     if (by('monitor').box !== '—' || !/Not expected today/.test(by('monitor').say)) fail(`the Monitoring Sheet's box (not expected on a day the slides don't ask): ${JSON.stringify(by('monitor'))}`);
-    if (!/^📎/.test(by('tracker').box) || !/Next time: every open task has its Daily Note/i.test(by('tracker').say) || !/TRAINER-NOTE/.test(by('tracker').say)) fail(`the Task Tracker's box and comment: ${JSON.stringify(by('tracker'))}`);
+    if (!/^📎/.test(by('tracker').box) || !/Next time: every open task has its Daily Note/i.test(by('tracker').say) || !/(?:TRAINER|FACILITATOR)-NOTE/.test(by('tracker').say)) fail(`the Task Tracker's box and comment: ${JSON.stringify(by('tracker'))}`);
     if (!/^📎/.test(by('tests').box) || !/afternoon typing test/.test(by('tests').say)) fail(`the tests' box and comment: ${JSON.stringify(by('tests'))}`);
     // (📤 nothing handed in, so only the instructions' half counts: a low box, never a row of its own — its two halves under it,
     // each out of 5, the instructions missed listed)
