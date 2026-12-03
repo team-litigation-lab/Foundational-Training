@@ -51,8 +51,17 @@
   // (the holiday a date is, by name; "" for a training day's date)
   function holidayName(iso){ if(!iso) return ""; if(HOL.add[iso]) return HOL.add[iso]; if(HOL.off[iso]) return ""; return usHolidays(Number(iso.slice(0, 4)))[iso] || ""; }
   const isTrainingDay = iso => isWeekday(iso) && !holidayName(iso);
+  /* 📅 and a past weekday NO trainee of the batch was active on (logged in, opened a deck, took an assessment … — worker.js
+     noteActivity, settings:activity = {since, b: {<batch's first day>: {<date>: 1}}}) is not one of that batch's training days:
+     its days, weeks and checks move past it by themselves, nobody keeps the dates. Counted only from the day the log began
+     (since), and never today, the day still running (strict: today too — the end-of-shift check, after the day's work). */
+  HOL.act = {since: "", b: {}};
+  function setActivity(v){ HOL.act = {since: (v && typeof v.since === "string" && v.since) || "", b: (v && typeof v.b === "object" && v.b) || {}}; if(typeof TD !== "undefined") TD.clear(); }
+  function idleFor(start, iso, strict){ const a = HOL.act; if(!start || !iso || !a.since || iso < a.since || iso < start) return false;
+    if(((a.b || {})[start] || {})[iso]) return false; return strict ? true : iso < ptDate(); }
+  const isTrainingDayFor = (start, iso) => isTrainingDay(iso) && !idleFor(start, iso);
   // (training day n's date from the batch's first day; and the date's training day)
-  function trainingDate(start, n){ if(!start || !(n >= 1)) return null; let k = 0; for(let t = Date.parse(start + "T12:00:00Z"), i = 0; i < 120; i++, t += 864e5){ const d = new Date(t).toISOString().slice(0, 10); if(isTrainingDay(d) && ++k >= n) return d; } return null; }
+  function trainingDate(start, n){ if(!start || !(n >= 1)) return null; let k = 0; for(let t = Date.parse(start + "T12:00:00Z"), i = 0; i < 120; i++, t += 864e5){ const d = new Date(t).toISOString().slice(0, 10); if(isTrainingDayFor(start, d) && ++k >= n) return d; } return null; }
   function fmtDate(iso){
     if(typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";   // (a trainee can write anything into a date cell)
     const [y, m, d] = iso.split("-");
@@ -636,7 +645,7 @@
   function trainingDay(start, D){
     if(!start || !D || D < start) return 0;
     const k = start + "|" + D; if(TD.has(k)) return TD.get(k);
-    let n = 0; for(let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && n < 40; t += 864e5) if(isTrainingDay(new Date(t).toISOString().slice(0, 10))) n++;
+    let n = 0; for(let t = Date.parse(start + "T12:00:00Z"); t <= Date.parse(D + "T12:00:00Z") && n < 40; t += 864e5) if(isTrainingDayFor(start, new Date(t).toISOString().slice(0, 10))) n++;
     if(TD.size > 5000) TD.clear(); TD.set(k, n);
     return n;
   }
@@ -804,6 +813,6 @@
   }
 
   root.FTTrackerRules = {MONITOR_TOPICS, OPTIONAL_MONITOR_TOPICS, optionalTopic, MONITOR_SCHEDULE, monitorDue, monitorDueOn, trainingDay, googleFile, parseCsv, isoDate, findDate, fromSheetCsv, gradeMonitorText, parseTestShot, TZ, STATUSES, TASK_TYPES, PERIODS, NATURES, DEADLINES, SECTIONS, DEFAULT_CRITERIA,
-    ptDate, isWeekday, isTrainingDay, holidayName, usHolidays, setHolidays, trainingDate, HOL, fmtDate, rid, taskRow, template, isTask, openOn, RULES, startDate, staleDates, checkDay, dayExcerpt, reviewPrompt,
+    ptDate, isWeekday, isTrainingDay, isTrainingDayFor, idleFor, setActivity, holidayName, usHolidays, setHolidays, trainingDate, HOL, fmtDate, rid, taskRow, template, isTask, openOn, RULES, startDate, staleDates, checkDay, dayExcerpt, reviewPrompt,
     TRACKER_METRICS, TRACKER_STANDARDS, TRACKER_EXPECTED, TRACKER_CREDIT, evalLabel, coverage, weekExcerpt, weekEval, evalHtml, evalText, isSample, checkEod, checkPacket, PACKET_DOCS, intakeName};
 })(typeof globalThis !== "undefined" ? globalThis : this);

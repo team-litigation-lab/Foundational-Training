@@ -21,6 +21,8 @@ const today = () => (TR() ? TR().ptDate() : new Date().toISOString().slice(0, 10
 function apply(v){ H.v = {add: (v && v.add) || {}, off: (v && v.off) || {}}; if(TR()) TR().setHolidays(H.v); }
 async function load(){
   try{ apply(typeof sharedGet === "function" ? await sharedGet(KEY) : null); }catch(err){}
+  // (📅 the days each batch's trainees were active: a past weekday none was active on is no training day for that batch)
+  try{ const a = typeof sharedGet === "function" ? await sharedGet("settings:activity") : null; if(TR() && TR().setActivity) TR().setActivity(a); }catch(err){}
   H.loaded = true;
   if(typeof state === "object" && state.view === "admin" && state.adminTab === "holidays" && typeof render === "function") render();
 }
@@ -42,7 +44,7 @@ function html(){
   const added = Object.entries(H.v.add || {}).sort();
   return `<div class="card fh" style="padding:20px 24px;">
     <h3>📅 Holidays</h3>
-    <p class="fh-lead">The training runs <b>Monday to Friday</b>. A holiday is <b>not a training day</b>: Week 1 is the first 5 training days, Week 2 the next 5 and Week 3 the rest, each day’s date moves past the holiday, and the nightly compliance check skips it.</p>
+    <p class="fh-lead">The training runs <b>Monday to Friday</b>. A past weekday <b>no trainee of a batch was active on</b> (no login, deck, assessment or activity) is skipped for that batch by itself. A holiday is <b>not a training day</b>: Week 1 is the first 5 training days, Week 2 the next 5 and Week 3 the rest, each day’s date moves past the holiday, and the nightly compliance check skips it.</p>
     <div class="fh-add"><label>Date<input type="date" id="fhDate" value=""></label><label>Name<input type="text" id="fhName" placeholder="e.g. Day after Thanksgiving" maxlength="60"></label>
       <button type="button" class="btn btn-navy" ${H.busy ? "disabled" : ""} onclick="FTHolidays.add()">➕ Add holiday</button></div>
     <h4>Added by the trainers</h4>
