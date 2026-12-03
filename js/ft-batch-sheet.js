@@ -357,7 +357,7 @@ function overallTable(){
   return t;
 }
 function scoresTable0(){
-  const ppl = people(), S = B.data.sources.filter(s => !s.hidden), reps = B.data.reps || [], weeks = reps.map((r, i) => r ? i + 1 : null).filter(Boolean), me = meOn();
+  const ppl = people(), S = B.data.sources.filter(s => !s.hidden), reps = begunReps(), weeks = reps.map((r, i) => r ? i + 1 : null).filter(Boolean), me = meOn();
   const rows = ppl.map(p => { const sc = (B.data.rec[p.id] || {}).score, comp = compOf(p), ws = weeks.map(w => weekMark(reps[w - 1], p.id)), wavg = avgOf(ws);
     const overall = avgOf([sc && sc.overall, comp.pct, wavg == null ? null : wavg / 5 * 100]); return {p, sc, comp, ws, wavg, overall}; });
   const order = rows.filter(r => r.overall != null).sort((a, b) => b.overall - a.overall);
@@ -378,8 +378,14 @@ function scoresTable0(){
    reports — a row per trainee, ranked: each week's final average out of 5 (its 📊 Weekly Ranking report; the week open in the
    report as it is now), the weeks' average, the Scorecard overall, the Daily compliance and the Overall % (the average of the
    three, as 🏅 Scores works it out), and the rank by the Overall %. */
+// (⏳ a week not begun yet — its first training day still ahead, index.html ftWeeks — has no report: one drafted early, under the
+// calendar weeks before the holidays were counted, isn't shown or averaged)
+function begunReps(){
+  const reps = B.data.reps || [], today = window.FTTrackerRules ? FTTrackerRules.ptDate() : new Date().toISOString().slice(0, 10);
+  return reps.map((r, i) => { if(!r || !window.ftWeeks) return r; const g = ftWeeks.range(B.batch, i + 1); return g && g[0] && g[0] > today ? null : r; });
+}
 function ovWeeks(){
-  const reps = B.data.reps || [], s0 = typeof batchStartDate === "function" ? batchStartDate(B.batch) : "", t0 = s0 ? Date.parse(s0 + "T00:00:00Z") : NaN;
+  const reps = begunReps(), s0 = typeof batchStartDate === "function" ? batchStartDate(B.batch) : "", t0 = s0 ? Date.parse(s0 + "T00:00:00Z") : NaN;
   const today = window.FTTrackerRules ? FTTrackerRules.ptDate() : new Date().toISOString().slice(0, 10);
   const now = window.ftWeeks && s0 ? ftWeeks.now(B.batch, today) : isFinite(t0) ? Math.max(1, Math.min(6, Math.floor((Date.parse(today + "T00:00:00Z") - t0) / (7 * 864e5)) + 1)) : 1;
   const last = Math.max(now, ...reps.map((r, i) => r ? i + 1 : 0));
@@ -388,10 +394,12 @@ function ovWeeks(){
 // (the week open in 📊 Weekly Ranking, as it is on screen: its averages may be newer than the saved reports read with the sheet)
 function liveWeek(){
   try{ const c = window.FTRanking && FTRanking.ctx ? FTRanking.ctx() : null, r = c && c.batch === B.batch && FTRanking.report ? FTRanking.report() : null;
-    if(!r) return null; const m = {}; r.ranked.forEach(x => { m[x.id] = x.avg == null ? null : Number(x.avg); }); return {week: c.week, m}; }catch(err){ return null; }
+    if(!r) return null; const g = window.ftWeeks ? ftWeeks.range(B.batch, c.week) : null, td = window.FTTrackerRules ? FTTrackerRules.ptDate() : "";
+    if(g && g[0] && td && g[0] > td) return null;   // (a week not begun yet: no marks)
+    const m = {}; r.ranked.forEach(x => { m[x.id] = x.avg == null ? null : Number(x.avg); }); return {week: c.week, m}; }catch(err){ return null; }
 }
 function overallTable0(){
-  const ppl = people(), reps = B.data.reps || [], weeks = ovWeeks(), live = liveWeek();
+  const ppl = people(), reps = begunReps(), weeks = ovWeeks(), live = liveWeek();
   const rows = ppl.map(p => { const sc = (B.data.rec[p.id] || {}).score, comp = compOf(p);
     const ws = weeks.map(w => live && live.week === w ? (live.m[p.id] == null ? null : live.m[p.id]) : weekMark(reps[w - 1], p.id)), wavg = avgOf(ws);
     const overall = avgOf([sc && sc.overall, comp.pct, wavg == null ? null : wavg / 5 * 100]); return {p, sc, comp, ws, wavg, overall}; });
