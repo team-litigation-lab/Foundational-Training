@@ -1255,7 +1255,12 @@ const critTone = v => v >= 4 ? "gs-hi" : v >= 3 ? "gs-mid" : "gs-lo";
        themselves are in the day's table;
      • then the day's own work — its Knowledge Checks, assessments, activities, mock calls and demos — each named in words,
        with its score where it has one. */
-const dayFold = (ps, open, extra) => {
+// (⚠ what the trainee missed on a training day that has passed: a deliverable not handed in, not taken, not linked, or 0% —
+// not one still waiting for a grade — counted in a red chip at the front of the day's line, each named in its tooltip)
+const MISS_RX = /no submission|not submitted|not handed in|not taken|not done|not started|not linked|not found|not opened|missing|missed|absent|no (graded|call|file|link|eod|email|tracker|sheet|entry|update)\b|^0(\.0)?\s*(%|\/\s*5)$/i;
+const missedOf = items => items.filter(x => { const v = String(stripTags(x.v == null ? "" : x.v)).replace(/^\s*[•·]?\s*📎\s*(Additional Reference)?\s*[·:—–-]?\s*/u, "").trim();
+  return v && MISS_RX.test(v) && !/not (scored|graded|reviewed) yet|waiting/i.test(v); });
+const dayFold = (ps, open, extra, date) => {
   const items = ps.filter(x => !x.header && x.name);
   const label = n => String(stripTags(n)).replace(/^[\s•·]*(\p{Extended_Pictographic}️?‍?)+\s*/u, "").trim();
   const score = v => { const m = /(\d+(?:\.\d+)?)\s*(%|\/\s*5)/.exec(String(stripTags(v == null ? "" : v))); return m ? (m[2] === "%" ? Math.round(+m[1]) + "%" : m[1] + "/5") : ""; };
@@ -1266,7 +1271,9 @@ const dayFold = (ps, open, extra) => {
   const chips = (comp.length ? chip("Daily compliance", cv.length ? Math.round(cv.reduce((s, n) => s + n, 0) / cv.length) + "%" : "",
       comp.map(x => `${label(x.name)}: ${refStrip(x.v)}`).join(" · "), "bs-dchip-comp") : "")
     + own.map(x => chip(label(x.name), score(x.v), `${label(x.name)}: ${stripTags(x.v || "")}`, x.tone || "")).join("");
-  return `<details class="bs-day"${open ? " open" : ""}><summary><span class="bs-day-n">${own.length + (comp.length ? 1 : 0)}</span>${chips}</summary>${partsTable(ps)}${extra || ""}</details>`;
+  const past = date && date < ptToday(), miss = past ? missedOf(items) : [];
+  const missChip = miss.length ? chip(`⚠ ${miss.length} missed`, "", "Missed on this day: " + miss.map(x => `${label(x.name)} (${refStrip(x.v)})`).join(" · "), "bs-dchip-miss") : "";
+  return `<details class="bs-day${miss.length ? " bs-day-miss" : ""}"${open ? " open" : ""}><summary><span class="bs-day-n">${own.length + (comp.length ? 1 : 0)}</span>${missChip}${chips}</summary>${partsTable(ps)}${extra || ""}</details>`;
 };
 // (a value shown without its "• 📎 Additional Reference ·" prefix: the card's 📎 key says it once, so a chip or a cell reads
 // "Graded", "Passed", "Done" or its figure, not the same words over and over)
@@ -1363,7 +1370,7 @@ function perTraineeHtml(T){
           : x.id === "compliance" && hd === "Knowledge Checks passed" ? lessonMarks(p, true)
           : x.id === "outputs" && k >= 2 && x.dates && x.dates[k - 2] ? dayFold((Array.isArray(c.parts) ? c.parts : []).concat(dayExtras(p, x.dates[k - 2], T.find(y => y.id === "dayscores"))), k - 2 === lastDay,
             // (🔎 a trainer: what the system reads in the trainee's Task Tracker and Monitoring Sheet for the day, worker.js /api/drive/read-check)
-            state.isAdmin && !meOn() ? `<button type="button" class="btn btn-ghost btn-sm bs-readchk" onclick="FTBatchSheet.readCheck('${e(p.id)}','${e(x.dates[k - 2])}')">🔎 What was read for this day: Task Tracker, Monitoring Sheet, EOD, Process Questions</button>` : "")
+            state.isAdmin && !meOn() ? `<button type="button" class="btn btn-ghost btn-sm bs-readchk" onclick="FTBatchSheet.readCheck('${e(p.id)}','${e(x.dates[k - 2])}')">🔎 What was read for this day: Task Tracker, Monitoring Sheet, EOD, Process Questions</button>` : "", x.dates[k - 2])
           : Array.isArray(c.refRows) ? refTable(c.refRows, c.refWas)
           : Array.isArray(c.parts) && c.parts.length ? partsTable(c.parts) : e(stripTags(c.f) === v ? "" : stripTags(c.f));
         // (📎 a reference value: a short label in its narrow column, the topics it covers beside it, so nothing wraps a word a line)
@@ -2833,6 +2840,7 @@ body.bs-wide .ftis-admin{padding-left:12px !important;padding-right:12px !import
 .bs-dchip b{flex:0 0 auto;font:900 15px Arial,sans-serif;background:#F2F4FA;border-radius:999px;padding:2px 9px;white-space:nowrap;}
 .bs-dchip.gs-na b{font-weight:700;color:#5B6178;}
 .bs-dchip.bs-dchip-comp{background:#F3F5FB;border-color:#1E2340;}
+.bs-dchip.bs-dchip-miss{background:#FDECEC;border-color:#B42318;color:#B42318;font-weight:800;} .bs-day.bs-day-miss > summary{box-shadow:inset 3px 0 0 #B42318;}
 .bs-day[open] > summary{margin-bottom:6px;border-bottom:1px solid #E3E6EE;padding-bottom:6px;}
 /* 🏅 Scores: a navy-blue card (the Dashboard banner's navy, with its soft orange and blue glows) — the title, the row count and
    the note in white / light ink on it (AA), the table itself on white inside it so the grades read as before */
