@@ -76,6 +76,13 @@ Rule of thumb: files named `lsh-*.js` are **shared** and copied verbatim (change
 - **Drive deliverables** (tracker, Monitoring Sheet, EOD): checked automatically at the end of every shift; a facilitator's score or comment always wins.
 - **Feedback voice:** every AI review uses the facilitator's feedback style (`js/ft-facilitator-dna.js`, `js/ft-dna-learn.js`).
 
+## 5. Facilitator wording
+- **The word:** everything a person reads says **Facilitator / facilitator(s)**, never Trainer / trainer(s). That covers page text, decks, buttons, tooltips, placeholders, aria-labels, dropdown options, toasts, and alert/confirm/prompt dialogs.
+- **How:** `js/ft-facilitator.js` changes the words as they're drawn, so every page and any future text is covered without editing strings. Copy it as is; it has no Foundational content.
+- **Not changed:** the code, stored keys and roles (`labreview:`, `settings:trainer-acts`, the trainer role), and "trainee".
+- **Typed text:** while it's being typed in an input, textarea or editable area, it stays as typed. Once saved and shown on a page, it reads Facilitator too; the saved text itself isn't changed.
+- **Tests:** browser tests that read page text should accept either word, e.g. `/(?:trainer|facilitator)/`.
+
 ---
 
 ## Bringing a module onto the standard (checklist)
@@ -84,4 +91,5 @@ Rule of thumb: files named `lsh-*.js` are **shared** and copied verbatim (change
 3. Set the module's own `LSH_PROGRAM` (modules, sources, Practice Lab views), its days and its decks.
 4. Wire the Drive links, the end-of-shift check, the Weekly Ranking (with PD&P) and the Batch Sheet.
 5. Turn on autograding for the module's Knowledge Checks, Reading Tasks and no-answer-sheet worksheets.
-6. Push. CI ("Syntax, files and build" and "Server requests in a browser") must be green before merging.
+6. Add `js/ft-facilitator.js` (script tag with `?v=0`, then `node build/script-versions.cjs`), and let the browser tests accept either word.
+7. Push. CI ("Syntax, files and build" and "Server requests in a browser") must be green before merging.
