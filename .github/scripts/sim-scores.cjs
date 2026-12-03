@@ -77,7 +77,7 @@ const failures = []; const fail = (m) => failures.push(m);
   activity = Object.assign({}, activity, { status: 'final', trainerScore: 90, finalizedBy: 'Coach Tess' });
   await call('/api/sim-scores/sync', { ids: [id] }, admin);
   { const a = acts(id)['atty-calendar-activity'] || {};
-    if (a.score !== 90 || a.simBy !== 'Coach Tess' || !/trainer's final score/.test(a.comment || '')) fail(`the trainer's finalized score on the Portal wasn't followed: ${JSON.stringify(a)}`); }
+    if (a.score !== 90 || a.simBy !== 'Coach Tess' || !/(?:trainer|facilitator)'s final score/.test(a.comment || '')) fail(`the trainer's finalized score on the Portal wasn't followed: ${JSON.stringify(a)}`); }
   { const L = JSON.parse(store.get('ft:labreview:' + id)); L.acts['atty-calendar-activity'] = Object.assign({}, L.acts['atty-calendar-activity'], { source: undefined, score: 77 }); store.set('ft:labreview:' + id, JSON.stringify(L)); }
   activity = Object.assign({}, activity, { submittedAt: '2026-11-08T10:00:00Z', trainerScore: 50 });
   await call('/api/sim-scores/sync', { ids: [id] }, admin);

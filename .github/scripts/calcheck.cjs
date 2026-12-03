@@ -251,7 +251,7 @@ async function workerChecks() {
   await page.setViewportSize({ width: 1366, height: 900 }); await page.waitForTimeout(300);
 
   // 📤 sent to the trainer
-  await page.click('text=📤 Submit to my trainer'); await page.waitForTimeout(1500);
+  await page.click('text=📤 Submit to my facilitator'); await page.waitForTimeout(1500);
   const rec = await get('calcheck:' + id), s = rec && rec.submits && rec.submits[rec.submits.length - 1];
   // event 1 right in full (its 12 fields) and event 2's title only: one event right of the key's 18 (event 2 is wrong as a whole)
   const want = Math.round(1 / pure.total * 100);
@@ -308,7 +308,7 @@ async function workerChecks() {
   await page2.fill('#cc-title-1', 'Client Meeting'); await page2.fill('#cc-sd-1', '2026-11-02'); await page2.fill('#cc-st-1', '10:00'); await page2.fill('#cc-ed-1', '2026-11-02'); await page2.fill('#cc-et-1', '11:00');
   await page2.selectOption('#cc-tz-1', 'America/Los_Angeles'); await page2.waitForTimeout(300);
   if (!/^[5-9]\/12$/.test(await page2.evaluate(() => document.querySelector('[data-sc="1"]').innerText)) || /✗\s*(Start|End) (date|time)/.test(await page2.evaluate(() => document.querySelector('[data-res="1"]').innerText))) fail('November\'s dates typed in aren\'t right on the B102626 trainee\'s page');
-  await page2.click('text=📤 Submit to my trainer'); await page2.waitForTimeout(1500);
+  await page2.click('text=📤 Submit to my facilitator'); await page2.waitForTimeout(1500);
   const rec2 = await get('calcheck:' + id2), s2 = rec2 && (rec2.submits || [])[0];
   if (!rec2 || rec2.anchor !== '2026-11-02' || !s2 || !s2.snap || s2.snap.anchor !== '2026-11-02' || !s2.checks.some(c => c[0] === '1' && c[1] === 'Start date' && c[2] === true)) fail(`the B102626 trainee's record or submission lost the anchor: ${JSON.stringify(rec2 && { anchor: rec2.anchor, snap: s2 && s2.snap && s2.snap.anchor })}`);
   // a reload keeps it (read from the calendar record, not worked out again)

@@ -125,7 +125,7 @@ const failures = []; const fail = (m) => failures.push(m);
     if ([3, 4, 6, 8, 9].some(i => b.scores[i] == null)) fail(`without the AI, a shared check's criterion is missing: ${JSON.stringify(b.scores)}`);
     // (Time Management: 50 minutes for the 4:42 Recording 2 is about 10.6× its length, 1 out of 5)
     if (b.scores[10] !== 1) fail(`Time Management for 50 minutes on a 4:42 recording isn't 1: ${b.scores[10]}`);
-    if (b.scored !== 6 || b.writing !== null || !/trainer scores the rest/.test(b.summary)) fail(`without the AI, the record doesn't say the trainer scores the rest: ${JSON.stringify({ scored: b.scored, w: b.writing, s: b.summary })}`);
+    if (b.scored !== 6 || b.writing !== null || !/(?:trainer|facilitator) scores the rest/.test(b.summary)) fail(`without the AI, the record doesn't say the trainer scores the rest: ${JSON.stringify({ scored: b.scored, w: b.writing, s: b.summary })}`);
   }
 
   // 7. the shared rules: the page's checks, and Time Management's steps (3× 5, 4× 4, 6× 2)
