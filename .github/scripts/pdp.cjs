@@ -140,7 +140,7 @@ async function browserPart(){
     const row = w => ((v && v.rows) || []).find(r => r.w === String(w)), chip = () => ((v && v.chips) || []).find(c => /^Daily compliance · Week 3/.test(c)) || '';
     if (!row(1) || !row(3) || !/🌱\s*Professional Development & Progress\s*Week 3/.test(row(3).text) || row(3).selects !== 3 || !row(3).save) fail(`the trainer has no Week 3 🌱 Professional Development & Progress row with its three criteria: ${JSON.stringify(v && v.rows)}`);
     if (!/Competency in taking on a role/.test(row(3) && row(3).text) || !/Communication/.test(row(3) && row(3).text) || !/Quality of output/.test(row(3) && row(3).text)) fail(`the row doesn't name the three criteria: ${row(3) && row(3).text}`);
-    if (!/Not scored yet — your trainer scores this weekly/.test(row(3) && row(3).text)) fail(`an unscored week doesn't say so: ${row(3) && row(3).text}`);
+    if (!/Not scored yet — your (?:trainer|facilitator) scores this weekly/.test(row(3) && row(3).text)) fail(`an unscored week doesn't say so: ${row(3) && row(3).text}`);
     // (📎 Daily compliance is Additional Reference — js/ft-reference.js: the chip shows the label, the PD&P is still the trainer's to score)
     if (!/Daily compliance · Week 3[\s\S]*📎/.test(chip())) fail(`an unscored week's Daily compliance isn't the days' alone (${p5(E.w3days)}): ${chip()}`);
     // (the trainer picks 4.5, 4 and 3.5 and a note, then 💾 Save Week 3)
@@ -168,7 +168,7 @@ async function browserPart(){
     const m3 = me.find(r => r.w === '3');
     if (!m3 || m3.inputs || !/4\.5\/5/.test(m3.text) || !/3\.5\/5/.test(m3.text) || !/PDP-NOTE/.test(m3.text)) fail(`the trainee doesn't see her Week 3 score read-only: ${JSON.stringify(me)}`);
     const m1 = me.find(r => r.w === '1');
-    if (!m1 || !/Not scored yet — your trainer scores this weekly/.test(m1.text)) fail(`the trainee's unscored week doesn't say so: ${JSON.stringify(m1)}`);
+    if (!m1 || !/Not scored yet — your (?:trainer|facilitator) scores this weekly/.test(m1.text)) fail(`the trainee's unscored week doesn't say so: ${JSON.stringify(m1)}`);
     { const r = await get('trainee:' + pid); if (r) { r.archived = true; await put('trainee:' + pid, r); } }
   } finally { await browser.close(); }
 }

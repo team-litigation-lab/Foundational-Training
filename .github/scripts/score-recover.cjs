@@ -34,7 +34,7 @@ const failures = []; const fail = m => failures.push(m);
     const lor = await page.evaluate(() => [...document.querySelectorAll('.fsr-act')].find(a => /LOR Uploading/.test(a.innerText)).innerText);
     if (!/no score/.test(lor)) fail(`the lost LOR Demo isn't shown as missing: ${lor.slice(0, 200)}`);
     if (!/90%[^\n]*Weekly Ranking, week 2/.test(lor)) fail(`the Weekly Ranking's 4.5 / 5 isn't offered as 90%: ${lor.slice(0, 400)}`);
-    if (!/In the trainer feedback/.test(lor)) fail('the trainer\'s feedback naming the LOR Demo score isn\'t offered');
+    if (!/In the (?:trainer|facilitator) feedback/.test(lor)) fail('the trainer\'s feedback naming the LOR Demo score isn\'t offered');
     if (/MedLOR Demo/.test(lor) && /60%/.test(lor)) fail('the MedLOR Demo column was taken for the LOR Demo');
     await page.evaluate(() => [...document.querySelectorAll('.fsr-act')].find(a => /LOR Uploading/.test(a.innerText)).querySelector('.fsr-found button').click());
     await page.waitForFunction(() => [...document.querySelectorAll('.fsr-act')].some(a => /LOR Uploading/.test(a.innerText) && /restored from/.test(a.innerText)), null, { timeout: 20000 });

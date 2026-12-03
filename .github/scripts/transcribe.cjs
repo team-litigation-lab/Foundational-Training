@@ -80,7 +80,7 @@ const failures = []; const fail = m => failures.push(m);
   const auto = ((await get('trackerreview:' + id)) || {}).transcribe;
   const g1 = auto && auto['1'];
   if (!g1 || g1.ai !== false || g1.submittedAt !== r1.submittedAt || g1.scores[3] !== 5 || g1.scores[8] !== 5 || g1.scores[0] !== null || typeof g1.pct !== 'number') fail(`the submission wasn't scored automatically: ${JSON.stringify(g1 && { ai: g1.ai, s: g1.scores, pct: g1.pct })}`);
-  if (!/not reviewed by your trainer yet/.test(txt) || !/trainer scores the rest/.test(txt)) fail(`the page doesn't show the automatic score as not reviewed: ${txt.slice(txt.indexOf('Submitted'), txt.indexOf('Submitted') + 300)}`);
+  if (!/not reviewed by your (?:trainer|facilitator) yet/.test(txt) || !/(?:trainer|facilitator) scores the rest/.test(txt)) fail(`the page doesn't show the automatic score as not reviewed: ${txt.slice(txt.indexOf('Submitted'), txt.indexOf('Submitted') + 300)}`);
   if ((await page.$$('.tr-checks ul li')).length !== 7) fail('the 7 checks no longer show once submitted');
   // Recording 2 is its own assignment
   await page.evaluate(() => FTTranscribe.tab(2)); await page.waitForTimeout(500);
