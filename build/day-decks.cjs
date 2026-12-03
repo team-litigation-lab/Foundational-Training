@@ -766,7 +766,7 @@ const DEMO_SLIDE = `<p><b>Instructions</b></p>\n<ul>` +
   `<p><b>Additional Reminder</b></p>\n<p>The same process should be repeated for all extracted intake documents until all available files are uploaded and verified.</p>\n` +
   // (the first demo is where the trainee learns to keep their own guide: from then on they know to)
   `<p class="ftdd-callout">💡 While watching the tutorial video, create your own notes or work guide so that you have something to refer to during your recorded demonstration.</p>\n<div class="ftdd-pgbreak"></div>\n`;
-const DEMO_NOTE = `<div class="facilitator"><h4>Facilitator’s Notes: Trainer Facilitated Demo, Saving the Intake Packet and Extracted Intake Documents to SA</h4>\n` +
+const DEMO_NOTE = `<div class="facilitator"><h4>Facilitator’s Notes: Facilitated Demo, Saving the Intake Packet and Extracted Intake Documents to SA</h4>\n` +
   `<ul><li>The demo runs at the same time as the shadowing when a shadow buddy confirms a session: pull the trainees from it one by one for their individual demonstration. Without live shadowing, provide a recorded shadowing session.</li>` +
   `<li>Provide the SA credentials, the <b>2nd</b> one listed. Change it back to the 1st one at the end of each shift, and to the 2nd again whenever trainees need the CMS: this keeps the active cases in the CMS safe from unsupervised exploring, and follows the firm’s policy, as directed by the Operations Manager, that VAs are not permitted to alter it.</li>` +
   `<li>There are 2 training accounts in SA (Jane Doe &amp; John Doe / DOCGEN Dummy Account): post the tasks in the SA Tasks tab for BOTH accounts.</li></ul>\n` +
