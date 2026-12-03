@@ -468,7 +468,17 @@ const SLIDES = [
       {h:"Your Assessment and Activities Folder", steps:["Save your daily outputs here."]},
       {h:"Link Them Once", steps:["Paste the links of your six: Monitoring Sheet, TAM, Typing Tests and Spelling Tests folders, Assessments/Activities folder and Task Tracker.", "Use your own copies: each has your Batch ID and name in its name.", "Save: the system checks each link and tells you if one isn’t right."], link:true},
     ])}</div>
-    <div class="ftr-links ftr-mon ftr-drive-acts">${monGet()}${!FT_AUDIENCE() ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTDrive.linkMine()">📁 Link My Google Drive</button>` : ""}</div>`]
+    <div class="ftr-links ftr-mon ftr-drive-acts">${monGet()}${!FT_AUDIENCE() ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTDrive.linkMine()">📁 Link My Google Drive</button>` : ""}</div>`],
+  // how to copy each item's link in Google Drive (the trainer's screenshot: ⋮ → Share → Copy link), then 📁 Link My Google Drive
+  ["drive-copy-link", "How to Correctly Link Your Google Drive", ()=>`<div class="ftr-dcl">
+      <figure class="ftr-dcl-shot"><img src="/img/drive-copy-link.webp" alt="Google Drive: your LSH Trainee folder, the ⋮ menu of an item open at Share, then Copy link" loading="lazy"></figure>
+      <ol class="ftr-dcl-steps">
+        <li>In Google Drive, open <b>Shared with me › your Batch ID › your LSH Trainee folder</b>.</li>
+        <li>Click <b>⋮</b> at the right of an item.</li>
+        <li>Choose <b>Share › Copy link</b>.</li>
+        <li>Click <b>📁 Link My Google Drive</b> below and paste it in that item’s box.</li></ol>
+      <p class="ftr-dcl-note">Be sure to copy the links for each item.</p>
+      ${!FT_AUDIENCE() ? `<div class="ftr-dcl-act"><button class="btn btn-navy ftr-dcl-btn" type="button" onclick="FTDrive.linkMine()">📁 Link My Google Drive</button></div>` : ""}</div>`]
 ];
 // The page splitter (eapa-updates.js) measures each slide with its content at the top: centered, the room
 // above it would count as heading and leave less for the content, so a short intro could end up alone on a page.
@@ -729,6 +739,13 @@ body.ft-orient #lessonSlideWrap .ftr-mon-how .ftr-mon{margin:6px 0 0;}
 /* the last slide: five equal, compact cards, and under them (outside the cards) its two buttons side by side */
 body.ft-orient #lessonSlideWrap .ftr-parts.ftr-mon-how.ftr-drive > .ftr-part{min-height:0;}
 body.ft-orient #lessonSlideWrap .ftr-drive-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:16px 0 0;}
+.ftr-dcl{display:flex;flex-direction:column;align-items:center;gap:10px;}
+.ftr-dcl-shot{margin:0;width:100%;max-width:1100px;border:1px solid #DDE1EC;border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(20,26,46,.12);} .ftr-dcl-shot img{display:block;width:100%;height:auto;}
+.ftr-dcl-steps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;margin:4px 0 0;padding:0;list-style:none;counter-reset:dcl;font:600 16px/1.4 Arial,sans-serif;color:#1E2340;}
+.ftr-dcl-steps li{counter-increment:dcl;} .ftr-dcl-steps li::before{content:counter(dcl);display:inline-block;width:22px;height:22px;margin-right:6px;border-radius:50%;background:#E07B24;color:#fff;font:800 13px/22px Arial,sans-serif;text-align:center;}
+.ftr-dcl-note{margin:2px 0 0;font:700 20px Arial,sans-serif;color:#141A2E;}
+.ftr-dcl-btn{font-size:18px !important;padding:12px 26px !important;background:#E07B24 !important;border-color:#E07B24 !important;color:#fff !important;}
+
 body.ft-orient #lessonSlideWrap .ftr-notes-wide{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);}
 body.ft-orient #lessonSlideWrap .ftr-notes .ftr-part{padding:12px 16px;}
 body.ft-orient #lessonSlideWrap .ftr-notes .ftr-fig{margin:0;}
