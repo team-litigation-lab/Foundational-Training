@@ -296,7 +296,7 @@ const failures = []; const fail = m => failures.push(m);
   if (!['day:monitor', 'day:tracker', 'day:tests', 'day:eod'].every(k => (w2.cols || []).some(c => c.src === k)) || (w2.cols || []).some(c => c.src === 'day:tam' || c.src === 'day:instructions' || c.src === 'pdp')) fail(`the day's deliverables aren't all columns: ${JSON.stringify((w2.cols || []).map(c => c.src))}`);
   // 🌱 the trainer's weekly score is in its own section under the table (Rhea 4.0/5 with her note; Sam's "Not scored yet") and
   // counts in the week's Daily Compliance; Sam's, not scored, counts nothing — never a 0
-  { const sec = await page.evaluate(() => (document.querySelector('.rk-pdp') || {}).innerText || '');
+  { const sec = await page.evaluate(() => { const x = document.querySelector('.rk-pdp'); return x ? x.innerText + ' ' + [...x.querySelectorAll('input')].map(i => i.value).join(' ') + ' ' + [...x.querySelectorAll('select')].map(i => i.value).join(' ') : ''; });
     if (!/Professional Development & Progress · Week 2/.test(sec) || !/4\.0\/5/.test(sec) || !/PDP-NOTE/.test(sec) || !/Not scored yet/.test(sec)) fail(`the 🌱 Professional Development & Progress section under the table doesn't show the week's scores: ${sec.slice(0, 300)}`); }
   { const cc = (w2.cols || []).find(c => c.src === 'compliance') || {}, R = ((w2.rows || {})[ids.Rhea] || { cells: {} }).cells, S = ((w2.rows || {})[ids.Sam] || { cells: {} }).cells;
     if (!R[cc.id] || !/Professional Development & Progress W2 80%/.test(R[cc.id].why || '')) fail(`the week's Daily Compliance doesn't count Rhea's 🌱 score: ${JSON.stringify(R[cc.id])}`);
