@@ -1289,7 +1289,9 @@ const dayFold = (ps, open, extra, date) => {
       comp.map(x => `${label(x.name)}: ${refStrip(x.v)}`).join(" · "), "bs-dchip-comp") : "")
     + own.map(x => chip(label(x.name), score(x.v), `${label(x.name)}: ${stripTags(x.v || "")}`, x.tone || "")).join("");
   const past = date && date < ptToday(), miss = past ? missedOf(items) : [];
-  const missChip = miss.length ? chip(`⚠ ${miss.length} missed`, "", "Missed on this day: " + miss.map(x => `${label(x.name)} (${/^not yet$/i.test(refStrip(x.v)) ? "not done" : refStrip(x.v)})`).join(" · "), "bs-dchip-miss") : "";
+  // (⚠ the chip names what was missed, and why — not only how many)
+  const missWhat = miss.map(x => `${label(x.name)} (${/^not yet$/i.test(refStrip(x.v)) ? "not done" : refStrip(x.v)})`);
+  const missChip = miss.length ? chip(`⚠ ${miss.length} missed: ${missWhat.join(" · ")}`, "", "Missed on this day: " + missWhat.join(" · "), "bs-dchip-miss") : "";
   return `<details class="bs-day${miss.length ? " bs-day-miss" : ""}"${open ? " open" : ""}><summary><span class="bs-day-n">${own.length + (comp.length ? 1 : 0)}</span>${missChip}${chips}</summary>${partsTable(ps)}${extra || ""}</details>`;
 };
 // (a value shown without its "• 📎 Additional Reference ·" prefix: the card's 📎 key says it once, so a chip or a cell reads
@@ -2857,7 +2859,7 @@ body.bs-wide .ftis-admin{padding-left:12px !important;padding-right:12px !import
 .bs-dchip b{flex:0 0 auto;font:900 15px Arial,sans-serif;background:#F2F4FA;border-radius:999px;padding:2px 9px;white-space:nowrap;}
 .bs-dchip.gs-na b{font-weight:700;color:#5B6178;}
 .bs-dchip.bs-dchip-comp{background:#F3F5FB;border-color:#1E2340;}
-.bs-dchip.bs-dchip-miss{background:#FDECEC;border-color:#B42318;color:#B42318;font-weight:800;} .bs-day.bs-day-miss > summary{box-shadow:inset 3px 0 0 #B42318;}
+.bs-dchip.bs-dchip-miss{background:#FDECEC;border-color:#B42318;color:#B42318;font-weight:800;flex:1 1 100%;} .bs-dchip.bs-dchip-miss span{white-space:normal;overflow:visible;} .bs-day.bs-day-miss > summary{box-shadow:inset 3px 0 0 #B42318;}
 .bs-day[open] > summary{margin-bottom:6px;border-bottom:1px solid #E3E6EE;padding-bottom:6px;}
 /* 🏅 Scores: a navy-blue card (the Dashboard banner's navy, with its soft orange and blue glows) — the title, the row count and
    the note in white / light ink on it (AA), the table itself on white inside it so the grades read as before */
