@@ -146,6 +146,69 @@ function ranked(){
   return list.map((x, i) => { if(x.avg == null) return Object.assign(x, {rank: null}); if(prev == null || fix2(x.avg) !== fix2(prev)) r = i + 1; prev = x.avg; return Object.assign(x, {rank: r}); });
 }
 
+/* ---------- 📤 sharing ---------- */
+// the report on hand (R): each trainee gets their own row of this week (rankshare:<id>, which only they and the trainers read);
+// the number of trainees it couldn't be written for (0: all of them, and the report is marked shared)
+async function shareRows(){
+  const list = ranked(), of = list.filter(x => x.rank).length; let bad = 0; const at = new Date().toISOString();
+  for(const x of list){
+    const r = (R.data.rows || {})[x.p.id] || {cells: {}};
+    const row = {batch: R.batch, week: R.week, title: title(), avg: x.avg == null ? null : Math.round(x.avg * 100) / 100, rank: x.rank, of, notes: r.notes || "", sharedAt: at,
+      cols: R.data.cols.map(c => { const cell = (r.cells || {})[c.id] || {}, m = mark(c, cell); return {label: c.label, sub: c.sub || "", type: c.type, max: c.type === "score" ? num(c.max) : null, raw: cell.raw == null ? "" : cell.raw, mark: m == null ? null : Math.round(m * 100) / 100, note: cell.note || ""}; })};
+    try{ const cur = (await sharedGet("rankshare:" + x.p.id)) || {}; cur.weeks = cur.weeks || {}; cur.weeks[`${R.batch}|${R.week}`] = row; if(await sharedSet("rankshare:" + x.p.id, cur) === false) bad++; }catch(err){ bad++; }
+  }
+  if(!bad) R.data.sharedAt = at;
+  return bad;
+}
+/* 📤 Send updates to all: one button for every batch and every week. Each report that is approved (or was shared before) is
+   brought up to date from the scorecards first (⤓, as the background pass does: a trainer's typed scores never change), saved,
+   then shared with all of its trainees, each seeing only their own row. A 🤖 draft not approved yet is left alone (it is
+   shared only once approved), and so is a report with nobody scored. The trainer's place is put back after. */
+async function shareAll(btn){
+  if(R.sending){ toast("Already sending the reports. One moment."); return; }
+  if(R.sweeping){ toast("The weekly reports are being brought up to date. Try again in a moment."); return; }
+  if(!confirm("Send every approved weekly report, with its latest scores, to all the trainees of every batch?\n\nEach report is filled again from the scorecards first. Each trainee sees only their own row. Drafts not approved yet are skipped.")) return;
+  if(btn) btn.disabled = true;
+  R.sending = {done: 0}; R.sweeping = true; rerender();
+  const keep = {batch: R.batch, week: R.week, key: R.key, data: R.data, weekSet: R.weekSet, auto: R.auto, edit: R.edit};
+  let sent = 0, bad = 0, waiting = 0;
+  try{
+    clearTimeout(R.saveT);
+    if(keep.data && keep.key){ try{ await sharedSet(keep.key, keep.data); }catch(err){} }   // (the report on screen, as it is, first)
+    R.people = null; await loadPeople();
+    for(const b of batches()){
+      R.batch = b; R.week = 1; R.key = ""; R.data = null;
+      const upTo = Math.min(6, Math.max(1, Number(weekNow()) || 1));
+      for(let w = 1; w <= upTo; w++){
+        R.week = w; R.key = ""; R.data = null;
+        await loadWeek();
+        const d = R.data; if(!d) continue;
+        let n = null;
+        try{
+          if(d.auto && !d.auto.approved && !d.sharedAt){ waiting++; continue; }
+          await fillFromPortal(true);
+          if(R.data !== d || !ranked().some(x => x.rank)) continue;
+          n = await shareRows(); bad += n;
+        }finally{
+          // (the report saved now, not on the usual short wait: the next week's report would cancel that save)
+          clearTimeout(R.saveT);
+          if(R.data === d && (n != null || !R.saved)){ d.updatedAt = new Date().toISOString(); try{ if(await sharedSet(R.key, d) === false) bad++; else R.saved = true; }catch(err){ bad++; } }
+        }
+        if(!n) sent++;
+        R.sending.done = sent; rerender();
+      }
+    }
+  }catch(err){ bad++; }
+  finally{
+    R.sending = null; R.sweeping = false;
+    R.key = ""; R.data = null; R.batch = keep.batch; R.week = keep.week; R.weekSet = keep.weekSet; R.edit = keep.edit;
+    if(btn) btn.disabled = false;
+    setTimeout(rerender, 0);
+  }
+  toast(bad ? `📤 Sent ${sent} report${sent === 1 ? "" : "s"}; ${bad} couldn’t be sent. Try again.`
+    : `📤 Sent ${sent} weekly report${sent === 1 ? "" : "s"} to all the trainees${waiting ? ` · ${waiting} draft${waiting === 1 ? "" : "s"} still to approve` : ""}.`);
+}
+
 /* ---------- loading and saving ---------- */
 async function loadPeople(){
   R.loading = true;
@@ -730,13 +793,15 @@ function xlsxParts(){
 function renderRanking(){
   // (🔄 the background pass holds the report state while it runs — every batch's reports brought up to date: the page waits for it,
   //  then reads its report afresh, any draft left half-way going on from its saved state)
+  if(R.sending) return `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">📤 Sending every approved weekly report, with its latest scores, to all the trainees… ${R.sending.done} sent so far.</div>`;
   if(R.sweeping) return `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">🔄 Bringing every batch’s weekly reports up to date… one moment.</div>`;
   if(!R.people){ if(!R.loading) loadPeople(); return `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">Loading the batches…</div>`; }
   const bs = batches();
   if(R.batch && R.key !== keyOf(R.batch, R.week)) loadWeek();
   const top = `<div class="rk-bar"><div><h2>📊 Weekly Ranking Report</h2><p class="sc-about">The facilitator’s weekly progress report and ranking for a batch: each activity’s score converted to a mark out of 5, the week’s final average, and the trainees ranked by it. Connected to every scorecard: the Daily Compliance, the Drive links’ compliance and 🏅 the Scorecard’s overall (every grading system), filled from the platform.</p></div>
     <span class="rk-pick"><select onchange="FTRanking.batch(this.value)">${bs.length ? bs.map(b => `<option ${b === R.batch ? "selected" : ""}>${e(b)}</option>`).join("") : `<option>No batches</option>`}</select>
-      <select onchange="FTRanking.week(this.value)">${[1, 2, 3, 4, 5, 6].map(w => `<option value="${w}" ${w === R.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select></span></div>`;
+      <select onchange="FTRanking.week(this.value)">${[1, 2, 3, 4, 5, 6].map(w => `<option value="${w}" ${w === R.week ? "selected" : ""}>Week ${w}</option>`).join("")}</select>
+      ${bs.length ? `<button class="btn btn-navy btn-sm" onclick="FTRanking.shareAll(this)" title="Every approved weekly report of every batch, filled again from the scorecards and shared with all its trainees (each sees only their own row). Drafts not approved yet are skipped.">📤 Send updates to all</button>` : ""}</span></div>`;
   if(!R.batch) return `<div class="card rk">${top}<p class="sc-empty">No approved trainees yet.</p></div>`;
   if(R.dataLoading) return `<div class="card rk">${top}<p class="sc-empty">Opening ${e(title())}…</p></div>`;
   // (a week that is over drafts its own report: autoDraft)
@@ -992,20 +1057,17 @@ window.FTRanking = {
   async share(btn){
     if(!R.data){ toast("The report is still loading. Try again in a moment."); return; }
     if(R.data && R.data.auto && !R.data.auto.approved){ toast("Approve the drafted report first (✓ Approve the report)."); return; }
-    const list = ranked(), of = list.filter(x => x.rank).length;
-    if(!of){ toast("Score the trainees first."); return; }
+    const list = ranked();
+    if(!list.filter(x => x.rank).length){ toast("Score the trainees first."); return; }
     if(!confirm(`Share ${title()} with the ${list.length} trainee${list.length === 1 ? "" : "s"} of ${R.batch}? Each sees only their own row: marks, notes, average and rank.`)) return;
-    btn.disabled = true; let bad = 0; const at = new Date().toISOString();
-    for(const x of list){
-      const r = (R.data.rows || {})[x.p.id] || {cells: {}};
-      const row = {batch: R.batch, week: R.week, title: title(), avg: x.avg == null ? null : Math.round(x.avg * 100) / 100, rank: x.rank, of, notes: r.notes || "", sharedAt: at,
-        cols: R.data.cols.map(c => { const cell = (r.cells || {})[c.id] || {}, m = mark(c, cell); return {label: c.label, sub: c.sub || "", type: c.type, max: c.type === "score" ? num(c.max) : null, raw: cell.raw == null ? "" : cell.raw, mark: m == null ? null : Math.round(m * 100) / 100, note: cell.note || ""}; })};
-      try{ const cur = (await sharedGet("rankshare:" + x.p.id)) || {}; cur.weeks = cur.weeks || {}; cur.weeks[`${R.batch}|${R.week}`] = row; if(await sharedSet("rankshare:" + x.p.id, cur) === false) bad++; }catch(err){ bad++; }
-    }
-    if(!bad){ R.data.sharedAt = at; save(); }
+    btn.disabled = true;
+    const bad = await shareRows();
+    if(!bad) save();
     toast(bad ? `Couldn’t share with ${bad} trainee(s). Try again.` : `📤 Shared: each trainee sees their own row.`);
     btn.disabled = false; render();
   },
+  // 📤 SEND TO ALL: every approved report of every batch and week, brought up to date from the scorecards, shared again
+  shareAll(btn){ return shareAll(btn); },
   xlsxOf,
   excel(){
     const a = document.createElement("a"); a.href = URL.createObjectURL(zipParts(xlsxParts())); a.download = `${title()}.xlsx`;

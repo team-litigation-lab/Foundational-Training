@@ -150,6 +150,14 @@ const failures = []; const fail = m => failures.push(m);
   if (!sh || sh.avg !== 4.25 || sh.rank !== 1 || sh.of !== 1 || !sh.cols.some(c => c.label === 'PI Reading Task' && c.raw === '30' && c.mark === 3.75)) fail(`📤 Share didn't give Rhea her row: ${JSON.stringify(sh)}`);
   const shT = (((await get('rankshare:' + ids.Tom)) || {}).weeks || {})[`${BATCH}|1`];
   if (!shT || shT.rank !== null || JSON.stringify(shT).includes('Rhea')) fail(`a trainee's shared row carries someone else's: ${JSON.stringify(shT)}`);
+  // 📤 Send updates to all: every approved report of every batch, shared again (each trainee's row back, their own only)
+  if (!(await page.$('button[onclick^="FTRanking.shareAll"]'))) fail('the Weekly Ranking has no 📤 Send updates to all button');
+  await put('rankshare:' + ids.Rhea, null);
+  await page.evaluate(() => FTRanking.shareAll(document.createElement('button')));
+  await page.waitForFunction(() => !document.body.innerText.includes('Sending every approved weekly report'), null, { timeout: 60000 }).catch(() => fail('📤 Send updates to all never finished'));
+  await page.waitForTimeout(500);
+  { const s2 = (((await get('rankshare:' + ids.Rhea)) || {}).weeks || {})[`${BATCH}|1`];
+    if (!s2 || s2.rank !== 1 || JSON.stringify(s2).includes('Tom Unscored')) fail(`📤 Send updates to all didn't send Rhea her row again: ${JSON.stringify(s2)}`); }
   if (process.env.SAVE_XLSX) fs.copyFileSync(await xl.path(), process.env.SAVE_XLSX);
 
   // 🧑‍🏫 Trainer Inputs: the Reception Mock Call's scorecard from the Training Guide (14 criteria, a feedback note each)

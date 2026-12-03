@@ -61,6 +61,7 @@ Rule of thumb: files named `lsh-*.js` are **shared** and copied verbatim (change
 - **Weekly Ranking report** (`js/ft-ranking.js`):
   - When a week is over, its report drafts itself. Score columns fill from the scorecards (⤓ Fill) and refresh in the background.
   - A report must be approved before it is shared, and each trainee sees only their own row.
+  - **📤 Send updates to all** sends every approved report of every batch and week, filled again from the scorecards, to all its trainees in one click (`FTRanking.shareAll`). Drafts not approved yet are skipped.
   - Professional Development & Progress is its own section under the table, filled in right there (`/api/pdp/set`). It counts in that week's Daily Compliance.
   - A week that has ended shows as final (`js/ft-ranking-summary.js`).
 - **No early marks:** a week not begun yet has no marks in 📈 Overall Performance or 🏅 Scores (`begunReps`).
@@ -89,7 +90,7 @@ Rule of thumb: files named `lsh-*.js` are **shared** and copied verbatim (change
 1. Copy the shared `lsh-*.js` files from here, and check the module's repo still loads each one.
 2. Copy `js/ft-tracker-rules.js` training-day core (holidays, activity, `trainingDate`), `js/ft-holidays.js`, and the Worker's `loadHolidays` / `noteActivity` / `weekRange` / `isTrainingDayFor` uses.
 3. Set the module's own `LSH_PROGRAM` (modules, sources, Practice Lab views), its days and its decks.
-4. Wire the Drive links, the end-of-shift check, the Weekly Ranking (with PD&P) and the Batch Sheet.
+4. Wire the Drive links, the end-of-shift check, the Weekly Ranking (with PD&P and 📤 Send updates to all) and the Batch Sheet.
 5. Turn on autograding for the module's Knowledge Checks, Reading Tasks and no-answer-sheet worksheets.
 6. Add `js/ft-facilitator.js` (script tag with `?v=0`, then `node build/script-versions.cjs`), and let the browser tests accept either word.
 7. Push. CI ("Syntax, files and build" and "Server requests in a browser") must be green before merging.
