@@ -95,7 +95,7 @@ async function evidence(p, range, week){
   const items = Object.values((rv && rv.items) || {}).filter(x => x && inW(x.at));
   const assess = Object.entries((rv && rv.assess) || {}).filter(([doc, x]) => x && x.score != null && inW(x.at) && !(window.ftPracticeDocs || ["claims-email", "breakout-d1", "breakout-d2", "breakout-d7", "breakout-d10", "breakout-d13"]).includes(doc)).map(([, x]) => x);   // (practice only: off the scorecards)
   const days = Object.entries((fb && fb.days) || {}).filter(([l, x]) => x && x.status === "sent" && inW(x.sentAt)).map(([l, x]) => ({l, rating: x.rating || "", summary: clip(x.summary, 400), at: x.sentAt}));
-  const sent = Object.values((tfb && tfb.items) || {}).filter(x => x && (has(x.comment) || x.score != null) && inW(x.at)).map(x => ({title: x.title, verdict: x.verdict || "", score: x.score, comment: clip(x.comment, 400), at: x.at}));
+  const sent = Object.values((tfb && tfb.items) || {}).filter(x => x && x.act !== "scorecard" && (has(x.comment) || x.score != null) && inW(x.at)).map(x => ({title: x.title, verdict: x.verdict || "", score: x.score, comment: clip(x.comment, 400), at: x.at}));
   const runs = Object.values((ses && ses.runs) || {}).filter(r => r && r.submittedAt && inW(r.submittedAt)).map(r => (r.auto || {}).pct).filter(v => typeof v === "number");
   const spell = ((sk && sk.spelling) || []).filter(x => inW(x.at || x.date) && x.total).map(x => 100 * (x.score || 0) / x.total);
   // the base scores, out of 5, from the evidence

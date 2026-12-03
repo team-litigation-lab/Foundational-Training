@@ -93,10 +93,20 @@ if (!/trainerfb:\$\{id\}/.test(owned) || !/rankshare:\$\{id\}/.test(owned)) fail
   { const inl = await page.evaluate(tid => { const c = document.querySelector('#bs-pt-' + CSS.escape(tid) + ' .tfb-inline'); return c ? { text: c.innerText, picker: !!c.querySelector('select[onchange*="FTFeedback.batch"]'), rows: c.querySelectorAll('.tfb-tbl tbody tr').length } : null; }, id);
     if (!inl || inl.picker || !inl.rows || !/Send Feedback/.test(inl.text)) fail(`📝 Send Feedback doesn't open in the trainee's table on 📋 Batch Sheet: ${JSON.stringify(inl)}`); }
   await page.evaluate(() => FTBatchSheet.fbOpen(''));
+  // 📝 Send Feedback to all: every trainee of the batch told, with the facilitator's note, to check their Scorecard
+  await page.evaluate(() => FTBatchSheet.fbOpen('*')); await page.waitForTimeout(800);
+  if (!(await page.$('#bsFbAllNote'))) fail('📝 Send Feedback to all has no note to write on the individual sheets');
+  else { await page.fill('#bsFbAllNote', 'Week 1 scores are in.'); await page.click('.bs-pt-fball .btn-navy'); await page.waitForTimeout(2500);
+    const sc = ((await get('trainerfb:' + id)) || { items: {} }).items['scorecard:update'];
+    if (!sc || sc.act !== 'scorecard' || !/Week 1 scores are in\./.test(sc.comment)) fail(`📝 Send Feedback to all didn't reach the trainee: ${JSON.stringify(sc)}`); }
 
   /* ---------- the trainee ---------- */
   await page.evaluate(([tid]) => { state.isAdmin = false; state.traineeId = tid; try { localStorage.removeItem('ft_fb_seen'); } catch (e) {} }, [id]);
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2000);
+  // (🔔 the facilitator's Send Feedback to all pops up on the trainee's screen with 🏅 Check my Scorecard)
+  { const pop = await page.waitForSelector('#tfbPop', { timeout: 90000 }).then(() => page.evaluate(() => document.getElementById('tfbPop').innerText)).catch(() => '');
+    if (!/Check my Scorecard/.test(pop) || !/Week 1 scores are in\./.test(pop)) fail(`the trainee isn't told to check their Scorecard: ${pop.slice(0, 200)}`);
+    await page.evaluate(() => FTFeedback.popClose(false)); }
   await page.evaluate(() => goto('transcribe')); await page.waitForTimeout(2000);
   const card = await page.evaluate(() => { const c = document.getElementById('tfbPage'); return c ? { text: c.innerText, isNew: !!c.querySelector('.tfb-badge'), bold: !!c.querySelector('p b') } : null; });
   if (!card) fail('the Transcription Activity page has no "Feedback from your trainer"');

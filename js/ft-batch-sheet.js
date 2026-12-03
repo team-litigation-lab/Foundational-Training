@@ -496,7 +496,13 @@ function kdOneHtml(p, single){
     // (no "Knowledge Checks average · N of M graded" line, as the trainer asked: each check's own score follows; every trainee's view keeps the name)
     return `<div class="bs-kd-p">${!single ? `<h5>${e(p.name)}</h5>` : ""}
       ${rep ? `<pre class="bs-kd-rep">✍️ ${e(rep)}</pre>` : ""}
-      ${rows.map(({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
+      ${rows.filter(r => !bo(r.k)).map(kcRow).join("")}
+      ${kdAssess(p)}
+      ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k)}), g: r.g})).join("") : ""; })()}</div>`; };
+  // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
+  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).breakout);
+  const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} Breakout Session: ${q.topics.join(" · ")}`; };
+  const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
         return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill" title="Not scored or counted">📎${g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(g.pct)}">${g.pct != null ? g.pct + "%" : e(g.how)}</span>
             ${g.pct != null ? `<small>${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}`}</summary>
@@ -506,15 +512,15 @@ function kdOneHtml(p, single){
               <div class="bs-kd-a">${it.answer ? e(it.answer).replace(/\n/g, "<br>") : `<span class="bs-ctx-none">(unanswered)</span>`}</div>
               ${typeof it.score === "number" ? `<div class="bs-kd-fb ${window.ftReference ? "" : fbTone(Number(it.score))}"><b>${window.ftReference ? "💬" : e(String(it.score)) + "/10"}</b> ${e(it.feedback || "")}</div>` : it.answer && g.subm ? `<div class="bs-kd-fb"><b>—</b> not graded yet</div>` : ""}
               ${it.note ? `<div class="bs-kd-note">🧑‍🏫 ${e(it.note)}</div>` : ""}</li>`).join("")}</ol>` : `<p class="bs-kd-none">Nothing answered yet: the trainee hasn’t submitted this Knowledge Check.</p>`}
-        </details>`; }).join("")}
-      ${(() => { const as = assessRows(p); if(!as.length) return "";
+        </details>`; };
+  const kdAssess = p => { const as = assessRows(p); if(!as.length) return "";
         return `<h5 class="bs-kd-sub bs-kd-sub-as">📄 Assessments</h5>` + as.map(x => { const g = x.g, rf = window.ftReference && !ftReference.assessScored(x.doc), pc = g && g.score != null && !rf ? numOr(g.pct) : null;
           return `<details class="bs-kd" name="bs-kd"><summary><b>${e(x.title)}</b> <span class="bs-kd-pill ${tone(pc)}">${rf ? (g && g.pct != null ? "📎 " + Math.round(Number(g.pct)) + "%" : "📎") : pc != null ? pc + "%" : x.answered ? "not graded yet" : "not started"}</span>
               ${g && !rf ? `<small>${e(String(g.score))}/${e(String(g.max))} points${g.when ? " · graded " + e(g.when) : ""}${g.pending ? " · the trainer grades the essays" : ""}</small>` : rf ? `<small>${g ? "graded" + (g.when ? " " + e(g.when) : "") + " · feedback below" : x.answered ? "answered" : "not started"}</small>` : ""}</summary>
             ${x.answered || g ? `<ol class="bs-kd-q bs-kd-mix">${x.items.map(it => `<li${kdShort(it) ? ' class="bs-kd-s"' : ""}><b>${e(it.q)}</b> <small>${e(it.part)}</small>
                 <div class="bs-kd-a">${it.answer ? e(it.answer).replace(/\n/g, "<br>") : `<span class="bs-ctx-none">(unanswered)</span>`}</div>
                 ${it.ok != null || it.pending ? `<div class="bs-kd-fb ${it.pending ? "gs-mid" : it.ok ? "gs-hi" : "gs-lo"}"><b>${it.pending ? "⏳ to the trainer" : (it.ok ? "✓" : "✗") + (it.pts != null ? ` ${it.pts}${it.max != null ? "/" + it.max : ""} pt${it.pts === 1 ? "" : "s"}` : "")}</b> ${e(it.note)}</div>` : ""}</li>`).join("")}</ol>` : `<p class="bs-kd-none">Not started yet: the trainee hasn’t answered it.</p>`}
-          </details>`; }).join(""); })()}</div>`; };
+          </details>`; }).join(""); };
   return one(p);
 }
 function kcDetailHtml(){
@@ -1351,7 +1357,16 @@ function perTraineeHtml(T){
   const use = T.filter(x => !["drive", "trainees", "scorecard"].includes(x.id)).concat(T.filter(x => x.id === "scorecard"), T.filter(x => x.id === "trainees"));
   const cur = ptCur(ppl);
   const sc = T.find(x => x.id === "scores"), col = h => sc ? sc.head.indexOf(h) : -1;
-  return `<div class="bs-pts">${ppl.map((p, i) => { if(p !== cur) return "";
+  // (📝 Send Feedback to all: every trainee of the batch told, with the facilitator's note, to check their Scorecard — it pops up
+  // on the trainee's screen with 🏅 Check my Scorecard: FTFeedback.scorecardAll; a facilitator only)
+  const fbAll = window.FTFeedback && typeof FTFeedback.scorecardAll === "function" && state.isAdmin && !meOn()
+    ? (B.fbWho === ALL ? `<div class="bs-pt-fball"><b>📝 Send Feedback to all ${e(String(ppl.length))} trainees in ${e(B.batch)}</b>
+        <p class="bs-note">Each trainee gets a pop-up on their screen to check their Scorecard, with your note.</p>
+        <textarea id="bsFbAllNote" rows="3" maxlength="2000" placeholder="Your note to the batch (optional), e.g. Your scores for this week are updated: check your feedback on each activity."></textarea>
+        <div class="bs-pt-fball-f"><button type="button" class="btn btn-navy btn-sm" onclick="FTBatchSheet.fbAllSend(this)">📤 Send to all ${e(String(ppl.length))}</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="FTBatchSheet.fbOpen('')">Cancel</button></div></div>`
+      : `<button type="button" class="btn btn-navy btn-sm bs-pt-fbb bs-pt-fball-b" onclick="FTBatchSheet.fbOpen('${ALL}')">📝 Send Feedback to all (${e(String(ppl.length))} in ${e(B.batch)})</button>`) : "";
+  return `${fbAll}<div class="bs-pts">${ppl.map((p, i) => { if(p !== cur) return "";
     const sr = sc && rowFor(sc, p, i, ppl.length), val = h => { const k = col(h); return sr && k >= 0 && sr[k] ? stripTags(sr[k].v) : ""; };
     const toneOf = c => String(c.cls || "").split(/\s+/).filter(z => /^gs-(hi|mid|lo)$/.test(z)).join(" ");
     const cellOf = h => { const k = col(h); return sr && k >= 0 ? sr[k] || {} : {}; };
@@ -2117,7 +2132,15 @@ window.FTBatchSheet = {
     document.addEventListener("keydown", esc); document.body.appendChild(o); const b = o.querySelector(".bs-pop-x"); if(b) b.focus();
   },
   // 📝 Send Feedback, in one trainee's table (js/ft-trainer-feedback.js FTFeedback.inline): '' closes it
-  fbOpen(id){ B.fbWho = id || ""; if(id) B.pt = id; render(); },
+  fbOpen(id){ B.fbWho = id || ""; if(id && id !== ALL) B.pt = id; render(); },
+  async fbAllSend(btn){
+    const note = String((document.getElementById("bsFbAllNote") || {}).value || "").trim(), ppl = people();
+    if(!ppl.length || !confirm(`Send to all ${ppl.length} trainees in ${B.batch}? Each gets a pop-up to check their Scorecard.`)) return;
+    btn.disabled = true; btn.textContent = "Sending…";
+    const n = await FTFeedback.scorecardAll(ppl.map(p => p.id), note);
+    toast(n === ppl.length ? `📤 Sent to all ${n} trainees.` : `📤 Sent to ${n} of ${ppl.length} trainees. Try again for the rest.`);
+    if(n === ppl.length){ B.fbWho = ""; render(); } else { btn.disabled = false; btn.textContent = `📤 Send to all ${ppl.length}`; }
+  },
   // 📄 the trainee's page: by the 🔎 dropdown
   ptPick(id){ B.pt = id; B.tt = id; B.ttD = {}; B.fbWho = ""; render(); try{ window.scrollTo({top: (document.querySelector(".bs-pt") || {}).offsetTop - 80 || 0}); }catch(err){} },
   ptGo(i){ const p = people()[i]; if(p) FTBatchSheet.ptPick(p.id); },
@@ -2878,13 +2901,14 @@ html body #bs-scores .bs-wrap{background:#fff;border-color:rgba(255,255,255,.35)
 .bs-kdw .bs-dl{margin-left:10px;} .bs-kd-p{margin:12px 0 18px;} .bs-kd-p h5{margin:0 0 6px;font:800 17px Arial,sans-serif;color:#141A2E;} .bs-kd-p h5 em{font-style:normal;margin-left:8px;padding:2px 9px;border-radius:999px;font-size:14px;} .bs-kd-p h5 small{font:600 13px Arial,sans-serif;color:#5F6368;margin-left:6px;}
 .bs-kd-rep{white-space:pre-wrap;margin:8px 0 10px;padding:10px 14px;background:#2E3A75;border-left:6px solid #8EA2FF;border-radius:8px;font:800 14.5px Arial,sans-serif;color:#fff;}
 /* (✍️ Knowledge Checks, 📄 Assessments and 📝 Activities: a coloured band each, so the three groups stand apart) */
-.bs-kd-sub.bs-kd-sub-as,.bs-kd-sub.bs-kd-sub-act{margin:18px 0 8px;padding:9px 14px;border-radius:8px;color:#fff;font:800 16px Arial,sans-serif;}
+.bs-kd-sub.bs-kd-sub-as,.bs-kd-sub.bs-kd-sub-act,.bs-kd-sub.bs-kd-sub-bo{margin:18px 0 8px;padding:9px 14px;border-radius:8px;color:#fff;font:800 16px Arial,sans-serif;}
 .bs-kd-sub.bs-kd-sub-as{background:#0F766E;border-left:6px solid #5EEAD4;}
 .bs-kd-items{margin:6px 0 10px;padding-left:4px;list-style:none;font:600 13.5px/1.45 Arial,sans-serif;color:#1E2340;}
 .bs-kd-items li{padding:2px 0;} .bs-kd-items li.is-ok b{color:#15803D;} .bs-kd-items li.is-no b{color:#B91C1C;} .bs-kd-items li.is-wait b{color:#9A5B00;}
 .bs-kd-none{margin:6px 0;color:#5A6175;font:600 13px Arial,sans-serif;}
 .bs-ws-text{white-space:pre-wrap;max-height:520px;overflow:auto;margin:8px 0 4px;padding:12px 14px;background:#F7F8FA;border-radius:8px;font:600 15px/1.55 Arial,sans-serif;color:#141A2E;}
 .bs-kd-sub.bs-kd-sub-act{background:#B45309;border-left:6px solid #FCD34D;}
+.bs-kd-sub.bs-kd-sub-bo{background:#6D28D9;border-left:6px solid #C4B5FD;}
 .bs-kd{margin:8px 0;border:1px solid #E1E3E1;border-radius:10px;background:#fff;padding:0 14px;} .bs-kd > summary{cursor:pointer;padding:10px 0;font:700 15.5px Arial,sans-serif;color:#1E2340;} .bs-kd > summary small{font:600 13px Arial,sans-serif;color:#5F6368;margin-left:6px;}
 .bs-kd-pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;font:800 14px Arial,sans-serif;background:#EEF0F6;}
 .bs-kd-q{margin:6px 0 12px;padding-left:22px;font:14px Arial,sans-serif;color:#1F1F1F;} .bs-kd-q > li{margin:0 0 12px;} .bs-kd-q > li > b{font-weight:800;}
@@ -2994,7 +3018,7 @@ html body #bs-scores .bs-wrap{background:#fff;border-color:rgba(255,255,255,.35)
 .bs-pt-mx th{word-break:normal;overflow-wrap:normal;white-space:normal;} .bs-pt-mx tbody th{font-weight:700;color:#1E2340;width:auto;white-space:nowrap;padding:5px 10px !important;font-size:14.5px;} .bs-pt-mx td.bs-pt-v{width:auto;min-width:64px;text-align:center;cursor:help;font-size:15.5px !important;padding:5px 8px !important;} .bs-pt-mx thead th{min-width:64px;text-align:center;font-size:13.5px;padding:5px 8px !important;}
 .bs-pt-sub td{background:#EEF1F8;font-weight:800;} .bs-pt-it{padding-left:24px !important;font-weight:600 !important;} .bs-pt-rv{display:flex;flex-wrap:wrap;gap:8px;padding:10px !important;}
 .bs-pt-rv .btn{font-weight:800;font-size:14.5px;border:2px solid #1E2340;}
-.bs-pt-fb{margin-top:12px;} .bs-pt-fbb{margin-top:10px;} .bs-pt-fb .tfb-admin{box-shadow:none;border:1px solid #DDE1EC;}
+.bs-pt-fb{margin-top:12px;min-width:0;max-width:100%;} .bs-pt-fbb{margin-top:10px;} .bs-pt-fball-b{margin:0 0 12px;} .bs-pt-fball{margin:0 0 14px;padding:14px 16px;border:1px solid #DDE1EC;border-radius:10px;background:#fff;} .bs-pt-fball textarea{width:100%;box-sizing:border-box;margin:6px 0 8px;font:600 14px Arial,sans-serif;padding:8px 10px;border:1px solid #C9CEDB;border-radius:8px;} .bs-pt-fball-f{display:flex;gap:8px;flex-wrap:wrap;} .bs-pt-fb .tfb-admin{display:block;width:auto;max-width:100%;box-sizing:border-box;overflow-x:auto;} .bs-pt-fb .tfb-filters{display:flex;flex-wrap:wrap;gap:8px;} .bs-pt-fb .tfb-filters select{max-width:100%;} .bs-pt-fb .tfb-admin{box-shadow:none;border:1px solid #DDE1EC;}
 .bs-ed{width:62px;font:inherit;font-size:16px;font-weight:800;padding:2px 4px;border:1px solid #C9CFDD;border-radius:6px;background:#fff;color:#1E2340;text-align:right;} .bs-ed-u{margin-left:2px;} .bs-ed-mk{color:#8A4A00;font-size:13px;}
 .bs-ed-note{font:inherit;font-size:13px;padding:3px 6px;border:1px solid #DDE1EC;border-radius:6px;width:min(260px,100%);margin-top:4px;} .bs-pt-x td{background:#F7F8FB;}
 .bs-why{margin-top:2px;font-size:12.5px;} .bs-why summary{cursor:pointer;color:#6B7088;font-weight:700;} .bs-pt-t td[title]{cursor:help;}
