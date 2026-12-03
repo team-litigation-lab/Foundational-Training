@@ -2207,7 +2207,9 @@ async function checkIntakePacket(env, id, hint = {}) {
   return out;
 }
 
-/* 🔁 SCORES GIVEN ON THE SIMULATORS, MIRRORED ON THE STANDARD MOCK CALL SCORECARDS (labreview:<id>.acts — 🧑‍🏫 Graders,
+/* (🧑‍🏫 NO LONGER MIRRORED, as the training team asked — see the loop below: the mock calls' simulator grades stay on the simulators,
+   and an empty sheet on 🧑‍🏫 Graders shows who hasn't done the call with the facilitator yet. What follows is how it worked.)
+   🔁 SCORES GIVEN ON THE SIMULATORS, MIRRORED ON THE STANDARD MOCK CALL SCORECARDS (labreview:<id>.acts — 🧑‍🏫 Graders,
    🧑‍🏫 Trainer Inputs, and from there the trainee's 🏅 Score Card and the 📊 Weekly Ranking):
      📅 Calendar Management   the trainer's scorecard on the Training Portal's Google Calendar Simulator (its /api/calsim-scorecard,
                               the seven metrics this scorecard has); one saved in 🧑‍🏫 Graders is sent there already (/api/calsim-card
@@ -2240,39 +2242,11 @@ async function syncSimScores(env, id, o = {}) {
   const lk = `labreview:${id}`, read0 = await kv.get(lk), cur = JSON.parse(read0 || "null") || {}; cur.acts = cur.acts || {};
   const calls = ((JSON.parse((await kv.get(`callsim:${id}`)) || "null") || {}).calls) || [];
   const filled = [];
-  for (const [key, S] of Object.entries(SIM_ACTS)) {
-    const prev = cur.acts[S.act];
-    if (prev && prev.source !== "simulator" && (prev.score != null || (prev.rubric && (prev.rubric.scores || []).some((v) => v != null)) || prev.redo)) continue;   // (typed here: it wins)
-    const rb = Object.assign({ key }, RB.list[key]);
-    let card = null;
-    if (key === "calendar") {
-      if (!gatewayOn(env)) continue;
-      try {
-        const base = String(env.PORTAL_URL || "https://cm-training-activity.pages.dev").replace(/\/+$/, "") + "/api/calsim-scorecard";
-        const r = await fetch(base + "?" + new URLSearchParams({ name: rec.name || "", batch: canonicalBatch(rec.batch) || String(rec.batch || "") }), { headers: { "X-Gateway-Key": String(env.AI_GATEWAY_SECRET).trim() } });
-        const j = await r.json().catch(() => ({}));
-        const k = j && j.success && Array.isArray(j.cards) ? j.cards[j.cards.length - 1] : null;
-        if (k && k.source !== "foundational") card = { rows: simRows(k), at: k.at || "", by: k.by || "", from: "Google Calendar Simulator scorecard" };
-      } catch (e) { continue; }
-    } else {
-      const mine = calls.filter((c) => c && typeof c === "object" && (String(c.lesson == null ? "" : c.lesson).replace(/\D/g, "") === String(S.lesson) || simNorm([c.line, c.track, c.simulator, c.program].join(" ")).includes(S.word)))
-        .map((c) => ({ rows: simRows(c), score: simNum(c.score != null ? c.score : c.pct != null ? c.pct : c.percent), at: String(c.at || c.date || c.ts || c.createdAt || c.endedAt || ""), by: c.gradedBy || c.grader || "" }))
-        .sort((a, b) => a.at.localeCompare(b.at));
-      const last = mine[mine.length - 1];
-      if (last) card = Object.assign(last, { from: "Ring Channel graded call" });
-    }
-    if (!card) continue;
-    const m = simMatch(rb, card.rows || []);
-    const avg = m.n ? RB.average(rb, m.scores) : null;
-    const pct = avg != null ? Math.round(avg / 5 * 100) : card.score != null ? Math.max(0, Math.min(100, Math.round(card.score))) : null;
-    if (pct == null) continue;
-    if (prev && prev.source === "simulator" && prev.simAt === card.at && prev.score === pct) continue;   // (nothing new)
-    const redo = false, status = typeof globalThis.ftResult === "function" ? globalThis.ftResult({ score: pct, redo }) : pct >= 60 ? "Passed" : "Failed";
-    cur.acts[S.act] = Object.assign({}, prev || {}, { source: "simulator", simFrom: card.from, simAt: card.at, simBy: String(card.by || "").slice(0, 80), score: pct, status, redo,
-      date: String(card.at || "").slice(0, 10) || TR.ptDate(), comment: (prev && prev.comment) || `Scored on the ${card.from}${card.by ? " by " + String(card.by).slice(0, 80) : ""}.`, at: new Date().toISOString() },
-      m.n ? { rubric: { key, scores: m.scores, feedback: m.feedback, avg: Math.round(avg * 100) / 100 } } : {});
-    filled.push({ act: S.act, pct, from: card.from });
-  }
+  // (🧑‍🏫 the mock calls' simulator grades are no longer recorded on 🧑‍🏫 Graders, as the training team asked: an empty sheet there
+  // shows who hasn't done the call with the facilitator yet. One filled from a simulator before is taken off; a score a trainer
+  // saved is kept. The simulators keep their own grades.)
+  let cleared = false;
+  for (const S of Object.values(SIM_ACTS)) { const prev = cur.acts[S.act]; if (prev && prev.source === "simulator") { delete cur.acts[S.act]; cleared = true; } }
   // 📝 Day 5's Attorney Calendar Management Activity, done on the Portal's Standard Training - Calendaring Activity: its latest
   // submission fills the scoresheet on 🧑‍🏫 Graders → 📝 Assessments — the trainer's finalized score there, else the automatic
   // check — unless a score was typed here (it wins). The Portal answers server to server (functions/api/calsim-scorecard.js ?activity=1).
@@ -2297,7 +2271,7 @@ async function syncSimScores(env, id, o = {}) {
     } catch (e) { /* the Portal unreachable: next time */ }
   }
   // (🛡 merged into the record as it is now: a trainer's score saved while the Portal was being asked stays)
-  if (filled.length) { cur.updatedAt = new Date().toISOString(); await kv.merge(lk, read0, JSON.stringify(cur)); }
+  if (filled.length || cleared) { cur.updatedAt = new Date().toISOString(); await kv.merge(lk, read0, JSON.stringify(cur)); }
   return filled;
 }
 

@@ -1,9 +1,8 @@
-// 🔁 Scores given on the simulators, mirrored on the standard mock call scorecards (worker.js syncSimScores,
-//   /api/sim-scores/sync and the nightly check):
-//   - the Google Calendar Simulator's scorecard on the Portal fills the Calendar Management Mock Call (its seven metrics);
-//   - the latest graded call on Ring Channel fills the Reception (and Intake) Mock Call, by metric name;
-//   - a score typed here wins: never written over; one filled from a simulator follows the simulator's newer card;
-//   - a card the Portal holds because it was saved here (source "foundational") isn't read back as the simulator's;
+// 🔁 Scores given on the simulators and 🧑‍🏫 Graders (worker.js syncSimScores, /api/sim-scores/sync and the nightly check):
+//   - the mock calls' simulator grades (the Google Calendar Simulator's scorecard, Ring Channel's graded calls) are NOT recorded
+//     on the standard mock call scorecards: an empty sheet on Graders shows who hasn't done the call with the facilitator yet;
+//   - one recorded from a simulator before is taken off; a score typed here is kept;
+//   - 📝 Day 5's Attorney Calendar Management Activity still fills from the Portal's Calendaring Activity (a score typed here wins);
 //   - trainers only.
 // Usage: node .github/scripts/sim-scores.cjs   (no browser, no network)
 const path = require('path'); const { pathToFileURL } = require('url');
@@ -43,28 +42,19 @@ const failures = []; const fail = (m) => failures.push(m);
   if (trainee && trainee.token && (await call('/api/sim-scores/sync', { ids: [id] }, trainee.token)).status !== 403) fail('a trainee ran the sync');
   const acts = (who) => (JSON.parse(store.get('ft:labreview:' + who) || 'null') || {}).acts || {};
 
-  // 1. synced: the calendar card and the latest Reception call, criterion by criterion
+  // 1. 🧑‍🏫 the mock calls' simulator grades aren't recorded on Graders (an empty sheet there shows who hasn't done the call
+  //    with the facilitator yet): no Calendar card, no Ring Channel call fills a mock call; a score typed here is kept
   const r1 = (await call('/api/sim-scores/sync', { ids: [id, ben] }, admin)).body || {};
-  { const A = acts(id), cal = A['calendar-live'] || {}, rec = A['reception-live'] || {};
-    if (asked !== 'gw') fail('the Portal was asked without the gateway key');
-    if (cal.score !== 80 || cal.source !== 'simulator' || !cal.rubric || cal.rubric.scores.some(v => v !== 4) || cal.status !== 'Passed') fail(`the Calendar Simulator's scorecard isn't the Calendar Management Mock Call's: ${JSON.stringify(cal)}`);
-    if (rec.score !== 100 || rec.source !== 'simulator' || !rec.rubric || rec.rubric.scores.some(v => v !== 5) || rec.simBy !== 'Trainer Mara') fail(`the latest Ring Channel graded call isn't the Reception Mock Call's: ${JSON.stringify(rec)}`);
-    if (A['intake-live']) fail('an Intake mock call was filled with no Intake call');
-    if (acts(ben)['reception-live'].score !== 72 || acts(ben)['reception-live'].source) fail(`a score typed here was written over: ${JSON.stringify(acts(ben)['reception-live'])}`);
+  { const A = acts(id);
+    if (A['calendar-live'] || A['reception-live'] || A['intake-live']) fail(`a simulator grade was recorded on Graders: ${JSON.stringify(A)}`);
+    if (acts(ben)['reception-live'].score !== 72 || acts(ben)['reception-live'].source) fail(`a score typed here was changed: ${JSON.stringify(acts(ben)['reception-live'])}`);
     if (!r1.ok) fail(`the sync didn't answer: ${JSON.stringify(r1)}`); }
-  // 2. a newer card on the simulator: the one filled from it follows
-  cards = cards.concat([{ at: '2026-11-06T15:00:00Z', by: 'Trainer Mara', rows: RB.calendar.criteria.map(k => ({ metric: k.n, score: 3 })) }]);
+  // 2. one recorded from a simulator before is taken off; a trainer's score beside it stays
+  { const L = JSON.parse(store.get('ft:labreview:' + id) || '{}'); L.acts = Object.assign({}, L.acts, { 'reception-live': { source: 'simulator', score: 53, status: 'Failed' }, 'calendar-live': { score: 95, status: 'Passed' } });
+    store.set('ft:labreview:' + id, JSON.stringify(L)); }
   await call('/api/sim-scores/sync', { ids: [id] }, admin);
-  if ((acts(id)['calendar-live'] || {}).score !== 60) fail(`a newer simulator scorecard wasn't followed: ${JSON.stringify(acts(id)['calendar-live'])}`);
-  // 3. a card the Portal keeps because it was saved here isn't read back
-  cards = cards.concat([{ at: '2026-11-07T15:00:00Z', source: 'foundational', rows: RB.calendar.criteria.map(k => ({ metric: k.n, score: 1 })) }]);
-  await call('/api/sim-scores/sync', { ids: [id] }, admin);
-  if ((acts(id)['calendar-live'] || {}).score !== 60) fail('a card saved here was read back from the Portal as the simulator\'s');
-  // 4. once a trainer saves a score here, the simulator no longer changes it
-  { const L = JSON.parse(store.get('ft:labreview:' + id)); L.acts['calendar-live'] = Object.assign({}, L.acts['calendar-live'], { source: undefined, score: 95 }); store.set('ft:labreview:' + id, JSON.stringify(L)); }
-  cards = cards.concat([{ at: '2026-11-08T15:00:00Z', rows: RB.calendar.criteria.map(k => ({ metric: k.n, score: 2 })) }]);
-  await call('/api/sim-scores/sync', { ids: [id] }, admin);
-  if ((acts(id)['calendar-live'] || {}).score !== 95) fail(`a score saved here was written over by the simulator: ${JSON.stringify(acts(id)['calendar-live'])}`);
+  if (acts(id)['reception-live']) fail(`a simulator grade recorded before is still on Graders: ${JSON.stringify(acts(id)['reception-live'])}`);
+  if ((acts(id)['calendar-live'] || {}).score !== 95) fail(`a trainer's score was taken off with the simulator's: ${JSON.stringify(acts(id)['calendar-live'])}`);
 
   // 5. 📝 Day 5's Attorney Calendar Management Activity, from the Portal's Standard Training - Calendaring Activity: the automatic
   //    check until the trainer finalizes it there, then the trainer's score; a score typed here wins
@@ -84,5 +74,5 @@ const failures = []; const fail = (m) => failures.push(m);
   if ((acts(id)['atty-calendar-activity'] || {}).score !== 77) fail('a Calendaring Activity score typed here was written over by the Portal');
 
   if (failures.length) { console.error('Simulator scores test FAILED:\n- ' + failures.join('\n- ')); process.exit(1); }
-  console.log('Simulator scores test passed (the Google Calendar Simulator\'s scorecard and the latest Ring Channel graded call fill the standard mock call scorecards criterion by criterion; a score typed here wins; a newer simulator card is followed; a card saved here isn\'t read back; trainers only).');
+  console.log('Simulator scores test passed (the mock calls\' simulator grades are not recorded on Graders and old ones are taken off, a trainer\'s score kept; a card saved here isn\'t read back; trainers only).');
 })().catch((e) => { console.error('Simulator scores test FAILED:', e && e.stack || e); process.exit(1); });
