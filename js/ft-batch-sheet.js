@@ -1170,6 +1170,13 @@ function editBoxHtml(p){
   // (📎 only a scored item is edited here — a mock call or demo, a scored assessment: the rest is Additional Reference)
   const can = it => !!(window.lshProgram && lshProgram.editable && lshProgram.editable(it.ref)) && !it.reference && (!window.ftReference || /^act:/.test(it.ref || ""));
   const groups = sc && Array.isArray(sc.rows) ? sc.rows.filter(r => r && r.s && !r.s.hidden).map(r => ({s: r.s, items: (r.items || []).filter(can)})).filter(g => g.items.length) : [];
+  // (🧑‍🏫 and every scored activity not graded yet — a mock call, a demo, the scored activities — so a facilitator can give
+  // its first score here, not just change one: "Nothing to edit yet" only when the program has none)
+  { const have = new Set(groups.flatMap(g => g.items.map(it => it.ref)));
+    const todo = (window.FTSessions && typeof FTSessions.acts === "function" ? FTSessions.acts() || [] : [])
+      .filter(a => a && a.id && !have.has("act:" + a.id) && (!window.ftReference || ftReference.actScored(a)) && window.lshProgram && lshProgram.editable("act:" + a.id))
+      .map(a => ({name: a.title, ref: "act:" + a.id, pct: null, note: "Not graded yet"}));
+    if(todo.length) groups.push({s: {icon: "🧑‍🏫", label: "Not graded yet"}, items: todo}); }
   const all = groups.flatMap(g => g.items);
   B.edSel = B.edSel || {};
   const ref = all.some(it => it.ref === B.edSel[p.id]) ? B.edSel[p.id] : (all[0] || {}).ref;
