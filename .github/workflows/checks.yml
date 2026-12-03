@@ -31,6 +31,8 @@ jobs:
         run: node build/day-decks.cjs
       - name: Every script's version and APP_BUILD follow their content (build/script-versions.cjs, run at every deploy)
         run: node build/script-versions.cjs --check
+      - name: The versioned scripts can be served from /v/<fingerprint>/ and cached by browsers (build/script-cache.cjs, run at every deploy)
+        run: node build/script-cache.cjs --check
       - name: JavaScript syntax, local files, JSON
         run: node .github/scripts/check-site.mjs
       - name: Pull requests kept up to date after a deploy (only safe conflicts resolved; a result that fails a check, or a conflict that needs a person, is never pushed)
