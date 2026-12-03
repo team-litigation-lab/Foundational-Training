@@ -167,7 +167,7 @@ async function workerChecks() {
     shows(/Calendaring Activity/, /Standard Training - Calendaring Activity/, /📎/, '📅 Standard Training - Calendaring Activity');
     shows(/Calendaring Sims/, /Google Calendar Sim/, /📎/, '📅 the Google Calendar Sim');
     shows(/Naming & Reporting Drills/, /Intake Packet/, /📎/, '🏷 the Intake Packet drill');
-    shows(/With your trainer/, /Transcription: Recording 1/, /📎/, '🎧 the Transcription Activity');
+    shows(/With your (?:trainer|facilitator)/, /Transcription: Recording 1/, /📎/, '🎧 the Transcription Activity');
     shows(/Portal simulators/, /Drafting — LOR/, /📎/, '📄 the LOR Drafting Activity');
     if (cards.some(c => /Practice Sessions/.test(c.h))) fail('My Performance has a 🟢 Practice Sessions card (practice, hidden)');
     if (cards.some(c => c.rows.some(r => /Provider communication calls/.test(r)))) fail('My Performance shows Day 13\'s sample provider calls');
