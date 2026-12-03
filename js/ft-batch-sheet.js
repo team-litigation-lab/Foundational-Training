@@ -574,7 +574,7 @@ function kcCtx(R, p, l){
     great: items.length ? best : sc >= 70 ? [`Passed at ${sc}%.`] : [],
     wrong: items.length ? low : sc < 100 ? [`${100 - sc}% of the points were lost. Which answers were marked down wasn't recorded for this attempt.`] : [],
     better: sc >= 100 || (items.length && !low.length) ? [] : [`Re-read the ${lessonName(l)} slides on ${missed.length ? "the questions marked down (" + missed.join(", ") + "), with each answer's feedback" : "the points missed"}.`]};
-  return {name: `✍️ Knowledge Check: ${lessonName(l)}`, pct: sc, status: sc >= 70 ? "Passed" : "Not yet", why, best, improve: low, by: "✍️ Graded", auto: true, tb};
+  return {name: `✍️ ${window.ftPq && ftPq.of(l) ? ftPq.of(l).name : "Knowledge Check: " + lessonName(l)}`, pct: sc, status: sc >= 70 ? "Passed" : "Not yet", why, best, improve: low, by: "✍️ Graded", auto: true, tb};
 }
 // 📝 an activity answered on the platform and graded by its 📝 Submit for Grading (the day item's assess: Day 3's Reception
 // Listening Activity): its points, each call it got fully right, and each answer the grading marked down, with its note
@@ -607,6 +607,8 @@ function lastDayOf(){
   const m = {}; dayList().forEach(d => dayItems(d).forEach(it => {
     if(it.at === "tool" && it.id === "process") (d.lessons || []).forEach(l => { m["kc|" + l] = d.day; });
     else if(it.at === "trainer" || it.at === "session") m[it.at + "|" + it.id] = d.day; }));
+  // (✍️ a breakout's Process Questions are scored on the breakout's own day — js/ft-process.js ftPq — not a later day's)
+  if(window.ftPq) ftPq.list().forEach(q => { if(q.day && dayList().some(d => d.day === q.day && (d.lessons || []).includes(q.lesson))) m["kc|" + q.lesson] = q.day; });
   return (B.lastDay = m);
 }
 // 🗂 the day's scored work by kind, each its own section on a trainee's day: mock calls, demos, Practice Sessions, the
@@ -1792,8 +1794,9 @@ function scoreOf(R, d, it, p){
   // (✍️ the day's Process Questions — its Knowledge Check, the assessment after the breakout — scored)
   if(it.id === "process"){
     const rv = src["kcreview:"] || {}, xs = [];
-    (d.lessons || []).forEach(l => { const x = dp[l] || {}, t = numOr(((rv.lessons || {})[l] || {}).score), g = t != null ? t : typeof x.score === "number" ? x.score : null;
-      if(g != null) xs.push({pct: g, how: `${lessonName(l)} ${g}%${t != null ? " (trainer's final)" : ""}`});
+    // (only the lessons whose Process Questions are this day's — a breakout's are on its own day, js/ft-process.js ftPq)
+    (d.lessons || []).filter(l => !window.ftPq || !ftPq.of(l) || !ftPq.of(l).day || ftPq.of(l).day === d.day).forEach(l => { const x = dp[l] || {}, t = numOr(((rv.lessons || {})[l] || {}).score), g = t != null ? t : typeof x.score === "number" ? x.score : null;
+      if(g != null) xs.push({pct: g, how: `${window.ftPq && ftPq.of(l) ? ftPq.of(l).name : lessonName(l)} ${g}%${t != null ? " (trainer's final)" : ""}`});
       const tr = numOr(((rv.read || {})[l] || {}).score), rg = tr != null ? tr : typeof x.readScore === "number" ? x.readScore : null;
       if(rg != null) xs.push({pct: rg, how: `📖 Reading Task ${rg}%${tr != null ? " (trainer's final)" : ""}`}); });
     return xs.length ? {pct: Math.round(avgOf(xs.map(x => x.pct))), how: "Knowledge Check: " + xs.map(x => x.how).join(", ")} : null;

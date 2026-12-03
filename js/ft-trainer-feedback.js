@@ -51,7 +51,7 @@ const actInfo = a => ACTS[a] || {icon: "📝", label: String(a || "")};
 // activities, and each day's classroom activities and outputs (js/ft-day-activities.js, the Training Guide's own list)
 function catalogue(){
   const out = [], seen = new Set(), add = (group, id, title) => { if(seen.has(id)) return; seen.add(id); out.push({group, id, title}); };
-  (typeof DAYS !== "undefined" && Array.isArray(DAYS) ? DAYS : window.DAYS || []).forEach(d => add("✍️ Knowledge Checks", "kc-" + d.id, `Knowledge Check: ${d.title}`));
+  (typeof DAYS !== "undefined" && Array.isArray(DAYS) ? DAYS : window.DAYS || []).forEach(d => add("✍️ Knowledge Checks", "kc-" + d.id, window.ftPq && ftPq.of(d.id) ? ftPq.of(d.id).name : `Knowledge Check: ${d.title}`));
   add("✍️ Knowledge Checks", "reading-1", "📖 Reading Task: Personal Injury Overview");
   const D = (window.FTDays && FTDays.DAYS) || [];
   const grp = it => it.at === "trainer" || /Mock call|Demo/i.test(it.kind || "") ? "🎙 Mock calls & demos" : it.at === "session" || it.at === "tool" ? "🛠 Practice Lab" : "🏫 Classroom & outputs";
@@ -217,7 +217,7 @@ function matchOf(r, sc){
   const id = String(r.item || ""), t = norm(r.title);
   const bySrc = {"side-typing": "skills", "side-monitor": "drive", "side-tracker": "drive", "side-links": "drive"}[id];
   if(bySrc) return all.filter(it => it.src.id === bySrc);
-  if(/^kc-/.test(id)){ const d = (window.DAYS || (typeof DAYS !== "undefined" ? DAYS : [])).find(x => "kc-" + x.id === id); return all.filter(it => it.src.id === "kc" && d && norm(it.name) === norm(d.title)); }
+  if(/^kc-/.test(id)){ const d = (window.DAYS || (typeof DAYS !== "undefined" ? DAYS : [])).find(x => "kc-" + x.id === id); return all.filter(it => it.src.id === "kc" && d && (norm(it.name) === norm(d.title) || norm(it.alt || "") === norm(d.title) || (window.ftPq && ftPq.of(d.id) && norm(it.name) === norm(ftPq.of(d.id).name)))); }
   if(/^reading-/.test(id)) return all.filter(it => it.src.id === "kc" && /reading/i.test(it.name));
   return t ? all.filter(it => { const n = norm(it.name); return n && (n === t || n.includes(t) || t.includes(n)); }) : [];
 }

@@ -95,16 +95,19 @@ window.LSH_PROGRAM = {
       about:"Each lesson’s process questions, graded out of 100 in the facilitator’s feedback style. Your best attempt counts, or your trainer’s final score once they give one; 70% passes the lesson.",
       items: ctx => DAYS.filter(d => typeof window.ftKcQuestions === "function" && window.ftKcQuestions(d.id).length).map(d => {
         const p = ctx.progress[d.id] || {}, rv = (((ctx.rec["kcreview:"] || {}).lessons) || {})[d.id];
+        // (✍️ each breakout's Process Questions, named by the topics it covers — js/ft-process.js ftPq; alt: the lesson's own
+        // name, which a Weekly Ranking column made before still names)
+        const pq = window.ftPq ? ftPq.of(d.id) : null, nm = pq ? pq.name : d.title, alt = d.title;
         const t = rv && rv.score != null && rv.score !== "" && isFinite(Number(rv.score)) ? Number(rv.score) : null;
         // (ref: the item a trainer can edit in place, js/ft-batch-sheet.js; why: what the score rests on, for a hover)
-        if(t != null) return {name:d.title, ref:"kc:" + d.id, pct:t, note:`${t >= 70 ? "Passed" : "Not yet · 70% passes"} · trainer’s final score`, why:rv.comment || ""};
+        if(t != null) return {name:nm, alt, ref:"kc:" + d.id, pct:t, note:`${t >= 70 ? "Passed" : "Not yet · 70% passes"} · trainer’s final score`, why:rv.comment || ""};
         // (a trainer's score taken away, before the trainee's page has caught up: the graded best kept beside it)
         // (a sheet graded on the trainer's side — submitted, graded when the Batch Sheet opened, js/ft-process.js ftKcGradeFor —
         // is in process:<id>.kc[lesson] only, until the trainee's page catches up: read there too)
         const kr = ((((ctx.rec["process:"] || {}).kc) || {})[d.id]) || null;
         const sc0 = p.trainerScore != null && "gradedScore" in p ? p.gradedScore : p.score, sc = typeof sc0 === "number" ? sc0 : kr && kr.attempts && typeof kr.best === "number" ? kr.best : sc0;
-        if(typeof sc !== "number") return {name:d.title, ref:"kc:" + d.id, pct:null, note:"Not taken yet"};
-        return {name:d.title, ref:"kc:" + d.id, pct:sc, note:`${sc >= 70 ? "Passed" : "Not yet · 70% passes"} · ${plural(p.kcAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""};
+        if(typeof sc !== "number") return {name:nm, alt, ref:"kc:" + d.id, pct:null, note:"Not taken yet"};
+        return {name:nm, alt, ref:"kc:" + d.id, pct:sc, note:`${sc >= 70 ? "Passed" : "Not yet · 70% passes"} · ${plural(p.kcAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""};
       }).flatMap((it, k, arr) => {
         // 📖 a lesson's Reading Task (Day 1's PI Overview), scored on its own (js/ft-process.js): its own line after the lesson's
         const d = DAYS.filter(x => typeof window.ftKcQuestions === "function" && window.ftKcQuestions(x.id).length)[k], p = ctx.progress[d.id] || {};

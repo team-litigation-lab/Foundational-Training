@@ -646,7 +646,18 @@ const boSub = n => { const h = HANDOUTS[n] || {}, k = (h.items || []).length;
 // (no Breakout Session worksheets: the curriculum's breakouts are the digital handouts only, with no assessment)
 const WORKSHEET = {};
 const worksheetBtn = n => { const w = WORKSHEET[n]; return w ? `<button type="button" class="btn btn-navy ftdd-ws-go" onclick="FTDayDecks.toAssess(${w[0]}, '${w[1]}', '', 'the deck', true)">📝 Breakout Worksheet: 5 questions →</button>` : ""; };
-function handoutsSlide(h){
+// ✍️ A BREAKOUT'S OWN PROCESS QUESTIONS, answered right on the deck: the Process Questions stop after the breakout (toKC) is the
+// lesson's answer sheet itself (js/ft-process.js FTProcess.card: saved as typed, 📝 Submit for Grading), named by the topics
+// the breakout covers (ftPq), not a button out to ✍️ Knowledge Check. Reaching it opens the questions — the curriculum asks them
+// at the breakout — so the lesson is marked studied here (markStudied), as the stop's button did.
+function pqSlide(l, sid){
+  const q = root.ftPq ? ftPq.of(l) : null; if(!q || !root.FTProcess || typeof FTProcess.card !== "function") return "";
+  if(forTrainee()){ const pr = (state.progress || {})[l] || {}; if(!pr.studied && !pr.done) setTimeout(() => { markStudied(l).then(() => { if(state.view === "daydeck") render(); }); }, 0); }
+  return `<div class="ftdd-bo-pq" id="ftddBoPq"><p class="ftdd-dv-k">${q.breakout ? "Breakout Session · " : ""}Process Questions</p><h2>✍️ ${e(q.name)}</h2>
+    <p class="ftdd-bo-pq-sub">Answer each question in complete sentences (your answers save as you type), then 📝 Submit for Grading. Scored on its own on your scorecard.</p>
+    ${FTProcess.card(l, {day: DD.day, id: sid || ""})}</div>`;
+}
+function handoutsSlide(h, sid){
   // the handouts are open to everyone, always: no lock, no 🔓 / 🔒 badge (the trainer doesn't unlock them)
   const cards = h.items.map(([t, u], i) => `<a class="ftdd-ho viewer-link" data-kind="doc" data-title="${e(t)}" href="${e(u)}"><span>${i + 1}</span><b>${e(t)}</b><i>Open</i></a>`).join("");
   // the session and its steps on navy at the left, the handouts as cards at the right, one under the other
@@ -661,10 +672,11 @@ function handoutsSlide(h){
 }
 function launchSlide(s){
   const c = cardOf(lessonOfDay(DD.day)), r = s.launch;
-  if(/ftVideoOrAsk/.test(r.run || "") && HANDOUTS[DD.day]) return handoutsSlide(HANDOUTS[DD.day]);
+  if(/ftVideoOrAsk/.test(r.run || "") && HANDOUTS[DD.day]) return handoutsSlide(HANDOUTS[DD.day], s.id);
   // (no AI discussion video on the decks; a handouts stop with no handouts here: where they are)
   if(/ftVideoOrAsk/.test(r.run || "")) return `<div class="ftdd-divider ftdd-launch"><p class="ftdd-dv-k">${e(PILLS[r.k] || r.k || "")}</p><h2 class="ftdd-dv-h">${e(r.t)}</h2>
     <p class="ftdd-dv-sub">The digital handouts are posted in the training GC.</p>${worksheetBtn(DD.day)}</div>`;
+  { const m = /toKC\((\d+)\)/.exec(r.run || ""), pq = m ? pqSlide(Number(m[1]), s.id) : ""; if(pq) return pq; }
   const label = r.go === "lesson" ? "▶ Start Training" : /toKC/.test(r.run || "") ? "✍️ Knowledge Check →" : /ftVideoOrAsk/.test(r.run || "") ? "🎬 Open the video" : "Open →";
   return `<div class="ftdd-divider ftdd-launch"><p class="ftdd-dv-k">${e(PILLS[r.k] || r.k || "")}</p><h2 class="ftdd-dv-h">${e(r.t)}</h2>
     ${r.sub ? `<p class="ftdd-dv-sub">${e(r.sub)}</p>` : ""}
@@ -2796,6 +2808,15 @@ main.main-ftdd .ftdd-sheet p.ftdd-name{font-size:18px;color:#1E2340;background:#
 main.main-ftdd .ftdd-sheet a:not(.btn){color:#1E2340;font-weight:700;}
 main.main-ftdd .ftdd-handouts{display:flex;flex-direction:column;gap:14px;padding:6px 10px;width:100%;max-width:1560px;margin:0 auto;}
 main.main-ftdd .ftdd-handouts .ftdd-ho-head{text-align:center;}
+main.main-ftdd .ftdd-bo-pq{text-align:left;padding:4px 6px;}
+main.main-ftdd .ftdd-bo-pq .ftdd-dv-k{margin:0 0 2px;font:800 13px/1.2 'Inter',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#E8590C;}
+main.main-ftdd .ftdd-bo-pq h2{margin:0 0 4px;font:800 26px/1.25 'Poppins','Inter',sans-serif !important;color:#1E2340 !important;}
+main.main-ftdd .ftdd-bo-pq-sub{margin:0 0 12px;font:600 15px/1.45 'Inter',sans-serif;color:#5B6178;}
+main.main-ftdd .ftdd-bo-pq .fp-set{margin:0;}
+main.main-ftdd .ftdd-bo-pq .fp-head b{font-size:17px;} main.main-ftdd .ftdd-bo-pq .fp-count,main.main-ftdd .ftdd-bo-pq .fp-st{font-size:13px;}
+main.main-ftdd .ftdd-bo-pq .fp-sheet-h{font-size:17px;} main.main-ftdd .ftdd-bo-pq .fp-q{font-size:17px;line-height:1.45;}
+main.main-ftdd .ftdd-bo-pq .fp-qs li::marker{font-size:18px;} main.main-ftdd .ftdd-bo-pq textarea{font-size:16px;line-height:1.45;}
+main.main-ftdd .ftdd-bo-pq .fp-actions .btn{font-size:15px;} main.main-ftdd .ftdd-bo-pq .fp-muted,main.main-ftdd .ftdd-bo-pq .fp-pdf{font-size:14px;}
 main.main-ftdd .ftdd-handouts .ftdd-ho-head h2{margin:4px 0 8px;font:800 36px/1.15 'Poppins','Inter',sans-serif !important;color:#1E2340 !important;}
 main.main-ftdd .ftdd-handouts .ftdd-ho-head .ftdd-ho-sub{margin:0 0 10px;font:600 15px/1.4 'Inter',sans-serif;color:#5B6178;}
 main.main-ftdd .ftdd-handouts .ftdd-ho-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:stretch;}

@@ -625,6 +625,19 @@ window.FTProcess = {
   conventions: () => [...new Set(PROCESS_SETS.map(st => st.file))].map(f => ({name: f + " (VA’s first name)", what: "✍️ Knowledge Check answer sheet"}))
     .concat(Object.values(WORKSHEETS).map(w => ({name: w.file + " (VA’s first name)", what: "📝 " + w.t}))),
   grade(sid, lessonId){ FTKc.open(lessonId); setTimeout(()=>FTKc.submit(lessonId), 0); },
+  // ✍️ a lesson's answer sheet inside another page — its breakout session's slide (js/ft-day-decks.js): the same answers, saved
+  // as they are typed (process:<id>), and the same 📝 Submit for Grading. back: the slide, {day, id}, that grading comes back to
+  card(lesson, back){
+    lesson = Number(lesson); const qs = kcQuestionsFor(lesson); if(!qs.length) return "";
+    if(state.isAdmin && !state.adminPreview) return `<div class="card fp-set"><div class="fp-head"><b>${e(ftName(lesson))}</b><span class="fp-count">${qs.length} questions</span></div>
+      <div class="fp-body">${bySheet(qs, x => `<li value="${x.i+1}"><div class="fp-q">${e(x.q)}</div></li>`)}<p class="fp-muted">Trainees answer and submit these here. Their scores and your review are under ✍️ Knowledge Check in the top bar.</p></div></div>`;
+    if(back){ try{ sessionStorage.setItem("ftKCBack", JSON.stringify({day: Number(back.day), id: String(back.id || ""), l: lesson, sheet: "pq"})); }catch(err){} }
+    if(FP.id !== state.traineeId && !FP.loading) load(state.traineeId).then(() => { if(typeof render === "function") render(); });
+    if(FP.err) return `<div class="card fp-set"><p class="fp-muted">${e(FP.err)} <button class="btn btn-ghost btn-sm" type="button" onclick="FTProcess.reload()">Try again</button></p></div>`;
+    if(!FP.data || FP.id !== state.traineeId) return `<div class="card fp-set"><p class="fp-muted">Loading your answers…</p></div>`;
+    loadReview();
+    return moduleCard(lesson, "");
+  },
   reload(){ FP.id = null; FP.err = ""; render(); },
 };
 
@@ -634,6 +647,29 @@ const kcLessons = set => set.kc ? Object.keys(set.kc).map(Number) : [set.lesson]
 const kcQuestionsFor = lessonId => PROCESS_SETS.flatMap(set => kcLessons(set).includes(lessonId)
   ? (set.kc ? set.kc[lessonId] : set.questions.map((_,i)=>i)).map(i=>({set, i, q:qtext(set,i)})) : []);
 window.ftKcQuestions = kcQuestionsFor;
+/* ✍️ EACH BREAKOUT'S OWN PROCESS QUESTIONS. The curriculum (trainer/curriculum.json) puts a lesson's Process Questions right
+   after its breakout session's digital handouts: they are that breakout's questions, answered on its slide (js/ft-day-decks.js
+   handoutsSlide, FTProcess.card) and scored on their own, named by the topics the breakout covers — on ✍️ Knowledge Checks, as
+   their own Weekly Ranking column (js/ft-ranking.js) and on the breakout's day of the 📋 Batch Sheet (js/ft-batch-sheet.js).
+   day: the breakout's training day; topics: its handouts (js/ft-day-decks.js HANDOUTS), in order. Day 3 has no breakout: its
+   two classroom discussions are the topics. */
+const PQ = {1: {day: 1, topics: ["US Legal System", "LSH Services and VA Task List", "LSH Clients and Clientele", "Western Culture", "US States and Time Zones"]},
+  2: {day: 2, topics: ["Softphones", "Law Firm Call Guide", "Call Handling", "Attorney-Client Privilege"]},
+  4: {day: 3, noBreakout: true, topics: ["PI Process Flow", "Receptionist Training"]},
+  6: {day: 7, topics: ["Intake Documents to Support the Claim", "Intake Packet", "Intake Specialist Best Practices"]},
+  7: {day: 10, topics: ["Ridesharing Companies", "Dropped Cases", "Claims Specialist Best Practices"]},
+  8: {day: 13, topics: ["Protected Health Information", "E-Portals", "Medical Liens", "Medical Documents"]}};
+window.ftPq = {
+  // a lesson's Process Questions: {lesson, day, topics, name ("Process Questions: <topics>"), key (the first topic: a Weekly
+  // Ranking column's kc:<key>), title (the lesson's own name, which older columns name)}; null for a lesson with none
+  of(l){ l = Number(l); if(!kcQuestionsFor(l).length) return null;
+    const x = PQ[l], title = typeof ftName === "function" ? ftName(l) : "Lesson " + l;
+    const topics = x ? x.topics : [...new Set(kcQuestionsFor(l).filter(q => !q.set.open).map(q => q.set.title))];
+    return {lesson: l, day: x ? x.day : null, breakout: !!(x && !x.noBreakout), topics, name: "Process Questions: " + topics.join(" · "), key: topics[0] || title, title}; },
+  list(){ return [...new Set(PROCESS_SETS.flatMap(kcLessons))].sort((a, b) => a - b).map(l => this.of(l)).filter(Boolean); },
+  // the lesson whose breakout is on day n (its slide shows these questions)
+  onDay(n){ const k = Object.keys(PQ).find(l => PQ[l].day === Number(n) && !PQ[l].noBreakout); return k ? Number(k) : null; }
+};
 // The Process Questions aren't a slide in the lessons: they open from ✍️ Knowledge Check in the top bar
 // (js/lsh-program.js), and finishing a lesson opens its Knowledge Check (finishTrainingForDay, below).
 
