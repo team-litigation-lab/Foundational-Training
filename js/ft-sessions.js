@@ -376,7 +376,8 @@ const DEFAULT_ACTS = [
   {id:"transcription-2", title:"Minutes Transcription: Recording 2 (🎧 Transcription Activity)", lesson:6, kind:"Transcription"},
   {id:"lor-demo", title:"LOR Uploading and Sending Demo (1P & 3P)", lesson:7, kind:"Demo"},
   {id:"medlor-demo", title:"Sending MedLOR and Requesting Medical Bills & Records Demo", lesson:8, kind:"Demo"},
-  {id:"medlor-recorded-demo", title:"MedLOR Recorded Demonstration (Day 15)", lesson:8, kind:"Demo"},
+  // (no Day 15 "MedLOR Recorded Demonstration": the same demo as the MedLOR Demo above, one activity; a score given
+  // under it counts as the MedLOR Demo's: ONE_MEDLOR)
   {id:"lv-demo", title:"LV (Lien Verification) Request Demo", lesson:8, kind:"Demo"},
   {id:"settlement-demo", title:"Reduction / Closing & Settlement Demo", lesson:9, kind:"Demo"},
   // 📝 the two worksheet-style activities the trainer grades too (🧑‍🏫 Graders → 📝 Assessments): a score in % and a comment,
@@ -391,8 +392,14 @@ const DEFAULT_ACTS = [
 ];
 const T = {acts:null};
 // (an activity added after a trainer saved their own list joins it, unless that list already has one for its scorecard)
-const ADDED_ACTS = ["medlor-recorded-demo", "atty-calendar-activity", "intake-worksheet", "lor-drafting"];
-const withAdded = list => !list ? DEFAULT_ACTS : list.concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id || (d.id === "medlor-recorded-demo" && a.rubric && a.rubric === "medlor-recorded"))));
+const ADDED_ACTS = ["atty-calendar-activity", "intake-worksheet", "lor-drafting"];
+// (🧑‍🏫 the Day 15 MedLOR Recorded Demonstration was the MedLOR Demo again: off a trainer's own saved list too)
+const RETIRED_ACTS = a => !a || a.id === "medlor-recorded-demo" || a.rubric === "medlor-recorded";
+const withAdded = list => !list ? DEFAULT_ACTS : list.filter(a => !RETIRED_ACTS(a)).concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id)));
+// a trainee's 🧑‍🏫 activity records, a score given under the retired Day 15 entry counted as the MedLOR Demo's (when the MedLOR
+// Demo has none of its own)
+const ONE_MEDLOR = acts => { acts = acts || {}; const rec = acts["medlor-recorded-demo"], own = acts["medlor-demo"];
+  return rec && isScored(rec) && !isScored(own) ? Object.assign({}, acts, {"medlor-demo": rec}) : acts; };
 const acts = () => withAdded(T.acts);
 // (the Result: Passed or Failed by the score, 3/5 passes — js/ft-rubrics.js ftResult; the trainer's own choice is only a
 // Redo, which keeps the score off the scorecards until it is done again)
@@ -428,7 +435,7 @@ function actDays(a){
 }
 FTSessions.trainerCards = function(){
   if(isTrainee()) load();
-  const mine = ((S.review || {}).acts) || {};
+  const mine = ONE_MEDLOR((S.review || {}).acts);
   // a trainee sees an activity from its lesson's opening, or (no lesson) from the first day that has it
   const shown = a => !isTrainee() || state.adminPreview || ((a.lesson ? window.dayUnlocked(a.lesson) : (window.ftsReached ? ftsReached(window.FTDays ? FTDays.forAct(a.id) : []) : true))
     && (!window.FTDayLocks || FTDayLocks.labOpen(window.FTDays ? FTDays.forAct(a.id) : [])));
@@ -461,6 +468,10 @@ async function loadAdmin(quiet){
     AD.rows = people.map((r, i) => ({id:r.id, name:r.name || r.id, batch:r.batch || "", s:vals[i * 3] || {runs:{}}, rv:vals[i * 3 + 1] || {}, tr:vals[i * 3 + 2] || {}}))
       .sort((a, b) => a.batch.localeCompare(b.batch) || a.name.localeCompare(b.name));
     if(!AD.batch) AD.batch = ftLatestBatch(AD.rows);
+    // (🧑‍🏫 a score given under the retired Day 15 MedLOR Recorded Demonstration, saved as the MedLOR Demo's — once, only where the
+    // MedLOR Demo has no score of its own; the old entry is kept as it was)
+    AD.rows.forEach(r => { const a = (r.rv || {}).acts || {}; if(ONE_MEDLOR(a) === a) return;
+      writeReview(r.id, cur => { cur.acts = cur.acts || {}; if(isScored(cur.acts["medlor-recorded-demo"]) && !isScored(cur.acts["medlor-demo"])) cur.acts["medlor-demo"] = Object.assign({}, cur.acts["medlor-recorded-demo"], {movedFrom: "medlor-recorded-demo"}); }).catch(() => {}); });
     // the trainer-led activities as the trainer listed them (Admin → Trainer Inputs → ✏️ Edit the activities), so the deck's
     // metrics sheet saves to the same activity Trainer Inputs shows
     try{ const v = await sharedGet("settings:trainer-acts"); if(v && Array.isArray(v.acts) && v.acts.length) T.acts = v.acts; }catch(err){}
@@ -827,7 +838,7 @@ window.ftSessionItems = ctx => {
 // 🎯 a lesson's Mock Call as the trainer scored it on 🧑‍🏫 Graders (labreview:<id>.acts, the scorecard): for the Scorecard's
 // Graded calls (js/ft-program.js), Passed or Failed; null when the trainer hasn't scored it (a Redo stays off until done again)
 window.ftMockCallItem = (ctx, lesson) => {
-  const mine = ((ctx.rec["labreview:"] || {}).acts) || {}, list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
+  const mine = ONE_MEDLOR((ctx.rec["labreview:"] || {}).acts), list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
   const a = list.find(x => Number(x.lesson) === Number(lesson) && /mock call/i.test(x.kind || "") && mine[x.id]);
   if(!a) return null;
   const r = mine[a.id], res = RES(r), t = tScore(r);
@@ -842,7 +853,7 @@ function actWhy(r){
 }
 window.ftTrainerItems = ctx => {
   // (an activity added since the trainers saved their own list — the 📝 Assessments — is on it too, as on 🧑‍🏫 Graders)
-  const mine = ((ctx.rec["labreview:"] || {}).acts) || {}, list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
+  const mine = ONE_MEDLOR((ctx.rec["labreview:"] || {}).acts), list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
   // 🎧 a Transcription Activity recording the trainer hasn't scored: its automatic score (trackerreview:<id>.transcribe[n],
   // worker.js gradeTranscription) counts, marked auto (the Weekly Ranking's ⤓ Fill leaves it out until the trainer reviews it)
   const auto = (((ctx.rec["trackerreview:"] || {}).transcribe) || {});
