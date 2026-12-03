@@ -1271,8 +1271,12 @@ const critTone = v => v >= 4 ? "gs-hi" : v >= 3 ? "gs-mid" : "gs-lo";
 // (⚠ what the trainee missed on a training day that has passed: a deliverable not handed in, not taken, not linked, or 0% —
 // not one still waiting for a grade — counted in a red chip at the front of the day's line, each named in its tooltip)
 const MISS_RX = /no submission|not submitted|not handed in|not taken|not done|not started|not linked|not found|not opened|missing|missed|absent|no (graded|call|file|link|eod|email|tracker|sheet|entry|update)\b|^0(\.0)?\s*(%|\/\s*5)$/i;
-const missedOf = items => items.filter(x => { const v = String(stripTags(x.v == null ? "" : x.v)).replace(/^\s*[•·]?\s*📎\s*(Additional Reference)?\s*[·:—–-]?\s*/u, "").trim();
-  return v && MISS_RX.test(v) && !/not (scored|graded|reviewed) yet|waiting/i.test(v); });
+// (the short value — "0.0/5", "Not yet" — and the line's details — "Not done yet", "Knowledge Check not started yet" — read
+// together: a past day's "Not yet" whose details say it was never done or started is missed)
+const missedOf = items => items.filter(x => { const v = String(stripTags(x.v == null ? "" : x.v)).replace(/^\s*[•·]?\s*📎\s*(Additional Reference)?\s*[·:—–-]?\s*/u, "").trim(), t = String(stripTags(x.text == null ? "" : x.text)).trim();
+  if(!v && !t) return false; const all = v + " · " + t;
+  if(/not (scored|graded|reviewed) yet|waiting|submitted|handed in|graded/i.test(all) && !MISS_RX.test(v)) return false;
+  return MISS_RX.test(v) || (/^not yet$/i.test(v) && /not (done|started|taken|submitted|linked)|no submission|missing|missed/i.test(t)); });
 const dayFold = (ps, open, extra, date) => {
   const items = ps.filter(x => !x.header && x.name);
   const label = n => String(stripTags(n)).replace(/^[\s•·]*(\p{Extended_Pictographic}️?‍?)+\s*/u, "").trim();
@@ -1285,7 +1289,7 @@ const dayFold = (ps, open, extra, date) => {
       comp.map(x => `${label(x.name)}: ${refStrip(x.v)}`).join(" · "), "bs-dchip-comp") : "")
     + own.map(x => chip(label(x.name), score(x.v), `${label(x.name)}: ${stripTags(x.v || "")}`, x.tone || "")).join("");
   const past = date && date < ptToday(), miss = past ? missedOf(items) : [];
-  const missChip = miss.length ? chip(`⚠ ${miss.length} missed`, "", "Missed on this day: " + miss.map(x => `${label(x.name)} (${refStrip(x.v)})`).join(" · "), "bs-dchip-miss") : "";
+  const missChip = miss.length ? chip(`⚠ ${miss.length} missed`, "", "Missed on this day: " + miss.map(x => `${label(x.name)} (${/^not yet$/i.test(refStrip(x.v)) ? "not done" : refStrip(x.v)})`).join(" · "), "bs-dchip-miss") : "";
   return `<details class="bs-day${miss.length ? " bs-day-miss" : ""}"${open ? " open" : ""}><summary><span class="bs-day-n">${own.length + (comp.length ? 1 : 0)}</span>${missChip}${chips}</summary>${partsTable(ps)}${extra || ""}</details>`;
 };
 // (a value shown without its "• 📎 Additional Reference ·" prefix: the card's 📎 key says it once, so a chip or a cell reads
