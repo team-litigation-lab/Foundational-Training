@@ -20,7 +20,7 @@ const norm = v => String(v || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ
 const actsAll = () => ((window.FTSessions && typeof FTSessions.acts === "function" ? FTSessions.acts() : null) || []).filter(a => a && a.id);
 const actOf = id => actsAll().find(a => a.id === id) || {id, title: id};
 // (how the activity is named in a ranking column or a feedback text: the two demos by their short names, others by title)
-const SHORT = {"intake-packet-demo": /intake\s*packet/i, "lor-demo": /(^|[^a-z])LOR(?![a-z])(?!.*med)/i, "medlor-demo": /med\s*lor/i};
+const SHORT = {"intake-packet-demo": /intake\s*packet/i, "lor-demo": /(^|[^a-z])LOR(?![a-z])(?!.*med)/i, "medlor-recorded-demo": /med\s*lor/i};
 const reOf = id => SHORT[id] || new RegExp(actOf(id).title.replace(/\s*\(.*$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split(/\s+/).slice(0, 4).join("\\s+"), "i");
 const pctOf = (v, max) => { const n = Number(v); if(!isFinite(n)) return null; return Math.max(0, Math.min(100, Math.round(max && max !== 100 ? n / max * 100 : n))); };
 const keyOfRank = (b, w) => `ranking:${String(b || "none").replace(/[^A-Za-z0-9_-]/g, "_")}:w${w}`;

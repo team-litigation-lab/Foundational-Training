@@ -375,7 +375,8 @@ const DEFAULT_ACTS = [
   {id:"transcription-1", title:"Minutes Transcription: Recording 1 (🎧 Transcription Activity)", lesson:6, kind:"Transcription"},
   {id:"transcription-2", title:"Minutes Transcription: Recording 2 (🎧 Transcription Activity)", lesson:6, kind:"Transcription"},
   {id:"lor-demo", title:"LOR Uploading and Sending Demo (1P & 3P)", lesson:7, kind:"Demo"},
-  {id:"medlor-demo", title:"Sending MedLOR and Requesting Medical Bills & Records Demo", lesson:8, kind:"Demo"},
+  // (no "Sending MedLOR and Requesting Medical Bills & Records Demo": the MedLOR Recorded Demonstration below is the MedLOR demo,
+  // the one scored; a score given under the old entry counts as its: ONE_MEDLOR)
   {id:"medlor-recorded-demo", title:"MedLOR Recorded Demonstration (Day 15)", lesson:8, kind:"Demo"},
   {id:"lv-demo", title:"LV (Lien Verification) Request Demo", lesson:8, kind:"Demo"},
   {id:"settlement-demo", title:"Reduction / Closing & Settlement Demo", lesson:9, kind:"Demo"},
@@ -392,7 +393,13 @@ const DEFAULT_ACTS = [
 const T = {acts:null};
 // (an activity added after a trainer saved their own list joins it, unless that list already has one for its scorecard)
 const ADDED_ACTS = ["medlor-recorded-demo", "atty-calendar-activity", "intake-worksheet", "lor-drafting"];
-const withAdded = list => !list ? DEFAULT_ACTS : list.concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id || (d.id === "medlor-recorded-demo" && a.rubric && a.rubric === "medlor-recorded"))));
+// (🧑‍🏫 the Sending MedLOR Demo was the MedLOR demo again: off a trainer's own saved list too)
+const RETIRED_ACTS = a => !a || a.id === "medlor-demo" || a.rubric === "medlor";
+// a trainee's 🧑‍🏫 activity records, a score given under the retired Sending MedLOR Demo counted as the MedLOR Recorded
+// Demonstration's (when that has none of its own; not a copy that came from it)
+const ONE_MEDLOR = acts => { acts = acts || {}; const old = acts["medlor-demo"], own = acts["medlor-recorded-demo"];
+  return old && isScored(old) && old.movedFrom !== "medlor-recorded-demo" && !isScored(own) ? Object.assign({}, acts, {"medlor-recorded-demo": old}) : acts; };
+const withAdded = list => !list ? DEFAULT_ACTS : list.filter(a => !RETIRED_ACTS(a)).concat(DEFAULT_ACTS.filter(d => ADDED_ACTS.includes(d.id) && !list.some(a => a.id === d.id || (d.id === "medlor-recorded-demo" && a.rubric && a.rubric === "medlor-recorded"))));
 const acts = () => withAdded(T.acts);
 // (the Result: Passed or Failed by the score, 3/5 passes — js/ft-rubrics.js ftResult; the trainer's own choice is only a
 // Redo, which keeps the score off the scorecards until it is done again)
@@ -428,7 +435,7 @@ function actDays(a){
 }
 FTSessions.trainerCards = function(){
   if(isTrainee()) load();
-  const mine = ((S.review || {}).acts) || {};
+  const mine = ONE_MEDLOR((S.review || {}).acts);
   // a trainee sees an activity from its lesson's opening, or (no lesson) from the first day that has it
   const shown = a => !isTrainee() || state.adminPreview || ((a.lesson ? window.dayUnlocked(a.lesson) : (window.ftsReached ? ftsReached(window.FTDays ? FTDays.forAct(a.id) : []) : true))
     && (!window.FTDayLocks || FTDayLocks.labOpen(window.FTDays ? FTDays.forAct(a.id) : [])));
@@ -461,6 +468,11 @@ async function loadAdmin(quiet){
     AD.rows = people.map((r, i) => ({id:r.id, name:r.name || r.id, batch:r.batch || "", s:vals[i * 3] || {runs:{}}, rv:vals[i * 3 + 1] || {}, tr:vals[i * 3 + 2] || {}}))
       .sort((a, b) => a.batch.localeCompare(b.batch) || a.name.localeCompare(b.name));
     if(!AD.batch) AD.batch = ftLatestBatch(AD.rows);
+    // (🧑‍🏫 a score given under the retired Sending MedLOR Demo, saved as the MedLOR Recorded Demonstration's — once, only where
+    // that has no score of its own; the old entry is kept as it was)
+    AD.rows.forEach(r => { const a = (r.rv || {}).acts || {}; if(ONE_MEDLOR(a) === a) return;
+      writeReview(r.id, cur => { cur.acts = cur.acts || {}; const o = cur.acts["medlor-demo"];
+        if(isScored(o) && o.movedFrom !== "medlor-recorded-demo" && !isScored(cur.acts["medlor-recorded-demo"])) cur.acts["medlor-recorded-demo"] = Object.assign({}, o, {movedFrom: "medlor-demo"}); else return false; }).catch(() => {}); });
     // the trainer-led activities as the trainer listed them (Admin → Trainer Inputs → ✏️ Edit the activities), so the deck's
     // metrics sheet saves to the same activity Trainer Inputs shows
     try{ const v = await sharedGet("settings:trainer-acts"); if(v && Array.isArray(v.acts) && v.acts.length) T.acts = v.acts; }catch(err){}
@@ -827,7 +839,7 @@ window.ftSessionItems = ctx => {
 // 🎯 a lesson's Mock Call as the trainer scored it on 🧑‍🏫 Graders (labreview:<id>.acts, the scorecard): for the Scorecard's
 // Graded calls (js/ft-program.js), Passed or Failed; null when the trainer hasn't scored it (a Redo stays off until done again)
 window.ftMockCallItem = (ctx, lesson) => {
-  const mine = ((ctx.rec["labreview:"] || {}).acts) || {}, list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
+  const mine = ONE_MEDLOR((ctx.rec["labreview:"] || {}).acts), list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
   const a = list.find(x => Number(x.lesson) === Number(lesson) && /mock call/i.test(x.kind || "") && mine[x.id]);
   if(!a) return null;
   const r = mine[a.id], res = RES(r), t = tScore(r);
@@ -842,7 +854,7 @@ function actWhy(r){
 }
 window.ftTrainerItems = ctx => {
   // (an activity added since the trainers saved their own list — the 📝 Assessments — is on it too, as on 🧑‍🏫 Graders)
-  const mine = ((ctx.rec["labreview:"] || {}).acts) || {}, list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
+  const mine = ONE_MEDLOR((ctx.rec["labreview:"] || {}).acts), list = withAdded((ctx.shared["settings:trainer-acts"] || {}).acts);
   // 🎧 a Transcription Activity recording the trainer hasn't scored: its automatic score (trackerreview:<id>.transcribe[n],
   // worker.js gradeTranscription) counts, marked auto (the Weekly Ranking's ⤓ Fill leaves it out until the trainer reviews it)
   const auto = (((ctx.rec["trackerreview:"] || {}).transcribe) || {});
