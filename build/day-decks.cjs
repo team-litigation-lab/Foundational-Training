@@ -1170,7 +1170,7 @@ const ROWS = {
     // sample recordings and SOP; then Reception Listening Activity (the PI practice calls, in place of Carlos's recordings)
     // (the decision trees, then the sample SOP on a slide of its own)
     s1: [{id: "s1", h: "Authorization Decision Tree", parts: [[null, '<div class="ftdd-sop">']]},
-      {id: "sop", h: "Sample SOP", parts: [['<div class="ftdd-sop">', null]]},
+      {id: "sop", h: "The Standard SOP: This is what we are going to use in the Mock Call", parts: [['<div class="ftdd-sop">', null]]},
       // (none of the guide's section: the five practice calls are the activity now, its task in cards, then the calls)
       {id: "s1c", h: PI_H, pre: PI_HTML, parts: []},
       {id: "s1d", h: PI_CALLS_H, pre: PI_CALLS_HTML, parts: []},
