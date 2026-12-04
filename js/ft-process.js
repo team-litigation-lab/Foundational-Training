@@ -568,9 +568,13 @@ function renderPage(){
   // (opened from an assessment's link on the slide, FTDayDecks.toAssess: the way back is right under that assessment too)
   const assessBack = backBtn && back.assess ? `<div class="fp-assess-back">${backBtn}</div>` : "";
   // (opened from the deck, the way on is the classroom's next activity only: no ← Back to Process Questions beside it)
-  if(lesson) return `<div class="fp-hero">${backBtn ? "" : `<button class="btn btn-ghost btn-sm" type="button" onclick="goto('process')">← Back to Process Questions</button>`}
-      ${window.FTKCGames ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTKCGames.open(${Number(lesson)})">🎮 Review with the Knowledge Games</button>` : ""}
-      <h1>✍️ ${e(ftName(lesson))}</h1>
+  // 🗂 The Knowledge Check & Assessment Sheet: the way back and the games above, then the navy header card (a gold
+  // LSH NEXUS · lesson pill, the lesson's name as a serif title, the instructions), then the white worksheet card
+  const lessonDay = DAYS.find(d => d.id === Number(lesson));
+  if(lesson) return `<div class="fp-kc-nav">${backBtn ? "" : `<button class="btn btn-ghost btn-sm" type="button" onclick="goto('process')">← Back to Process Questions</button>`}
+      ${window.FTKCGames ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTKCGames.open(${Number(lesson)})">🎮 Review with the Knowledge Games</button>` : ""}</div>
+    <div class="fp-hero fp-kchead"><span class="fp-eyebrow">LSH NEXUS · ${e(lessonDay ? ftLabel(lessonDay) : "Knowledge Check")}</span>
+      <h1><span class="fp-kc-ic" aria-hidden="true">✍️</span> ${e(ftName(lesson))}</h1>
       <p>Answer every question in complete sentences, then <b>📝 Submit for Grading</b>: each answer is scored in your facilitator's own feedback style, and your trainer adds their review. Your answers save as you type. Then <b>📄 Save PDF to my Folder</b> before the end of your shift: your answer sheet is saved as a PDF in your Assessment and Activities Folder, named by its convention. <span class="fp-save" id="fpSave"></span></p></div>
     ${assessCard(lesson)}${assessBack}${worksheetCard(lesson)}${moduleCard(lesson, backBtn)}`;
   return `<div class="fp-hero"><h1>✍️ Knowledge Check</h1>
@@ -578,6 +582,18 @@ function renderPage(){
     <div class="fp-index">${DAYS.filter(d => kcQuestionsFor(d.id).length).map(d => moduleRow(d.id)).join("")}</div>`;
 }
 
+// the sheet's counter, live as the trainee types: "X of Y answered", and Not started / In progress / Ready to submit beside it
+// (a sheet already Graded, Passed or Submitted keeps its pill)
+function liveCount(){
+  document.querySelectorAll(".fp-kc-page .fp-set").forEach(card => {
+    const tas = [...card.querySelectorAll(".fp-qs textarea")], cnt = card.querySelector(".fp-head .fp-count"), pill = card.querySelector(".fp-head .fp-st");
+    if(!tas.length || !cnt || !/^\d+ of \d+ answered$/.test(cnt.textContent.trim())) return;
+    const n = tas.filter(t => t.value.trim()).length; cnt.textContent = `${n} of ${tas.length} answered`;
+    if(pill && /^(Not started|In progress|Ready to submit)$/.test(pill.textContent.trim())){
+      const k = n === tas.length ? ["part", "Ready to submit"] : n ? ["part", "In progress"] : ["none", "Not started"];
+      pill.className = "fp-st st-" + k[0]; pill.textContent = k[1]; }
+  });
+}
 window.FTProcess = {
   // ✍️ Process Questions, at one lesson's own answer-sheet page: where a lesson's ✓ Finish lesson sends the
   // trainee, and what tapping a module's row on the index opens.
@@ -607,6 +623,7 @@ window.FTProcess = {
   },
   set(sid, i, v){
     const x = sheet(sid); x.answers[i] = v; x.updatedAt = new Date().toISOString(); queueSave();
+    liveCount();
   },
   // 📝 Submit on an open sheet before its module is finished (Day 1's Reading Task): every answer in complete sentences, then
   // the sheet is marked submitted (the trainer sees it); it is graded with the module's Knowledge Check once the module is finished
@@ -905,7 +922,7 @@ window.render = function(){
   if(state.view!=="process") return __render.apply(this, arguments);
   if(!state.traineeId && !state.isAdmin && !state.adminPreview){ state.view = "dashboard"; return __render.apply(this, arguments); }
   const app = document.getElementById("app");
-  app.innerHTML = renderTopbar() + `<main class="main-process">${renderPage()}</main>` + renderFooter();
+  app.innerHTML = renderTopbar() + `<main class="main-process${state.pqLesson && kcQuestionsFor(state.pqLesson).length ? " fp-kc-page" : ""}">${renderPage()}</main>` + renderFooter();
   paintSave();
   try{ afterRender(); }catch(err){}
 };
@@ -1252,6 +1269,8 @@ function kcPills(p){
   return lessons.filter(l=>kc[l]).map(l=>`<span class="fp-pill ok" title="${e(ftName(l))} Knowledge Check: submitted, not scored">L${l} ✓</span>`).join(" ");
 }
 
+(function(){ if(!document.getElementById("fp-merri")){ const l = document.createElement("link"); l.id = "fp-merri"; l.rel = "stylesheet";
+  l.href = "https://fonts.googleapis.com/css2?family=Merriweather:wght@700&display=swap"; document.head.appendChild(l); } })();
 (function(){ const s = document.createElement("style"); s.id = "ft-process"; s.textContent = `
 main.main-process{max-width:1000px;margin:0 auto;padding:24px 16px 40px;}
 .fp-why{margin:6px 0 2px 18px;} .fp-tnote{margin:4px 0 0;padding:5px 9px;border-left:3px solid #5B7DB1;background:#F3F6FB;font-size:13px;}
@@ -1288,6 +1307,30 @@ main.main-process{max-width:1000px;margin:0 auto;padding:24px 16px 40px;}
 .fp-pdf-rule code{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:13.5px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 8px;display:inline-block;max-width:100%;box-sizing:border-box;vertical-align:middle;line-height:1.5;word-break:normal;overflow-wrap:normal;}
 .fp-sheet-h{margin:18px 0 4px;padding:8px 14px;background:#1E2340;color:#fff;border-left:5px solid #E8590C;border-radius:8px;font:800 16px/1.3 'Poppins','Inter',sans-serif;}
 .fp-sheet-h:first-child{margin-top:0;}
+/* ── 🗂 The Knowledge Check & Assessment Sheet (a lesson's page): a centred 920px column over the page's watermarked canvas ── */
+main.main-process.fp-kc-page{max-width:920px;}
+.fp-kc-nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;} .fp-kc-nav:empty{display:none;}
+/* the top header card: navy, 14px corners, a gold pill eyebrow, the lesson's name in Merriweather, the instructions */
+.fp-hero.fp-kchead{background:#1A2238;border-radius:14px;padding:22px 26px 20px;margin:0 0 16px;box-shadow:0 10px 24px -14px rgba(26,34,56,.55);}
+.fp-kchead .fp-eyebrow{display:inline-block;background:#E8B84B;color:#1A2238;border-radius:999px;padding:4px 12px;font:800 12px/1.2 'Inter',sans-serif;letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px;}
+.fp-hero.fp-kchead h1{margin:0 0 8px;color:#FFFFFF;font:700 24px/1.3 'Merriweather',Georgia,serif;}
+.fp-kchead .fp-kc-ic{color:#E8B84B;}
+.fp-hero.fp-kchead p{margin:0;color:#D5DAEA;font-size:15px;line-height:1.55;} .fp-kchead p b{color:#FFFFFF;}
+.fp-kchead .fp-save{color:#86EFAC;}
+/* the worksheet card: white, 14px corners, a 3px gold bar along the top */
+.fp-kc-page .fp-set{background:#FFFFFF;position:relative;}
+#app#app main.fp-kc-page .card.fp-set{border-radius:14px !important;}   /* (over the site's card frame: its selector carries an id) */
+.fp-kc-page .fp-set::before{content:"";display:block;height:3px;background:#E8B84B;}
+.fp-kc-page .fp-head b{font-size:17px;}
+.fp-kc-page .fp-head .fp-count{margin-left:auto;font-weight:700;color:#334155;}
+/* the task banner: a navy bar, 8px corners, a blue square, the task in white bold, the question count muted */
+.fp-kc-page .fp-sheet-h{display:flex;align-items:center;gap:10px;background:#1A2238;border-left:0;border-radius:8px;padding:10px 14px;}
+.fp-kc-page .fp-sheet-h::before{content:"";flex:none;width:14px;height:14px;border-radius:3px;background:#3B82F6;}
+.fp-kc-page .fp-sheet-h span{margin-left:auto;color:#AEB6CF;}
+/* each question: a bold numbered prompt above a roomy rounded answer box */
+.fp-kc-page .fp-qs li::marker{font-weight:800;color:#1A2238;}
+.fp-kc-page .fp-q{font-weight:700;color:#1A2238;}
+.fp-kc-page .fp-qs textarea{min-height:110px;border:1px solid #CBD5E1;border-radius:10px;padding:10px 12px;}
 .fp-sheet-h span{margin-left:8px;font:600 12.5px 'Inter',sans-serif;color:#C9CFE6;}
 .fp-qs{margin:0;padding-left:30px;} .fp-qs li{margin:12px 0;} .fp-q{font-size:15px;color:var(--ink);margin-bottom:6px;}
 .fp-qs textarea{width:100%;box-sizing:border-box;font:inherit;font-weight:500;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;resize:vertical;background:#fff;}
