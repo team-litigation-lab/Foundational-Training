@@ -240,8 +240,10 @@ const failures = []; const fail = m => failures.push(m);
   // active here as a batch a trainer restored is, settings:autoarchive's done list)
   { const a = (await get('settings:autoarchive')) || {}; a.done = Object.assign({}, a.done, { [PAST]: new Date().toISOString() }); await put('settings:autoarchive', a); }
   // (the batch's 2nd and 3rd training days: its Day 1, the setup day, doesn't count — index.html ftDay1 — so none is kept here)
-  { const m = /^B(\d\d)(\d\d)(\d\d)$/.exec(PAST), st = Date.parse(`20${m[3]}-${m[1]}-${m[2]}T00:00:00Z`), wd = [];
-    for (let t = st; wd.length < 3; t += 864e5) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5) wd.push(new Date(t).toISOString().slice(0, 10)); }
+  { const m = /^B(\d\d)(\d\d)(\d\d)$/.exec(PAST), start = `20${m[3]}-${m[1]}-${m[2]}`;
+    // (the batch's training days as the page counts them: a holiday is no training day — Veterans Day, Thanksgiving and the
+    // day after; a batch three weeks back can start just before one — so Una's two days are both in its Week 1)
+    const wd = await page.evaluate(s => [1, 2, 3].map(n => FTTrackerRules.trainingDate(s, n)), start);
     await put('trackerreview:' + una, { days: {}, compliance: { [wd[1]]: { pct: 80, parts: { tests: 100, eod: 60 } }, [wd[2]]: { pct: 60, parts: { tests: 67, eod: 53 } } } }); }
   await put(`ranking:${PAST}:w1`, null);
   await page.evaluate(() => { state.traineeId = null; state.isAdmin = true; state.adminPreview = false; state.adminData = null; FTRanking.reload(); state.adminTab = 'ranking'; goto('admin'); }); await page.waitForTimeout(1200);
