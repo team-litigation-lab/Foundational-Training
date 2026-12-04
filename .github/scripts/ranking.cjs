@@ -19,7 +19,10 @@ const BATCH = bid(Date.now() - 864e5);
 // (and one that started three weeks ago, on a weekday its Week 1 ends that Sunday — not a Thursday or Friday, whose Week 1
 // runs on through the next week — and not B103026, whose Week 1 has its one-off override: its Week 1 is over, so its report
 // drafts itself)
-const PAST = (() => { for (let k = 21; k < 35; k++) { const ms = Date.now() - k * 864e5, w = new Date(ms).getUTCDay(), b = bid(ms); if (w >= 1 && w <= 3 && b !== 'B103026') return b; } return bid(Date.now() - 21 * 864e5); })();
+// (its weekday is the Pacific date's, the same date its id is named for: in the hours the UTC date is a day ahead, the UTC
+// weekday would pick a batch that started a day earlier than meant)
+const ptDay = ms => { const p = ptParts(ms); return new Date(Date.UTC(2000 + +p.year, +p.month - 1, +p.day)).getUTCDay(); };
+const PAST = (() => { for (let k = 21; k < 35; k++) { const ms = Date.now() - k * 864e5, w = ptDay(ms), b = bid(ms); if (w >= 1 && w <= 3 && b !== 'B103026') return b; } return bid(Date.now() - 21 * 864e5); })();
 const failures = []; const fail = m => failures.push(m);
 
 (async () => {
