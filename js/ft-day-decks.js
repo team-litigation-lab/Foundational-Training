@@ -2351,6 +2351,9 @@ main.main-ftdd .ftdd-sheet .ftdd-ncard p.ftdd-nnote{color:#7A4B00;}
    (not the engine's 700 / 900 everywhere), the slide's opening line as a lead in the same Inter, bigger and bold (one
    type family on the sheet: a serif lead read as a different font), section headings in Poppins */
 main.main-ftdd .ftdd-sheet{font:700 17px/1.45 'Inter',system-ui,sans-serif;color:#1B1E2E;}   /* (the deck reads bold, every slide) */
+/* 🔤 the lesson content's one standard font, League Spartan: everything on a slide's sheet (its headings, text, tables, cards,
+   forms) in it, whatever font a part set for itself; code stays monospace */
+main.main-ftdd .ftdd-sheet, main.main-ftdd .ftdd-sheet *:not(code):not(pre):not(kbd):not(samp){font-family:'League Spartan','Inter',system-ui,sans-serif !important;}
 main.main-ftdd .ftdd-sheet:not(.ftdd-hw) :is(p,li,td,th,dd,dt){font-family:'Inter',system-ui,sans-serif;font-size:17px;font-weight:700;line-height:1.45;color:#1B1E2E;}
 main.main-ftdd .ftdd-sheet :is(b,strong){font-weight:700;}
 main.main-ftdd .ftdd-sheet:not(.ftdd-hw) > p:first-child:not([class]){font:700 20px/1.4 'Inter',system-ui,sans-serif;color:#1E2340;}

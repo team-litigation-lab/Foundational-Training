@@ -10,8 +10,8 @@
 <!-- Fonts don't hold up the first paint: the sheet is fetched as a non-blocking
      "print" stylesheet, then switched to all once it has arrived. The page is
      readable in the fallback face for the moment before that happens. -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Roboto:wght@400;500;700&display=swap" media="print" onload="this.media='all';this.onload=null">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Roboto:wght@400;500;700&display=swap"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Roboto:wght@400;500;700&family=League+Spartan:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&family=Roboto:wght@400;500;700&family=League+Spartan:wght@400;500;600;700;800&display=swap"></noscript>
 <!-- jsPDF is NOT loaded here. It is ~90 KB over the wire and only certificates,
      handouts and lab result sheets need it, so ensureJsPdf() pulls it in on the
      first download instead of blocking every trainee's first paint with it. -->
@@ -13637,7 +13637,7 @@ window.refreshAdminData = refreshAdminData;
    that was clicked, and any failure is shown on screen instead of
    disappearing silently in the browser console.
    ============================================================ */
-var APP_BUILD = "ft-2026.12.03-0f7f4fa4";
+var APP_BUILD = "ft-2026.12.04-4e1d9331";
 console.info("LSH EA/PA portal build", APP_BUILD);
 let busyDepth = 0;
 function showActionError(e, label){
@@ -13714,7 +13714,7 @@ window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message &&
 <script src="/js/ft-listening.js?v=727bd0a1a1"></script>
 <script src="/js/ft-todo.js?v=dc1a7e6767"></script>
 <script src="/js/ft-next-step.js?v=70c138162b"></script>
-<script src="/js/ft-day-decks.js?v=3a86d23f9b"></script>
+<script src="/js/ft-day-decks.js?v=d45b6545a0"></script>
 <script src="/js/ft-deck-motion.js?v=b320f9fe11"></script>
 <script src="/js/ft-checkin.js?v=c334f24366"></script>
 <script src="/js/ft-lor-data.js?v=61d68793de"></script>
