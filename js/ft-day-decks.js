@@ -1100,7 +1100,13 @@ function fitSheets(){
     // (a page holds a little more than the screen, and a block taller than a page, a long table, is a page of its own)
     const read = sheet.matches(".ftdd-read, .ftdd-sa");   // (Day 1's Installation of SA reads like the reading: one size, page by page)
     const mid = sheet.classList.contains("ftdd-d615");
-    if(!sheet.classList.contains("ftdd-sheet-edit") && !sheet.querySelector(":scope > .ftis-wsub") && sheet.clientHeight && sheet.scrollHeight - sheet.clientHeight > 2) zoomToFit(sheet, mid ? 0.5 : read ? (sheet.querySelector(".ftdd-pi-row:not([style*='display: none'])") ? 0.6 : 0.72) : 0.6);   // a text-and-chart row is never split, so it may shrink a little more
+    if(!sheet.classList.contains("ftdd-sheet-edit") && !sheet.querySelector(":scope > .ftis-wsub") && sheet.clientHeight && sheet.scrollHeight - sheet.clientHeight > 2){
+      // a text-and-chart row is never split, so it may shrink a little more
+      // (and a page that still runs over at that size, one block taller than the screen, Day 3's Standard SOP pages on a
+      // short screen, shrinks on to 0.4: one screen, never a scrollbar; a form, the trainee's answers, is never drawn smaller)
+      const min = mid ? 0.5 : read ? (sheet.querySelector(".ftdd-pi-row:not([style*='display: none'])") ? 0.6 : 0.72) : 0.6;
+      if(!zoomToFit(sheet, min) && !sheet.querySelector("textarea, select, input:not([type=hidden]):not([type=button])") && !zoomToFit(sheet, 0.4)) zoomToFit(sheet, min);
+    }
     // a page with room to spare has its text drawn bigger to fill it (a whole slide up to 1.4, a page of a longer one, or of
     // the reading, up to 1.15 so its pages still read alike)
     else if(!sheet.classList.contains("ftdd-sheet-edit")) zoomUp(sheet, !read && pages.length < 2 ? 1.4 : 1.15);
@@ -1428,7 +1434,7 @@ const LESSON_CARDS = {
       {t: "Knowledge Check: 10 Process Questions", sub: "PI Workflow & Reception · 📝 Submit for Grading", k: "assessment", run: "FTDayDecks.toKC(4)"},
       // (no Digital Handouts stop: the day has no handouts)
       {t: "Authorization Decision Tree", sub: "Who may be told what", k: "read", d: 3, s: "s1"},
-      {t: "Sample SOP", sub: "Open it or ⬇ download it", k: "read", d: 3, s: "sop"},
+      {t: "The Standard SOP", sub: "What we are going to use in the Mock Call · open it or ⬇ download it", k: "read", d: 3, s: "sop"},
       {t: "Sample Call Recordings", sub: "Listen and log each call", k: "listen", d: 3, s: "listen", go: "listening"},
       // (the optional Listening Activity, the calls with a challenge on the line, in place of Carlos's recordings; then the
       // Reception Listening Activity, its task in cards and the five calls, whose 📝 Answer Sheet opens in a pop-up on the
