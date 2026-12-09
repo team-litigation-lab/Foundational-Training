@@ -1199,7 +1199,7 @@ const ROWS = {
     // Part 2's flow: the Calendaring Mock Calls Instructions, their Metrics, then the videos (the One-on-One slide is off the deck)
     // (where the guide's "@everyone" was: TRIM[6].s1 takes it off)
     // (the instructions open on how to reach the Call Simulator and practice, #322's six steps: TRIM[6].s1)
-    s1: [{id: "s1", h: "Entire Day: Calendaring Mock Calls Instructions", parts: [['<div class="ftdd-one">', MOCK_METRICS_CAL]]},
+    s1: [{id: "s1", h: "Entire Day: Practice and Preparation for the Mock Calls", parts: [['<div class="ftdd-one">', MOCK_METRICS_CAL]]},
       {id: "s1m", h: "Entire Day: Calendar Management Mock Calls Metrics", parts: [[MOCK_METRICS_CAL, null]]},
       // the Calendar Management Training Videos after the mock calls (the card puts them last, after the Mock Call Scenarios)
       {id: "s1v", h: "Entire Day: Calendar Management Training Videos", parts: [[null, '<div class="ftdd-one">']]}]

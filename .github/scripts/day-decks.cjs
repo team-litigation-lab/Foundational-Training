@@ -426,7 +426,7 @@ if (D[11] && D[11].slides.some(s => /update this section of your TAM|image32/.te
   const flow6 = await page.evaluate(() => FT_DAY_DECKS[6].slides.slice(0, 3).map(s => s.h).join(' | '));
   const oneOnOne6 = await page.evaluate(() => FT_DAY_DECKS[6].slides.some(s => s.id === 's1b-2' || /One-on-One/.test(s.h)));
   // (Day 6, Calendaring Part 2: the instructions, the metrics, then the videos; the One-on-One slide is off the deck)
-  if (!/Calendaring Mock Calls Instructions \| .*Mock Calls Metrics \| .*Calendar Management Training Videos/.test(flow6) || oneOnOne6) fail(`Day 6 (Part 2) doesn't run Instructions, Metrics, then the Videos (with no One-on-One slide): ${flow6}`);
+  if (!/Practice and Preparation for the Mock Calls \| .*Mock Calls Metrics \| .*Calendar Management Training Videos/.test(flow6) || oneOnOne6) fail(`Day 6 (Part 2) doesn't run Instructions, Metrics, then the Videos (with no One-on-One slide): ${flow6}`);
   // the Reception mock calls and Day 6's Metrics slide (Part 2: Instructions, Metrics, Videos): a trainee sees the metrics (read only), not the ⏳ While you wait box
   for (const [d, id, what] of [[4, 's3', 'Reception'], [6, 's1m', 'Calendar Management']]) {
     await page.evaluate(([d, id]) => { state.isAdmin = false; state.adminPreview = true; FTDayDecks.open(d, FTDayDecks.at(d, id)); }, [d, id]); await page.waitForTimeout(1500);
