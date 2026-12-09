@@ -917,6 +917,7 @@ window.ftTrainerItems = ctx => {
   // 🎧 a Transcription Activity recording the trainer hasn't scored: its automatic score (trackerreview:<id>.transcribe[n],
   // worker.js gradeTranscription) counts, marked auto (the Weekly Ranking's ⤓ Fill leaves it out until the trainer reviews it)
   const auto = (((ctx.rec["trackerreview:"] || {}).transcribe) || {});
+  const of19 = pct => { const n = Math.round(Number(pct) * 19 / 100); return n >= 0 && n <= 19 && Math.round(n / 19 * 100) === Math.round(Number(pct)) && Math.abs(n / 19 * 100 - Number(pct)) < 0.5 ? {n, of5: Math.round(n / 19 * 500) / 100} : null; };
   const autoItem = a => { const m = /^transcription-([12])$/.exec(a.id), g = m && auto[m[1]];
     return g && typeof g.pct === "number" ? {name:a.title, ref:"act:" + a.id, kind:a.kind || "", at:g.at || "", pct:g.pct, auto:true, note:"Automatic check, not reviewed by your trainer yet", why:String(g.summary || g.comment || "")} : null; };
   // (a graded one counts at once, Passed or Failed; a Redo the trainer asked for stays off until it is done again — and is
@@ -929,7 +930,10 @@ window.ftTrainerItems = ctx => {
     const r = mine[a.id], t = tScore(r);
     // (mark5: the scorecard's own weighted average out of 5, which ⤓ Fill in the Weekly Ranking takes as it is, unrounded)
     const av = window.FT_RUBRICS && FT_RUBRICS.avg5Of ? FT_RUBRICS.avg5Of(r) : r.rubric && r.rubric.avg, avg = av != null && isFinite(Number(av)) ? Number(av) : null;
-    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (r.date ? " · " + r.date : "")}; });
+    // (📅 the Attorney Calendaring Activity, scored all or nothing per item out of 19: its whole % — 47 for 9/19 — read back as the
+    // items right, so its mark out of 5 is n/19 × 5 (2.37), not the whole % × 5 (2.35); a % no n/19 rounds to stays as it is)
+    const cal = !avg && t != null && a.id === "atty-calendar-activity" ? of19(t) : null;
+    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : cal ? cal.of5 : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (cal ? ` · ${cal.n}/19 items right (${cal.of5.toFixed(2)}/5)` : "") + (r.date ? " · " + r.date : "")}; });
 };
 
 (function(){ const s = document.createElement("style"); s.id = "ft-sessions"; s.textContent = `
