@@ -1454,9 +1454,10 @@ const LESSON_CARDS = {
     rows: [
       // (Day 5's Monitoring Sheet slide is off its deck: items #10–11 close Reception Part 2, Day 4's s2m)
       {t: "Attorney Calendar Management Activity", sub: "The sample and the time zone · then its instructions and ten items beside the Calendaring Activity simulator, and your score", k: "interactive", d: 5, s: "s3b"},
-      {t: "Calendaring Mock Calls", time: "AM & PM", sub: "The mock calls' instructions and metrics, then your graded mock call with the trainer", k: "mock", d: 6, s: "s1"},
-      // (Day 6: the mock calls first, then the Calendar Management Training Videos)
+      // (Day 6: the Mock Call Scenarios first, then the mock calls' practice and preparation and the graded call, then the
+      // Calendar Management Training Videos)
       {t: "Mock Call Scenarios", sub: "Each booking checked against the scheduling rules", k: "interactive", d: 6, s: "s2"},
+      {t: "Calendaring Mock Calls", time: "AM & PM", sub: "Practice and preparation for the mock calls and their metrics, then your graded mock call with the trainer", k: "mock", d: 6, s: "s1"},
       {t: "Calendar Management Training Videos", sub: "Parts 1–2 and Calendaring 101", k: "watch", d: 6, s: "s1v"}],
     tools: [["Tools:", "Google Calendar Sim, Calendar Activity Check, Booking Rule Check"], "Set the time zone on every appointment",
       "Collect from every caller: name, callback number, DOB and DOL"],
@@ -2382,6 +2383,9 @@ main.main-ftdd .ftdd-sheet .ftdd-pq{font-size:16px;font-weight:700;}
 /* Days 6–15: bigger, bolder, higher-contrast type; the content centred on the sheet, across and down; nothing split */
 .ftdd-sheet.ftdd-d615{display:flex;flex-direction:column;justify-content:safe center;align-items:center;text-align:center;gap:6px;}
 .ftdd-sheet.ftdd-d615 > *{max-width:100%;break-inside:avoid;page-break-inside:avoid;}
+/* (a video on its own on a Days 6–15 slide takes the slide's width: centred in the flex column, its box would shrink to its
+   content, and a player sized as a share of that box drew as a dot, Day 8's How to Save the Intake Packet video) */
+.ftdd-sheet.ftdd-d615 > .ftdd-inline.is-video{width:100%;}
 main.main-ftdd .ftdd-sheet.ftdd-d615{font:600 20px/1.5 'Inter',system-ui,sans-serif;color:#0B0D1A;}
 main.main-ftdd .ftdd-sheet.ftdd-d615 :is(p,li,td,th,dd,dt,.ftdd-step-t,.ftdd-pq){font-size:20px;font-weight:600;line-height:1.5;color:#0B0D1A;}
 main.main-ftdd .ftdd-sheet.ftdd-d615 :is(b,strong){font-weight:800;color:#000;}
