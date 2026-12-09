@@ -3690,7 +3690,8 @@ export default {
         if (tok.role !== "a" && tok.role !== "t") return json({ error: "Not allowed" }, 403);
         const b = await request.json().catch(() => ({}));
         const ids = tok.role === "a" ? (Array.isArray(b.ids) ? b.ids : [b.id]).map((x) => String(x || "").slice(0, 100)).filter(Boolean).slice(0, 40) : [String(tok.id || "")].filter(Boolean), out = {};
-        for (const id of ids) { try { out[id] = await syncSimScores(env, id); } catch (e) { out[id] = []; } }
+        // (side by side, not one after another: each asks the Portal, and a batch's worth in a row kept 🧑‍🏫 Graders waiting)
+        await Promise.all(ids.map(async (id) => { try { out[id] = await syncSimScores(env, id); } catch (e) { out[id] = []; } }));
         return json({ ok: true, filled: out });
       }
       if (path === "/api/calsim-card") {
