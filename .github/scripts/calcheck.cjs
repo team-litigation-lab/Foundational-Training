@@ -142,6 +142,10 @@ async function workerChecks() {
     const both = FTCalCheck.score(FTCalCheck.checkAll(Object.assign(change('1', { loc: 'Room A' }), {})));
     if (FTCalCheck.score(FTCalCheck.checkAll({ entries: {} })).met !== 0) out.push('an empty record has events right');
     if (both.fields.met !== full.fields.met - 1) out.push('the field count isn\'t kept beside the event score');
+    // (📅 the activity's whole % on Graders read back as items right of 19: 47 → 9/19 = 2.37/5 in the Weekly Ranking, not 2.35; a % no
+    // n/19 rounds to, typed by the trainer, stays as it is)
+    if (window.ftTrainerItems) { const m5 = p => { const it = (window.ftTrainerItems({ rec: { 'labreview:': { acts: { 'atty-calendar-activity': { score: p, status: 'Failed', date: '2026-12-01' } } }, 'trackerreview:': {} }, progress: {}, shared: {} }) || []).find(x => x.ref === 'act:atty-calendar-activity'); return it ? it.mark5 : undefined; };
+      if (m5(47) !== 2.37 || m5(74) !== 3.68 || m5(21) !== 1.05 || m5(50) != null) out.push(`the Calendaring Activity's % isn't read as items right of 19: ${[m5(47), m5(74), m5(21), m5(50)]}`); }
     // an empty record and the answer key count the same fields
     const empty = FTCalCheck.score(FTCalCheck.checkAll({ entries: {}, final: {} }));
     if (empty.total !== full.total) out.push(`an empty record counts ${empty.total} fields, the answer key ${full.total}`);
