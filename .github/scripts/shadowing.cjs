@@ -59,7 +59,7 @@ async function workerChecks() {
   const want = {
     1: 'Classroom Discussion: Virtual Assistant Essentials - Day 1', 2: 'Classroom Discussion: Virtual Assistant Essentials - Day 2',
     3: 'Classroom Discussion: Reception Training Day 1', 5: 'Classroom Discussion: Reception Training Day 3',
-    6: 'Classroom Discussion: Calendar Management Training', 7: 'Classroom Discussion: Intake Training Day 1',
+    6: 'Classroom Discussion: Calendar Management Training Day 1', 7: 'Classroom Discussion: Calendar Management Training Day 2', 8: 'Classroom Discussion: Intake Training Day 1',
     11: 'Classroom Discussion: Insurance Communication Training Day 2', 16: 'Classroom Discussion: Provider Communication Training Day 4' };
   Object.entries(want).forEach(([d, t]) => { if (lines[d][0] !== t) fail(`Day ${d}'s To-Do is “${lines[d][0]}”, expected “${t}”`); });
   // no shadowing: no shadowing day, no shadowing To-Do line, and no day step that points to a shadowing log
@@ -98,12 +98,13 @@ async function workerChecks() {
     if (!x.pq.length) fail(`Day ${x.d} doesn't connect its Process Questions`);
   });
   // the sheet belongs to the day's lesson, and opens from the day
-  const d7 = perDay.find(x => x.d === 7).pq[0];
-  if (!/Intake Specialist Training/.test(d7.t) || !d7.go) fail(`Day 7's Process Questions row isn't its lesson's sheet: ${JSON.stringify(d7)}`);
+  // (Day 8: the Intake Process Questions, the Intake deck's first day; Day 7 is the Calendar Management mock calls')
+  const d7 = perDay.find(x => x.d === 8).pq[0];
+  if (!/Intake Specialist Training/.test(d7.t) || !d7.go) fail(`Day 8's Process Questions row isn't its lesson's sheet: ${JSON.stringify(d7)}`);
   // Calendaring (Lesson 5) has no sheet in the guide: the row says so instead of opening an empty page
   const cal = perDay.find(x => x.d === 6).pq[0];
   if (cal.go || !/no sheet for this lesson/.test(cal.t)) fail(`Day 6 offers a Calendaring sheet that doesn't exist: ${JSON.stringify(cal)}`);
-  await page.evaluate(() => FTShadow.day(7)); await page.waitForTimeout(500);
+  await page.evaluate(() => FTShadow.day(8)); await page.waitForTimeout(500);
   await page.locator('.td-pq button').first().click(); await page.waitForTimeout(1200);
   if (await page.evaluate(() => state.view) !== 'process') fail('the day\'s Process Questions row doesn\'t open ✍️ Knowledge Check');
   if (await page.evaluate(() => Number(state.pqLesson)) !== 6) fail(`it opens lesson ${await page.evaluate(() => state.pqLesson)}, not Day 7's own lesson`);
