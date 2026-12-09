@@ -243,7 +243,7 @@ async function loadWeek(){
   let named = 0;
   // (a report made with the Spelling & Typing Tests notes column has it taken off)
   if(R.data){ const n0 = R.data.cols.length; R.data.cols = R.data.cols.filter(c => !(c.type === "notes" && (c.src === "skills" || /spelling\s*&\s*typing/i.test(c.label || "")))); if(R.data.cols.length !== n0) named++; }
-  if(R.data) R.data.cols.forEach(c => { if(c.src) return; const k = Object.keys(KNOWN_SRC).find(x => String(c.label || "").toLowerCase().includes(x)); if(k && (KNOWN_SRC[k] === "skills") === (c.type === "notes")){ c.src = KNOWN_SRC[k]; named++; } });
+  if(R.data) R.data.cols.forEach(c => { if(c.src) return; const k = knownSrc(c); if(k && (k === "skills") === (c.type === "notes")){ c.src = k; named++; } });
   // (🔗 a report not approved yet gets the scorecards it doesn't have a column for yet: connectAll)
   // (every report, approved too: the day's deliverables and the scorecards follow what the trainees do)
   // ♻ a column taken off before though its cells still hold scores (the scores stay in each trainee's row under the column's
@@ -279,6 +279,16 @@ function restoreCol(id, xs){
 const KNOWN_SRC = {"pi reading task": "kc:Reading Task", "common terms": "drive:Common Terms", "auto liability": "drive:Auto Liability",
   "monitoring sheet": "day:monitor", "tracker": "day:tracker", "eod": "day:eod", "reception mock call": "trainer:Reception Mock Call",
   "spelling & typing": "skills", "daily compliance": "compliance", "professional development & progress": "pdp", "professional development": "pdp", "drive links compliance": "links", "scorecard overall": "overall"};
+// (✍️ a Process Questions column a facilitator made by hand — "Process Questions" over "VA Essentials", "Law Firm
+// Communications", "Reception" — read from the breakout's Knowledge Check: kc:<its first topic>, js/ft-process.js ftPq)
+const PQ_SRC = [[/va essentials|virtual assistant essentials|us legal system/, "kc:US Legal System"], [/law firm comm|softphone/, "kc:Softphones"],
+  [/reception(ist)?\b(?!.*mock)|pi process flow/, "kc:PI Process Flow"], [/intake doc|intake specialist/, "kc:Intake Documents to Support the Claim"],
+  [/ridesharing|claims specialist/, "kc:Ridesharing Companies"], [/protected health|e-portal|medical lien/, "kc:Protected Health Information"]];
+function knownSrc(c){
+  const label = String(c.label || "").toLowerCase(), t = (label + " " + String(c.sub || "")).toLowerCase();
+  if(c.type === "score" && (/process q/.test(t) || !Object.keys(KNOWN_SRC).some(x => label.includes(x)))){ const m = /mock call/.test(t) ? null : PQ_SRC.find(([re]) => re.test(t) && (/process q|receptionist training/.test(t) || !/^reception\b/.test(label))); if(m && /process q|essentials|communication|receptionist|process flow/.test(t)) return m[1]; }
+  const k = Object.keys(KNOWN_SRC).find(x => label.includes(x)); return k ? KNOWN_SRC[k] : "";
+}
 function save(){
   if(!R.data) return; R.saved = false; R.data.updatedAt = new Date().toISOString();
   clearTimeout(R.saveT); const key = R.key, data = R.data;
