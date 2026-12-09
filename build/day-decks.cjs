@@ -138,6 +138,8 @@ const calRange = ([a, b]) => b - a === 1 ? CAL_CARDS[a] : `${CAL_CARDS[a]}–${C
 const CALSIM_PORTAL = {label: "📅 Standard Training - Calendaring Activity", track: "activity"};
 const calsimPortal = cls => `<button type="button" class="${cls}" title="Opens on the Main Portal’s Google Calendar Sim, in its own tab" onclick="window.ftsCalsim ? ftsCalsim('${CALSIM_PORTAL.track}') : goto('simulators')">${hx(CALSIM_PORTAL.label)}</button>`;
 // (the activity's one link is on its Instructions slide: the items' slides carry none, so no one picks the wrong calendar)
+// (Day 6's mock calls: the attorney's calendar they book on, the Standard Training - Mock Calls track; a button, like calsimPortal)
+const calsimMock = cls => `<button type="button" class="${cls}" title="The attorney’s calendar for the mock calls (the Main Portal’s Google Calendar Sim), in its own tab" onclick="window.ftsCalsim ? ftsCalsim('standard') : window.open('https://cm-training-activity.pages.dev/simulators/calsim.html?program=FT&amp;track=standard', '_blank', 'noopener')">📅 Calendaring Tool: the attorney’s calendar you book on (Google Calendar Sim) <span aria-hidden="true">↗</span></button>`;
 const CAL_HEAD = ([a, b]) => `<div class="ftdd-cal-set" data-items="${CAL_CARDS[a]}-${CAL_CARDS[b - 1]}">\n`;
 // 6's travel blocks: the guide's own lines under "Travel Blocks:" (each on 6's card, under it)
 const CAL_BLOCKS = [[/for travel to court\.$/, "Travel Block: to court"], [/for return travel\.$/, "Travel Block: return"]];
@@ -499,7 +501,10 @@ s3: html => {
   const mock = '<div class="ftdd-one"><p><b>☎ Mock Calls: how to access the Call Sim (LSH CommX) and practice on the Calendaring Tool</b></p>\n' +
     '<div class="ftdd-linkbtns">' + lnk("📞 Practice a caller: the Call Sim’s Calendar Management line (an AI caller)", sim + "call.html?program=FT&line=Calendar+Management+Mock+Calls") +
     lnk("☎ LSH CommX: the training phone your mock call rings on", sim + "call.html?program=FT") +
-    // (no link to the mock calls' calendar on the deck: the trainer runs the mock calls)
+    // 📅 the Calendaring Tool steps 4 and 5 book on: the Portal's Google Calendar Sim, Standard Training - Mock Calls (the
+    // attorney's calendar), opened signed in as the trainee (ftsCalsim, js/ft-simulators.js: their name, batch and ticket), so
+    // what they book is saved to their account and their trainer sees it beside the dialer (LSH CommX's 📅 Calendaring)
+    calsimMock("ftdd-linkbtn") +
     "</div>\n" +
     '<div class="ftdd-steps2">\n' +
     "<p>Step 1 - Open the Call Sim’s Calendar Management line and put your headset on. Take practice calls from the AI caller as often as you like: practice calls are not graded.</p>\n" +

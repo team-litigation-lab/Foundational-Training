@@ -3082,9 +3082,9 @@ main.main-ftdd .ftdd-sheet.ftdd-read .ftdd-pi-row:has(.ftdd-pi-legend):not(.ftdd
 main.main-ftdd .ftdd-sheet p.ftdd-gcal-cap{font-size:14px !important;color:#5B6178 !important;margin:4px 0 0 !important;}
 /* ☎ Day 6's Instructions: the three links as buttons in a row, the six steps two to a row (one page with the reminders) */
 .ftdd-linkbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0 14px;}
-main.main-ftdd .ftdd-sheet a.ftdd-linkbtn{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px 16px;border-radius:12px;background:#1E2340;border:2px solid #1E2340;border-bottom:4px solid #E8590C;color:#fff !important;font:700 15.5px/1.3 'Inter',system-ui,sans-serif;text-decoration:none !important;box-shadow:0 4px 12px rgba(30,35,64,.18);transition:transform .15s,box-shadow .15s;}
-main.main-ftdd .ftdd-sheet a.ftdd-linkbtn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(30,35,64,.25);background:#262D55;}
-main.main-ftdd .ftdd-sheet a.ftdd-linkbtn span{color:var(--gold-text);}
+main.main-ftdd .ftdd-sheet .ftdd-linkbtn{display:flex;width:100%;cursor:pointer;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px 16px;border-radius:12px;background:#1E2340;border:2px solid #1E2340;border-bottom:4px solid #E8590C;color:#fff !important;font:700 15.5px/1.3 'Inter',system-ui,sans-serif;text-decoration:none !important;box-shadow:0 4px 12px rgba(30,35,64,.18);transition:transform .15s,box-shadow .15s;}
+main.main-ftdd .ftdd-sheet .ftdd-linkbtn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(30,35,64,.25);background:#262D55;}
+main.main-ftdd .ftdd-sheet .ftdd-linkbtn span{color:var(--gold-text);}
 .ftdd-steps2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;align-items:stretch;}
 main.main-ftdd .ftdd-sheet .ftdd-steps2 .ftdd-step{margin:4px 0;}
 main.main-ftdd .ftdd-sheet .ftdd-steps2 .ftdd-step-t{font-size:16px;text-align:left;}
