@@ -144,6 +144,10 @@
   const listRows = (rs, n) => { n = n || 4; return rs.slice(0, n).map(rowName).join(", ") + (rs.length > n ? ` and ${rs.length - n} more` : ""); };
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const pctOf = (ok, of) => of ? Math.round(100 * ok / of) : 100;
+  // the training days that have an output to hand in to the Assessment and Activities Folder: an assessment, a worksheet, a
+  // drafted letter, a Process Guide, a transcription or a demo (js/ft-day-activities.js, the guide's activities by day). The
+  // other days — Day 1's setup, Reception's mock calls, Day 7's Calendar Management mock calls, the discussion days — have none.
+  const OUTPUT_DAYS = [2, 3, 6, 8, 9, 11, 12, 14, 15, 16];
   const RULES = [
     {id: "daily-notes", label: "Daily Notes filled in for every open task",
      run(t, D){
@@ -165,6 +169,9 @@
      run(t, D){
        if(!t || !t.drive) return null;   // only for a tracker kept in Google Drive (js/ft-drive.js)
        const links = (((t.drive.days || {})[D] || {}).links || []).filter((l) => /^https:\/\/(drive|docs)\.google\.com\//.test(String(l.url || "")));
+       // (a training day with no assessment or activity to hand in — Day 7's Calendar Management mock calls, a discussion day —
+       // expects no output links: none submitted isn't held against it; links submitted still count)
+       if(!links.length){ const n = trainingDay(startDate(t), D); if(n && !OUTPUT_DAYS.includes(n)) return null; }
        return links.length ? {pass: true, pct: 100, detail: `${links.length} output link${links.length === 1 ? "" : "s"} submitted for ${fmtDate(D)}.`, flags: []}
          : {pass: false, pct: 0, detail: `No output links submitted for ${fmtDate(D)}.`, flags: []};
      }},

@@ -94,18 +94,20 @@ const DAYS = [
     {t:"Standard Training - Calendaring Activity (the Attorney Calendar Management Activity booked on next week’s calendar)", kind:"Activity", at:"tool", id:"calweek"},
     {t:"Training Video Viewing", kind:"Activity", at:"room"}
   ]},
-  {day:7, role:"Intake Training", lessons:[6], items:[
+  {day:7, role:"Calendar Management Training", lessons:[5], items:[
     {t:"Calendar Management Mock Calls", kind:"Session", at:"session", id:"calendaring"},
     {t:"Calendar Management Mock Call with the trainer", kind:"Mock call", at:"trainer", id:"calendar-live"},
     {t:"Appointments booked on the Google Calendar Sim (the time zone set on every appointment)", kind:"Activity", at:"tool", id:"calsim"},
     {t:"Additional Activity: Calendar Management — Mock Call Scenarios (each booking checked against the scheduling rules)", kind:"Activity", at:"tool", id:"calrules"},
     {t:"Calendar Management Mock Calls Metrics (how the call is scored)", kind:"Activity", at:"gc"},
     // (no breakout handouts worksheet on Day 7: the trainers don't run one there)
-    {t:"🎧 Call Listening on the intake recordings (logged on the platform)", kind:"Activity", at:"tool", id:"listening"},
-    {t:"Process Questions", kind:"Process questions", at:"tool", id:"process"},
-    {t:"Fillable Intake Forms (Dog Bite, Medical Malpractice, Premise Liability, Slip & Fall, MVC/MVA)", kind:"Activity", at:"gc"}
+    // (and no Knowledge Check: Day 7 is the Calendar Management mock calls' day, the Intake Process Questions are on Day 8,
+    // the Intake deck's first day, with its call listening and fillable forms)
   ]},
   {day:8, role:"Intake Training", lessons:[6], items:[
+    {t:"🎧 Call Listening on the intake recordings (logged on the platform)", kind:"Activity", at:"tool", id:"listening"},
+    {t:"Process Questions", kind:"Process questions", at:"tool", id:"process"},
+    {t:"Fillable Intake Forms (Dog Bite, Medical Malpractice, Premise Liability, Slip & Fall, MVC/MVA)", kind:"Activity", at:"gc"},
     {t:"📘 Process Guide: Saving the Intake Packet in SA (built from the tutorial, before the demo)", kind:"Activity", at:"tool", id:"guide"},
     // (graded by the trainer on the 📦 Intake Packet card, on the trainee's understanding and critical thinking (no answer sheet): trackerreview:<id>.assess.intakews)
     {t:"Intake Worksheet", kind:"Assessment", at:"drive", assess:"intakews"},
