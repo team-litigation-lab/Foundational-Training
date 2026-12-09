@@ -128,11 +128,11 @@ async function msLoad(force){
   const ids = registered(MS.batch).map(r => r.id), sig = MS.batch + "|" + ids.join(",");
   if(MS.loading || (!force && MS.loadedFor === sig)) return;
   MS.loading = true;
+  // (🔁 the scores given on the simulators — the Google Calendar Simulator's scorecard, Ring Channel's graded calls — onto the
+  // mock call scorecards nobody scored here, worker.js syncSimScores; once a visit per batch. In the background, AFTER the
+  // scorecards are shown: it asks the Portal for every trainee, and waiting for it first kept 🧑‍🏫 Graders on "Loading…")
+  const sync = MS.simSynced !== sig && typeof authFetch === "function"; if(sync) MS.simSynced = sig;
   try{
-    // (🔁 first the scores given on the simulators — the Google Calendar Simulator's scorecard, Ring Channel's graded calls —
-    // onto the mock call scorecards nobody scored here, worker.js syncSimScores; once a visit per batch)
-    if(MS.simSynced !== sig && typeof authFetch === "function"){ MS.simSynced = sig;
-      for(let i = 0; i < ids.length; i += 40){ try{ await authFetch("/api/sim-scores/sync", {ids: ids.slice(i, i + 40)}); }catch(err){} } }
     // (and trackerreview:, for the Transcription Activity's automatic scores)
     const vals = await sharedGetMany(ids.flatMap(id => ["labreview:" + id, "trackerreview:" + id]));
     ids.forEach((id, i) => { MS.rv[id] = vals[i * 2] || {}; MS.tr[id] = vals[i * 2 + 1] || {}; });
@@ -142,6 +142,15 @@ async function msLoad(force){
   }catch(err){ toast("Couldn’t load the scorecards. Check your connection."); }
   MS.loading = false;
   if(state.view === "admin" && state.adminTab === "graders" && !isTyping()) render();
+  if(sync) simSync(ids, sig);
+}
+async function simSync(ids, sig){
+  let filled = false;
+  const chunks = []; for(let i = 0; i < ids.length; i += 10) chunks.push(ids.slice(i, i + 10));
+  await Promise.all(chunks.map(async c => { try{ const j = await (await authFetch("/api/sim-scores/sync", {ids: c})).json();
+    if(j && j.filled && Object.values(j.filled).some(x => Array.isArray(x) ? x.length : x)) filled = true; }catch(err){} }));
+  // (something filled: read the scorecards again, keeping what is being typed)
+  if(filled && MS.loadedFor === sig && !MS.loading){ MS.loadedFor = ""; msLoad(true); }
 }
 /* 📝 an Assessment's scoresheet: what the trainee handed in, to grade from — Day 8's Intake Worksheet link (actsub:<id>.items.intakews,
    submitted on the slide, js/ft-intake.js) and Day 5's Attorney Calendar Management Activity's automatic check (calcheck:<id>,
