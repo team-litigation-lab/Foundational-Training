@@ -149,6 +149,13 @@ const failures = []; const fail = m => failures.push(m);
       fail(`🗂 Ada's Week 1 Task Tracker Evaluation isn't shown in the sample's layout: ${JSON.stringify(we && { sum: we.sum, rows: we.rows, tools: we.tools, text: we.text.slice(0, 300) })}`);
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.evaluate(id => FTBatchSheet.weDl(id, 1), ids.Ada)]);
     if (!dl || !/^Task Tracker Evaluation - Ada Active - Week 1\.doc$/.test(dl.suggestedFilename())) fail(`🗂 ⬇ Download doesn't give the evaluation as a .doc: ${dl && dl.suggestedFilename()}`); }
+  // ✍️ the facilitator's manual feedback at the bottom of each day's scores: typed, 💾 saved to feedback:<id>.notes[<date>]
+  { const nb = await page.evaluate(async id => { const d = document.getElementById('bs-pt-' + id), ta = d && d.querySelector('.bs-dnote textarea'); if (!ta) return { n: d ? d.querySelectorAll('.bs-dnote').length : -1 };
+      const k = ta.id.slice(4), date = k.split('|')[1]; ta.value = 'Good pace today; slow down on the recap.'; ta.dispatchEvent(new Event('input'));
+      await FTBatchSheet.noteSave(id, date); await new Promise(r => setTimeout(r, 600));
+      const again = document.getElementById(ta.id); return { date, n: d.querySelectorAll('.bs-dnote').length, shown: again ? again.value : '' }; }, ids.Ada);
+    const fbDoc = await get('feedback:' + ids.Ada), note = fbDoc && fbDoc.notes && fbDoc.notes[nb.date];
+    if (!nb.date || !note || note.text !== 'Good pace today; slow down on the recap.' || !/slow down on the recap/.test(nb.shown)) fail(`✍️ the day's manual feedback box isn't at the bottom of the day's scores, or isn't saved: ${JSON.stringify({ nb, note })}`); }
   // no ◀ Previous / Next ▶ pager: the 🔎 trainee picker beside Batch turns to another trainee, alone on the page
   { const sw = await page.evaluate(() => { const sel = document.querySelector('.bs-who-top select'); if (!sel) return null; const o = [...sel.options].find(x => !x.selected); if (!o) return null; sel.value = o.value; sel.dispatchEvent(new Event('change')); return o.textContent; });
     await page.waitForTimeout(400);
