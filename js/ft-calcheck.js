@@ -12,8 +12,9 @@
      • the location, the guests (each by first and last name) and the reminder (its type, and its time: 1 day = 24 hours);
      • the key details in the description (a few words per event);
    An event with no guests, location or reminder in the activity is never marked down for leaving them empty.
-   The score: one item per event, right only when every field on it is right (one wrong field and the whole event is wrong), out of
-   the 18 events, and its equivalent on the 5-point scale (score: 17 of 18 → 4.72/5, 94%).
+   The score: one item per event, right only when every field on it is right (one wrong field and the whole event is wrong), and
+   the whole calendar (every entry plotted) as the 19th item, as the facilitators score it: out of 19, and its equivalent on the
+   5-point scale (score: 18 of 19 → 4.74/5, 95%; 9 of 19 → 2.37/5).
    What is typed is kept as a draft; 📤 Submit to my trainer stamps the time and keeps that submission's results.
    The activity's dates: July 6–15, 2026 in its words and in KEY, moved by whole weeks to the trainee's anchor Monday (the
    first on or after their batch's Day 5: FTCalCore.act, js/ft-calsim-core.js). The anchor is kept ONCE, in the trainee's
@@ -193,7 +194,9 @@ function tzOpts(date){
     return [id, `${label} (${g || "GMT" + TZ_JULY[i]})`]; });
   TZO.set(date, out); return out;
 }
-const keyOf = (n, K) => (K || KEY).find(k => k.n === n);
+// (the whole calendar: the 19th item, every entry plotted — checkAll)
+const WHOLE = {n: "W", name: "Whole calendar"};
+const keyOf = (n, K) => n === WHOLE.n ? WHOLE : (K || KEY).find(k => k.n === n);
 
 /* ---------- the check ---------- */
 const inW = (txt, p) => txt.includes(" " + norm(p) + " ");
@@ -259,11 +262,15 @@ function check(k, v, ents){
 // passes {entries} alone, at the trainee's anchor; with no core, July)
 function checkAll(rec, anchor){
   rec = obj(rec); const rows = [], ents = obj(rec.entries);
-  keyFor(okAnchor(anchor) ? anchor : okAnchor(rec.anchor) ? rec.anchor : anchorNowSet()).forEach(k => check(k, ents[k.n], ents).forEach(c => rows.push([k.n, c[0], c[1], c[2]])));
+  const K = keyFor(okAnchor(anchor) ? anchor : okAnchor(rec.anchor) ? rec.anchor : anchorNowSet());
+  K.forEach(k => check(k, ents[k.n], ents).forEach(c => rows.push([k.n, c[0], c[1], c[2]])));
+  // the 19th item, as the facilitators score it: the whole calendar, right when every entry is plotted (its fields may still be wrong)
+  const missing = K.filter(k => !touched(ents[k.n]));
+  rows.push([WHOLE.n, "Every entry plotted", !missing.length, missing.length ? "Not plotted: " + missing.map(k => `${k.n} ${k.name}`).join(", ") + "." : ""]);
   return rows;
 }
-/* the score: one item per event (18), right only when EVERY field checked on it is right — one wrong field (a time, the zone, the
-   reminder…) and the whole event is wrong — then its equivalent on the 5-point scale (of5: 17 of 18 → 4.72/5). An event's own rows
+/* the score: one item per event (18) and the whole calendar (the 19th), right only when EVERY field checked on it is right — one wrong field (a time, the zone, the
+   reminder…) and the whole event is wrong — then its equivalent on the 5-point scale (of5: 18 of 19 → 4.74/5). An event's own rows
    ([field, met, fix], one event) are still counted field by field, for its ✓ chip on the page. */
 const fieldScore = rows => { const on = rows.filter(c => c[c.length === 4 ? 2 : 1] !== null), met = on.filter(c => c[c.length === 4 ? 2 : 1]).length; return {met, total: on.length, pct: on.length ? Math.round(met / on.length * 100) : 0}; };
 const score = rows => {
@@ -354,7 +361,7 @@ async function submit(){
   R.rec.submits = (R.rec.submits || []).concat([{at, met: sc.met, total: sc.total, pct: sc.pct, checks: rows, snap: snapOf(R.rec)}]).slice(-8);
   render();
   const ok = await save();
-  toast(ok === false ? "Couldn’t send it. Check your connection." : `📤 Sent to your trainer: ${sc.met} of ${sc.total} events right (${of5(sc)}, ${sc.pct}%).`); if(ok !== false && window.ftActivityDone) ftActivityDone();
+  toast(ok === false ? "Couldn’t send it. Check your connection." : `📤 Sent to your trainer: ${sc.met} of ${sc.total} items right (${of5(sc)}, ${sc.pct}%).`); if(ok !== false && window.ftActivityDone) ftActivityDone();
 }
 
 /* ---------- the page ---------- */
@@ -392,7 +399,7 @@ function itemHtml(k){
 const started = () => KEY.some(k => touched(R.rec.entries[k.n]));
 function summaryHtml(){
   const sc = score(checkAll(R.rec, anchorOf(R.rec))), go = started();
-  return `<div class="cc-total"><span class="cc-big ${go ? pctCls(sc.pct) : "none"}">${go ? of5(sc) : "—"}</span><span><b>${sc.met} of ${sc.total} events right · ${of5(sc)}</b><small>An event counts only when every field on it is right. ${e(R.status || (R.rec.saved ? "Draft saved ✓" : preview() ? "👁 Trainee view — nothing is saved" : "Your entries save as a draft as you type"))}</small></span></div>`;
+  return `<div class="cc-total"><span class="cc-big ${go ? pctCls(sc.pct) : "none"}">${go ? of5(sc) : "—"}</span><span><b>${sc.met} of ${sc.total} items right · ${of5(sc)}</b><small>An event counts only when every field on it is right; the 19th item is the whole calendar, every entry plotted. ${e(R.status || (R.rec.saved ? "Draft saved ✓" : preview() ? "👁 Trainee view — nothing is saved" : "Your entries save as a draft as you type"))}</small></span></div>`;
 }
 function fixHtml(){
   const miss = checkAll(R.rec, anchorOf(R.rec)).filter(c => c[2] === false), byItem = {}; miss.forEach(c => (byItem[c[0]] = byItem[c[0]] || []).push(c));
@@ -443,8 +450,8 @@ window.FTCalCheck = {
 // 🏅 My Performance: the latest submission
 window.ftCalCheckItems = ctx => { const rec = clean(ctx.rec["calcheck:"]), s = rec.submits[rec.submits.length - 1]; if(!s) return [];
   const sc = scored(s);
-  const miss = sc.rows.filter(r => r[2] === false).map(r => `${(KEY.find(k => k.n === r[0]) || {}).name || "Event " + r[0]} · ${r[1]}: ${r[3]}`);
-  return [{name: "📅 Attorney Calendar Management Activity", pct: sc.pct, note: `${sc.met} of ${sc.total} events right (${of5(sc)}) · sent ${new Date(String(s.at)).toLocaleDateString()}`,
+  const miss = sc.rows.filter(r => r[2] === false).map(r => `${(keyOf(r[0]) || {}).name || "Event " + r[0]} · ${r[1]}: ${r[3]}`);
+  return [{name: "📅 Attorney Calendar Management Activity", pct: sc.pct, note: `${sc.met} of ${sc.total} items right (${of5(sc)}) · sent ${new Date(String(s.at)).toLocaleDateString()}`,
     why: miss.length ? `Marked down: ${miss.join("; ")}` : "Every field matches the activity's answer key."}]; };
 // 🧾 how the latest submission was graded, event by event: each field checked against the activity's answer key, ✓ right or
 // ✗ wrong with what it should be (the 📋 Batch Sheet's 📝 Activities in detail, for the trainer and the trainee alike)
@@ -458,10 +465,10 @@ window.ftCalCheckDetailHtml = (rec, act, o) => { o = o || {}; const D = `<detail
   if(!s && t == null) return o.always ? `${D}<summary><b>📅 Attorney Calendar Management Activity</b> <small>Day 5</small> <span class="bs-kd-pill">not graded yet</span></summary>${B}</details>` : "";
   if(!s){ return `${D}<summary><b>📅 Attorney Calendar Management Activity</b> <span class="bs-kd-pill ${t >= 80 ? "gs-hi" : t >= 60 ? "gs-mid" : "gs-lo"}">${t}%</span> <small>the trainer's score on 🧑‍🏫 Graders${act.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}${act.date ? " · " + String(act.date).replace(/[<>&"]/g, "") : ""}</small></summary>${act.comment ? `<div class="bs-ctx bs-why"><p>🧑‍🏫 ${String(act.comment).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c])}</p></div>` : ""}${B}</details>`; }
   const sc = scored(s), esc_ = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
-  const ev = KEY.map(k => ({k, rows: sc.rows.filter(r => r[0] === k.n && r[2] !== null)})).filter(x => x.rows.length);
+  const ev = KEY.concat([WHOLE]).map(k => ({k, rows: sc.rows.filter(r => r[0] === k.n && r[2] !== null)})).filter(x => x.rows.length);
   const tone = p => p >= 80 ? "gs-hi" : p >= 60 ? "gs-mid" : "gs-lo";
   return `${D}<summary><b>📅 Attorney Calendar Management Activity</b> <span class="bs-kd-pill ${tone(t != null ? t : sc.pct)}">${esc_(t != null ? t : sc.pct)}%</span>${t != null ? ` <small>the trainer's score on 🧑‍🏫 Graders${act.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}</small>` : ""}
-      <small>${esc_(sc.met)} of ${esc_(sc.total)} events right (${esc_(of5(sc))}) · sent ${esc_(new Date(String(s.at)).toLocaleString())} · checked automatically against the activity’s answer key, one point an event: right only when every field on it is</small></summary>
+      <small>${esc_(sc.met)} of ${esc_(sc.total)} items right (${esc_(of5(sc))}) · sent ${esc_(new Date(String(s.at)).toLocaleString())} · checked automatically against the activity’s answer key, one point an event: right only when every field on it is</small></summary>
     <ol class="bs-kd-q">${ev.map(({k, rows}) => { const m = rows.filter(r => r[2]).length;
       return `<li><b>${m === rows.length ? "✓" : "✗"} ${esc_(k.name)}</b> <small>${m} of ${rows.length} fields right${m === rows.length ? "" : " · the event is wrong"}</small>${rows.map(r => `<div class="bs-kd-fb ${r[2] ? "gs-hi" : "gs-lo"}"><b>${r[2] ? "✓" : "✗"} ${esc_(r[1])}</b> ${r[2] ? "matches the answer key" : "— should be: " + esc_(r[3])}</div>`).join("")}</li>`; }).join("")}</ol>${B}</details>`; };
 

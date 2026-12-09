@@ -416,7 +416,7 @@ function noteOf(o){
 let TL = null, TL_SRC = null;
 function taskList(){
   const K = keyList(); if(TL && TL_SRC === K) return TL; TL_SRC = K;
-  return TL = K.map(o => ({id:o.id, title:o.title, note:noteOf(o), weight:1, item:o.item})).concat([{id:"calendar", title:"Whole calendar: no overlaps, no duplicates",
+  return TL = K.map(o => ({id:o.id, title:o.title, note:noteOf(o), weight:1, item:o.item})).concat([{id:"calendar", title:"Whole calendar: every entry plotted, no overlaps, no duplicates",
     note:"No two timed events overlap (the overnight stay aside); no appointment is entered twice.", weight:2}]);
 }
 
@@ -575,7 +575,8 @@ function reviewAct(scn, events){
   const K = keyList(), m = matchAct(events), entries = {}, taken = {};
   K.forEach(o => { const x = m[o.n]; if(x){ entries[o.n] = entryOf(x, o.n); taken[x.id] = 1; } });
   // the Check's verdict on every field of the 18 events
-  const rows = C.checkAll({entries}), simRows = [];
+  // (the Check's whole-calendar row — every entry plotted — goes into the simulator's own whole-calendar item below, one item)
+  const rows = C.checkAll({entries}), plotted = rows.find(r => r[0] === "W"), simRows = [];
   const items = K.map(o => {
     const x = m[o.n], mine = rows.filter(r => r[0] === o.n && r[2] !== null), sims = x ? simChecks(C, o, x) : simList(C, o).map(([key, label]) => ({key, label, ok:false, why:"Add the event", info:""}));
     sims.forEach(c => simRows.push([o.n, c.label, c.ok, c.why]));
@@ -592,15 +593,15 @@ function reviewAct(scn, events){
   // overlaps: not the overnight stay (a night away overlaps whatever the evening holds), and a duplicate isn't counted twice
   const twin = new Set(dupes.map(d => d.x.id + "|" + m[d.o.n].id)), pairs = [];
   events.forEach((a, i) => events.slice(i + 1).forEach(b => { if(a.id !== stay && b.id !== stay && clash(a, b) && !twin.has(a.id + "|" + b.id) && !twin.has(b.id + "|" + a.id)) pairs.push([a, b]); }));
-  const cal = [
+  const cal = (plotted ? [{key:"plotted", w:1, ok:plotted[2] === true, label:"Every entry plotted", why:plotted[3] || "", info:"", sim:true}] : []).concat([
     {key:"overlap", w:1, ok:!pairs.length, label:"No overlapping events", why:pairs.slice(0, 6).map(([a, b]) => `“${a.title}” (${whenOf(a)}) overlaps “${b.title}” (${whenOf(b)}).`).join(" "), info:"", sim:true},
     {key:"dupes", w:1, ok:!dupes.length, label:"No duplicate events", why:dupes.map(d => `“${d.x.title}” (${whenOf(d.x)}) repeats “${m[d.o.n].title}”: keep one event per appointment.`).join(" "), info:"", sim:true}
-  ].map(c => Object.assign(c, {why:c.ok ? "" : c.why}));
+  ]).map(c => Object.assign(c, {why:c.ok ? "" : c.why}));
   cal.forEach(c => simRows.push(["calendar", c.label, c.ok, c.why]));
-  items.push({id:"calendar", title:"Whole calendar: no overlaps, no duplicates", weight:cal.length, pts:cal.filter(c => c.ok).length, perfect:cal.every(c => c.ok), found:true, via:"", event:null, checks:cal, info:[]});
+  items.push({id:"calendar", title:"Whole calendar: every entry plotted, no overlaps, no duplicates", weight:cal.length, pts:cal.filter(c => c.ok).length, perfect:cal.every(c => c.ok), found:true, via:"", event:null, checks:cal, info:[]});
   // one score, the Check's: one point an item — the 18 events and the whole calendar, 19 — right only when every field on it is
   // (the Check's rows and the simulator's: one wrong and the item is wrong), and its equivalent on the 5-point scale (of5)
-  const all = rows.concat(simRows), sc = C.score(all), allOk = all.every(r => r[2] !== false), pct = allOk ? 100 : Math.min(99, sc.pct);
+  const all = rows.filter(r => r[0] !== "W").concat(simRows), sc = C.score(all), allOk = all.every(r => r[2] !== false), pct = allOk ? 100 : Math.min(99, sc.pct);
   const fl = flagsAct(scn, events);
   return {kind:"activity", score:sc.met, max:sc.total, pct, of5:allOk ? 5 : Math.min(sc.of5 != null ? sc.of5 : Math.round(sc.pct * 5) / 100, 4.99), passed:pct >= PASS, items, done:items.filter(i => i.perfect).length,
     rows, check:C.score(rows), sim:{met:simRows.filter(r => r[2]).length, total:simRows.length}, entries,
