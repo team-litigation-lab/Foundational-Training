@@ -48,8 +48,8 @@ async function workerChecks() {
   await put('listening:' + id, null);
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
 
-  // the day map points to it on the three Call Listening days
-  const steps = await page.evaluate(() => [3, 7, 13].map(d => (FTDays.of(d).items || []).some(x => x.at === 'tool' && x.id === 'listening')));
+  // the day map points to it on the three Call Listening days (Day 8: the intake recordings, the Intake deck's first day)
+  const steps = await page.evaluate(() => [3, 8, 13].map(d => (FTDays.of(d).items || []).some(x => x.at === 'tool' && x.id === 'listening')));
   if (await page.evaluate(() => (FTDays.of(11).items || []).some(x => x.at === 'tool' && x.id === 'listening'))) fail('Day 11 still has a Call Listening step (it has no listening activity)');
   if (steps.some(x => !x)) fail(`not every Call Listening day points to the log: ${JSON.stringify(steps)}`);
 
