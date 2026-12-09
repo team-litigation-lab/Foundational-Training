@@ -118,12 +118,14 @@ if (D[11] && D[11].slides.some(s => /update this section of your TAM|image32/.te
   // (now: the one link, on the Instructions slide, straight to the activity's calendar; none on the items, Sample & Time Zone)
   if (/ftsCalsim|#\/calsim\/attorney-activity|goto\(\\?'calcheck/.test(sl(5, 's3b')))
     fail('Day 5\'s activity still links the Main Portal\'s calendar or the Check on its slides (its one link is the Practice Lab\'s Activity Items)');
-  // Day 6's mock calls are booked on the Google Calendar Simulator: its reminders ask for no screenshots, and its Calendaring
-  // (the mock calls' calendar, Standard Training - Mock Call, has no link on the deck)
+  // Day 6's mock calls are booked on the Google Calendar Simulator: its reminders ask for no screenshots, and its three links are
+  // buttons in one row (ftdd-linkbtn): the Call Sim's line, LSH CommX and 📅 the Calendaring Tool steps 4 and 5 book on (the
+  // Standard Training - Mock Calls calendar, opened signed in as the trainee: ftsCalsim('standard'))
   const d6 = sl(6, 's1');
-  // (its two links are buttons, one row: ftdd-linkbtn; no link to the mock calls' calendar: the trainer runs the mock calls)
-  if (/screenshot/i.test(d6) || !/Make sure to be specific with your event titles\./.test(d6) || /track=standard|Standard Training - Mock Call/.test(d6) || (d6.match(/class="ftdd-linkbtn"/g) || []).length !== 2)
-    fail('Day 6\'s reminders still ask for screenshots, lost the event titles line, still link the mock calls\' calendar, or its two links aren\'t buttons');
+  if (/screenshot/i.test(d6) || !/Make sure to be specific with your event titles\./.test(d6) || (d6.match(/class="ftdd-linkbtn"/g) || []).length !== 3)
+    fail('Day 6\'s reminders still ask for screenshots, lost the event titles line, or its three links aren\'t buttons');
+  if (!/ftsCalsim\('standard'\)/.test(d6) || !/Calendaring Tool/.test(d6))
+    fail('Day 6 has no button to the mock calls\' calendar (the Calendaring Tool its steps 4 and 5 book on)');
   [5, 13].forEach(n => { if ((D[n] || { slides: [] }).slides.some(s => s.html.replace(/<div class="trainer-slot"[^>]*><\/div>/g, '').trim() === '<div class="ftdd-pq">📘 <b>Today’s lesson deck</b> opens from <b>▶ Start Training</b> on 📚 Dashboard, or the 📘 lesson button above — it is not on this slide.</div>'))
     fail(`Day ${n} still has the slide that only says the lesson deck opens from Start Training`); });
 }
