@@ -500,8 +500,10 @@ function kdOneHtml(p, single){
       ${kdAssess(p)}
       ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k)}), g: r.g})).join("") : ""; })()}</div>`; };
   // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
-  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).breakout);
-  const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} Breakout Session: ${q.topics.join(" · ")}`; };
+  // (and Day 3's Reception Process Questions — its classroom discussions, no breakout — in the same list, on its day, so the
+  // list doesn't jump from Day 2 to Intake)
+  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+  const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} ${q.breakout ? "Breakout Session" : "Classroom Discussion"}: ${q.topics.join(" · ")}`; };
   const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
         return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill" title="Not scored or counted">📎${g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(g.pct)}">${g.pct != null ? g.pct + "%" : e(g.how)}</span>
