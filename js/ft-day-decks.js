@@ -1389,7 +1389,7 @@ const instructionOnlyDays = () => { const s = discussionDays(); return ((root.FT
    ============================================================ */
 // the pills a row carries, as the card names its kind
 const PILLS = {classroom: "Classroom", read: "Read & Do", listendo: "Listen & Do", interactive: "Interactive activity", homework: "Homework",
-  watch: "Watch & Do", assessment: "Assessment", mock: "Trainer Facilitated", demo: "Trainer Facilitated", shadow: "Shadowing", buffer: "Buffer",
+  watch: "Watch & Do", assessment: "Assessment", mock: "Facilitated", demo: "Facilitated", shadow: "Shadowing", buffer: "Buffer",
   listen: "Call listening", trainer: "From your trainer", reference: "Additional Reference"};
 // (where a lesson's file goes; a lesson handed in on the platform names its own: its card's submit)
 const SUBMIT = "Assessments › Activities subfolder";

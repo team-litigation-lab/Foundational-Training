@@ -235,10 +235,22 @@ function portalCard(id){
   const c = P.cache[id];
   if(!c){ P.cache[id] = {loading: true};
     Promise.resolve(typeof authFetch === "function" ? authFetch("/api/calsim-card", {id, op: "get"}).then(r => r.json()) : {ok: false})
-      .then(j => { P.cache[id] = j && j.ok ? {cards: j.cards || [], user: j.account || ""} : {off: !!(j && j.off), error: (j && j.error) || ""}; if(state.view === "admin") render(); })
+      .then(j => { P.cache[id] = j && j.ok ? {cards: j.cards || [], user: j.account || ""} : {off: !!(j && j.off), error: (j && j.error) || ""}; if(j && j.ok) backfill(id, j.cards || []); if(state.view === "admin") render(); })
       .catch(() => { P.cache[id] = {error: "unreachable"}; });
     return null; }
   return c.loading ? null : c;
+}
+// (a Calendar Management Mock Call already saved in 🧑‍🏫 Graders, every graded criterion scored, newer than the Portal's latest
+// card: sent once, so scores saved before the push worked reach the Google Calendar Sim too)
+const BF = {};
+function backfill(id, cards){
+  if(BF[id] || typeof sharedGet !== "function" || !FTCalRules.pushCard) return; BF[id] = 1;
+  Promise.resolve(sharedGet("labreview:" + id)).then(rv => {
+    const a = rv && rv.acts && Object.values(rv.acts).filter(x => x && x.rubric && x.rubric.key === "calendar").sort((x, y) => String(x.at || "").localeCompare(String(y.at || ""))).pop();
+    if(!a) return; const last = cards[cards.length - 1];
+    if(last && String(last.at || "") >= String(a.at || "")) return;
+    return FTCalRules.pushCard(id, a.rubric.scores, a.rubric.feedback, a.facilitator || "Trainer");
+  }).catch(() => {});
 }
 function portalHtml(id){
   const c = portalCard(id);
@@ -261,8 +273,11 @@ FTCalRules.fillCard = (btn, x) => {
 // 🗓 a Calendar Management Mock Call saved in 🧑‍🏫 Graders, sent to the trainee's Google Calendar Simulator scorecards too (every
 // criterion scored): the same card on both sides
 FTCalRules.pushCard = async (id, scores, feedback, by) => {
-  const rb = FT_RUBRICS.list.calendar; if(!rb || !Array.isArray(scores) || scores.length !== rb.criteria.length || scores.some(v => v == null || v === "")) return null;
-  try{ const j = await (await authFetch("/api/calsim-card", {id, op: "put", by, rows: scores.map((v, i) => ({score: Number(v), feedback: (feedback || [])[i] || ""}))})).json();
+  // (the retired criteria, Tools Utilization, never scored, left out: the Portal's card is the seven graded metrics)
+  const rb = FT_RUBRICS.list.calendar; if(!rb || !Array.isArray(scores)) return null;
+  const live = rb.criteria.map((k, i) => i).filter(i => !rb.criteria[i].retired);
+  if(live.some(i => scores[i] == null || scores[i] === "")) return null;
+  try{ const j = await (await authFetch("/api/calsim-card", {id, op: "put", by, rows: live.map(i => ({score: Number(scores[i]), feedback: String((feedback || [])[i] || "")}))})).json();
     if(j && j.ok){ delete P.cache[id]; return true; } return j && j.off ? null : false; }
   catch(err){ return false; }
 };

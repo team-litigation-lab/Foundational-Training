@@ -500,8 +500,10 @@ function kdOneHtml(p, single){
       ${kdAssess(p)}
       ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k)}), g: r.g})).join("") : ""; })()}</div>`; };
   // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
-  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).breakout);
-  const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} Breakout Session: ${q.topics.join(" · ")}`; };
+  // (and Day 3's Reception Process Questions — its classroom discussions, no breakout — in the same list, on its day, so the
+  // list doesn't jump from Day 2 to Intake)
+  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+  const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} ${q.breakout ? "Breakout Session" : "Classroom Discussion"}: ${q.topics.join(" · ")}`; };
   const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
         return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill" title="Not scored or counted">📎${g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(g.pct)}">${g.pct != null ? g.pct + "%" : e(g.how)}</span>
@@ -1313,6 +1315,20 @@ const dayFold = (ps, open, extra, date) => {
 // "Graded", "Passed", "Done" or its figure, not the same words over and over)
 const refStrip = v => { const t = String(stripTags(v == null ? "" : v)), r = t.replace(/^\s*[•·]?\s*📎\s*(Additional Reference)?\s*[·:—–-]?\s*/u, "").trim();
   return r || (t !== r ? "Not scored" : t); };
+/* ✍️ the facilitator's MANUAL FEEDBACK on a training day, at the bottom of the day's scores: typed by a facilitator (💾 Save
+   feedback), read by the trainee on their own scorecard. Kept in feedback:<id>.notes[<date>] {text, by, at}: a trainee's
+   saves of feedback:<id> only add days (worker.js), so the note stays the facilitator's. Empty text takes it off. */
+function dayNoteHtml(p, date){
+  if(!date) return "";
+  const n = ((((B.data || {}).rec || {})[p.id] || {}).feedback || {}).notes, x = n && n[date], adm = adminOn() && !meOn();
+  const when = t => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}); };
+  const by = x && x.text ? ` <small class="bs-note-by">${x.by ? "by " + e(x.by) : ""}${x.at ? (x.by ? ", " : "") + e(when(x.at)) : ""}</small>` : "";
+  if(!adm) return x && x.text ? `<div class="bs-dnote"><b>✍️ Facilitator feedback</b>${by}<p>${e(x.text)}</p></div>` : "";
+  const k = p.id + "|" + date, draft = (B.noteD || {})[k];
+  return `<div class="bs-dnote"><label for="bsN-${e(k)}"><b>✍️ Facilitator feedback for this day</b>${by}</label>
+    <textarea id="bsN-${e(k)}" rows="3" maxlength="4000" placeholder="Your feedback on the day's scores and work, in your own words. The trainee sees it here, under the day's scores." oninput="FTBatchSheet.noteKeep('${e(k)}', this.value)">${e(draft != null ? draft : (x && x.text) || "")}</textarea>
+    <button type="button" class="btn btn-navy btn-sm" onclick="FTBatchSheet.noteSave('${e(p.id)}','${e(date)}', this)">💾 Save feedback</button></div>`;
+}
 const partsTable = ps => { let g0 = null;
   return `<table class="bs-parts"><thead><tr><th>Activity / assessment</th><th>Score</th><th>Details</th></tr></thead><tbody>${ps.map(x => {
     const head = x.group && x.group !== g0 ? `<tr class="bs-parts-g${x.header || /compliance/i.test(x.group) ? " bs-parts-top" : ""}"><th colspan="3">${e(x.group)}${x.groupV ? ` <span class="bs-parts-gv">${e(x.groupV)}</span>` : ""}</th></tr>` : ""; if(x.group) g0 = x.group;
@@ -1413,7 +1429,7 @@ function perTraineeHtml(T){
           : x.id === "compliance" && hd === "Knowledge Checks passed" ? lessonMarks(p, true)
           : x.id === "outputs" && k >= 2 && x.dates && x.dates[k - 2] ? dayFold((Array.isArray(c.parts) ? c.parts : []).concat(dayExtras(p, x.dates[k - 2], T.find(y => y.id === "dayscores"))), k - 2 === lastDay,
             // (🔎 a trainer: what the system reads in the trainee's Task Tracker and Monitoring Sheet for the day, worker.js /api/drive/read-check)
-            state.isAdmin && !meOn() ? `<button type="button" class="btn btn-ghost btn-sm bs-readchk" onclick="FTBatchSheet.readCheck('${e(p.id)}','${e(x.dates[k - 2])}')">🔎 What was read for this day: Task Tracker, Monitoring Sheet, EOD, Process Questions</button>` : "", x.dates[k - 2])
+            (state.isAdmin && !meOn() ? `<button type="button" class="btn btn-ghost btn-sm bs-readchk" onclick="FTBatchSheet.readCheck('${e(p.id)}','${e(x.dates[k - 2])}')">🔎 What was read for this day: Task Tracker, Monitoring Sheet, EOD, Process Questions</button>` : "") + dayNoteHtml(p, x.dates[k - 2]), x.dates[k - 2])
           : Array.isArray(c.refRows) ? refTable(c.refRows, c.refWas)
           : Array.isArray(c.parts) && c.parts.length ? partsTable(c.parts) : e(stripTags(c.f) === v ? "" : stripTags(c.f));
         // (📎 a reference value: a short label in its narrow column, the topics it covers beside it, so nothing wraps a word a line)
@@ -2356,6 +2372,24 @@ window.FTBatchSheet = {
   // (what the trainer types in the tools stays put while the sheet redraws — the update on opening runs meanwhile)
   ttKeep(k, v){ (B.ttD = B.ttD || {})[k] = v; },
   // 🌱 Professional Development & Progress: what the trainer picks stays put while the sheet redraws, then 💾 Save (worker.js /api/pdp/set)
+  noteKeep(k, v){ (B.noteD = B.noteD || {})[k] = v; },
+  async noteSave(id, date, btn){
+    if(!adminOn()) return;
+    const k = id + "|" + date, ta = document.getElementById("bsN-" + k), text = String(ta ? ta.value : (B.noteD || {})[k] || "").trim().slice(0, 4000);
+    if(btn) btn.disabled = true;
+    try{
+      // (strict: a failed read throws, never taken for an empty record and saved over the day-by-day feedback)
+      const cur = (await sharedGetStrict("feedback:" + id)) || {days: {}};
+      cur.notes = cur.notes || {};
+      if(text) cur.notes[date] = {text, by: String((state.adminName || (state.admin && state.admin.name) || "")).slice(0, 120), at: new Date().toISOString()};
+      else delete cur.notes[date];
+      if(await sharedSet("feedback:" + id, cur) === false) throw new Error("save");
+      const R = ((B.data || {}).rec || {})[id]; if(R) R.feedback = cur;
+      if(B.noteD) delete B.noteD[k];
+      toast(text ? "✍️ Feedback saved: the trainee sees it under the day's scores." : "✍️ The day's feedback is taken off.");
+      rerender();
+    }catch(err){ toast("Couldn’t save the feedback. Check your connection and try again."); if(btn) btn.disabled = false; }
+  },
   pdpKeep(k, c, v){ ((B.pdpD = B.pdpD || {})[k] = B.pdpD[k] || {})[c] = v; },
   async pdpSave(id, w){
     if(!adminOn()) return;
@@ -2832,6 +2866,9 @@ body.bs-wide .bs-card{padding-left:10px !important;padding-right:10px !important
 body.bs-wide .bs-pt-wrap{padding-left:4px;padding-right:4px;}
 body.bs-wide .ftis-admin{padding-left:12px !important;padding-right:12px !important;}   /* (📦 Intake Packets, wide the same way) */
 .bs-readchk{margin-top:6px;}
+.bs-dnote{margin-top:10px;padding:10px 12px;border:1px solid #D7DEEA;border-radius:8px;background:#FBFCFE;}
+.bs-dnote textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0;font:inherit;padding:8px;border:1px solid #C9D2E0;border-radius:6px;}
+.bs-dnote p{margin:6px 0 0;white-space:pre-wrap;} .bs-note-by{color:#667085;font-weight:normal;margin-left:6px;}
 .bs-rc-wrap{position:fixed;inset:0;background:rgba(10,15,35,.55);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;}
 .bs-rc{max-width:980px;width:100%;padding:18px 20px;font:15px/1.5 Arial,sans-serif;} .bs-rc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
 .bs-rc h4{margin:14px 0 4px;color:#1E2340;} .bs-rc pre{white-space:pre-wrap;background:#F6F7FB;border:1px solid #E1E5EE;border-radius:8px;padding:8px 10px;max-height:260px;overflow:auto;font:13px/1.45 Consolas,monospace;}

@@ -284,6 +284,11 @@ const overrideOf = (rec, ref) => { const o = ref && OVERRIDABLE.test(ref) ? ((((
 const extraOf = rec => { const x = (((rec || {})["labreview:"] || {}).extra) || null, n = x && x.points != null && x.points !== "" && isFinite(Number(x.points)) ? Math.round(Number(x.points) * 10) / 10 : 0;
   return n ? {points:n, note:String(x.note || ""), at:x.at || "", by:x.by || ""} : null; };
 function compute(ctx){
+  // (the trainee's live progress, progress:<id>.data["day-progress"], when it was read with the rest — as the 📋 Batch Sheet
+  // reads it — over the copy kept on their trainee record, which can be behind: a Knowledge Check graded on the trainee's page
+  // is in the live one first, so the 📊 Weekly Ranking and the summaries showed it empty while the Batch Sheet showed its %)
+  const live = ctx && ctx.rec && ctx.rec["progress:"] && ctx.rec["progress:"].data && ctx.rec["progress:"].data["day-progress"];
+  if(live && typeof live === "object") ctx = Object.assign({}, ctx, {progress: Object.assign({}, ctx.progress || {}, live)});
   const rows = CFG.sources.map(s => {
     let items = [];
     // (ctx.reviewedOnly: without the automatic scores no trainer has reviewed yet, items marked auto — the Weekly Ranking's ⤓ Fill)
