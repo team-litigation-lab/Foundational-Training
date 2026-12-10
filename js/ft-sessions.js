@@ -625,7 +625,7 @@ RULES, for each criterion's remark (1–2 short sentences, addressed to ${first}
 Then the OVERALL COMMENT (3–4 sentences, Sandwich Method): start with what ${first} did well (name criteria), then what to improve (the misses, specifically), then end with encouragement.
 
 Return ONLY JSON: {"remarks":{"<index>":"..."},"comment":"..."}`;
-  const out = await callAIJson(prompt, 1400, undefined, "grading");
+  const out = await callAIJson(prompt, 1400, undefined, "rewrite");
   const rm = (out && out.remarks) || {};
   return {remarks: o.criteria.map((c, i) => c.retired ? null : String(rm[i] != null ? rm[i] : Array.isArray(rm) ? rm[i] || "" : "").trim().slice(0, 600) || null),
     comment: String((out && out.comment) || "").trim().slice(0, 4000)};
@@ -668,7 +668,7 @@ FACILITATOR'S FEEDBACK DNA:
 ${window.ftDnaGuide ? ftDnaGuide() : String(((window.FT_FACILITATOR_DNA || {}).guide) || "").slice(0, 3000)}
 
 Return ONLY JSON: {"comment":"..."}`;
-      const out = await callAIJson(prompt, 700, undefined, "grading");
+      const out = await callAIJson(prompt, 700, undefined, "rewrite");
       const t = String((out && out.comment) || "").trim().slice(0, 3000);
       if(t) box.querySelector("[data-comment]").value = t; else toast("The AI returned nothing. Try again.");
     }catch(err){ toast("The AI isn’t available right now. Write the comment yourself."); }
