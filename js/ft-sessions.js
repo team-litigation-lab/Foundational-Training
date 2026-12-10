@@ -635,7 +635,7 @@ window.ftSandwichRun = async function(btn, opts, apply){
   if(!opts.criteria.some(c => !c.retired && ((c.score != null && c.score !== "") || String(c.remark || "").trim()))){ toast("Score the criteria or write a remark first."); return; }
   const was = btn.textContent; btn.disabled = true; btn.textContent = "✨ Rewriting…";
   try{ const r = await ftSandwich(opts); if(!r.remarks.some(Boolean) && !r.comment) toast("The AI returned nothing. Try again."); else { apply(r); toast("✨ Rewritten in the Sandwich Method. Review it, then Save."); } }
-  catch(err){ toast("The AI isn’t available right now. Try again in a moment."); }
+  catch(err){ toast(typeof friendlyAiError === "function" ? friendlyAiError(err) : "The AI isn’t available right now. Try again in a moment."); }
   btn.disabled = false; btn.textContent = was;
 };
 const SANDWICH_BTN = (on) => `<button type="button" class="btn btn-ghost btn-sm ft-sandwich" title="The AI rewrites your Remarks (and the comment) warmly, in the Sandwich Method: a criterion you marked with a miss keeps its point, said kindly; one with no miss is filled with what went well. Review it, then Save." onclick="${on}">✨ Humanize remarks (Sandwich)</button>`;
