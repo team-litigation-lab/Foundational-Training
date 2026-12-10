@@ -64,6 +64,17 @@ const failures = []; const fail = m => failures.push(m);
       await page.click('[onclick*="FTLabRoute.home"]'); await page.waitForTimeout(1200);
       w = await at(); if (w.view !== 'daydeck' || w.day !== 8 || w.id !== 'ws') fail(`the worksheet's ← Back to the lesson didn't go back to its slide: ${JSON.stringify(w)}`);
     }
+    // 5. Day 11's LOR hand-in and Day 8's packet are their own activity sheets too: no form on the deck, a button to the sheet
+    for (const [day, id, view, sel] of [[11, 's1', 'lorhand', '.ftlor-hand input[data-lor]'], [8, 's3p', 'intakepacket', '.ftis-packet'], [8, 's1e', 'intakepacket', '.ftis-packet']]) {
+      await page.evaluate(([d, i]) => FTDayDecks.open(d, FTDayDecks.at(d, i)), [day, id]); await page.waitForTimeout(1000);
+      if (await page.$('main.main-ftdd .ftlor-hand, main.main-ftdd .ftis-packet')) fail(`Day ${day} ${id} still has a hand-in form on the deck`);
+      const b = await page.$(`main.main-ftdd [onclick*="goto('${view}')"]`); if (!b) { fail(`Day ${day} ${id} has no button to #/${view}`); continue; }
+      await page.evaluate(el => el.click(), b); await page.waitForTimeout(1500);
+      const r = await page.evaluate(sel => ({ view: state.view, form: !!document.querySelector(sel) }), sel);
+      if (r.view !== view || !r.form) fail(`Day ${day} ${id}'s button didn't open #/${view} with its form: ${JSON.stringify(r)}`);
+      await page.click('[onclick*="FTLabRoute.home"]'); await page.waitForTimeout(1200);
+      w = await at(); if (w.view !== 'daydeck' || w.day !== day || w.id !== id) fail(`#/${view}'s ← Back to the lesson didn't go back to Day ${day} ${id}: ${JSON.stringify(w)}`);
+    }
   } catch (e) { fail(e.stack || String(e)); }
   await browser.close();
   if (failures.length) { console.error('Practice Lab off test FAILED:\n  - ' + failures.join('\n  - ')); process.exit(1); }

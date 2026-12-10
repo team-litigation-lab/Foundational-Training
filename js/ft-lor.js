@@ -218,6 +218,21 @@ function handPaint(all){
 let hq = false;
 new MutationObserver(() => { if(hq || !document.querySelector(".ftlor-hand:not([data-on])")) return; hq = true; requestAnimationFrame(() => { hq = false; handPaint(false); }); })
   .observe(document.documentElement, {childList: true, subtree: true});
+// 📤 the hand-in on its own activity sheet (#/lorhand), not on the deck: Day 11's slide opens it, and ← Back to the lesson /
+// 📤 Submit (ftActivityDone) bring the trainee back to that slide
+window.EXTRA_ROUTE_VIEWS = (window.EXTRA_ROUTE_VIEWS || []).concat(["lorhand"]);
+window.EXTRA_ROUTE_LABELS = Object.assign({}, window.EXTRA_ROUTE_LABELS || {}, {lorhand: "Hand in your LORs"});
+const __lhRender = window.render;
+window.render = function(){
+  if(state.view !== "lorhand") return __lhRender.apply(this, arguments);
+  if(!state.traineeId && !state.isAdmin && !state.adminPreview){ state.view = "dashboard"; return __lhRender.apply(this, arguments); }
+  document.getElementById("app").innerHTML = renderTopbar() + `<main class="main-ip ft-body"><a class="back-link" onclick="FTLabRoute.home()">&larr; Back to the lesson</a>
+    <div class="ip-hero"><p class="lp-eyebrow">Day 11 · LOR Drafting Activity · Activity Sheet</p><h1>📤 Hand in your LORs</h1>
+      <p>Paste the Drive links of your finished 1P LOR and 3P LOR with Affidavit, then submit. Your facilitator scores them.</p></div>
+    <div class="card ip-steps"><div class="ftlor-hand"></div></div></main>` + (typeof renderFooter === "function" ? renderFooter() : "");
+  try{ afterRender(); }catch(err){}
+  try{ handPaint(true); }catch(err){}
+};
 window.FTLorHand = {
   async submit(b){
     const v = [0, 1].map(k => String((document.querySelector(`.ftlor-hand input[data-lor="${k}"]`) || {}).value || "").trim());
