@@ -1246,9 +1246,9 @@ function activitiesHtml(p){
   return `<h5 class="bs-kd-sub bs-kd-sub-act">📝 Activities</h5>` + cal + items.map(({d, it, g}) => { if(!g && it.assess === "intakews") g = fromLab(lab["intake-worksheet"]);
     const ws = it.assess === "intakews";
     const pc = g ? numOr(g.pct) : null, notes = g ? [g.comment, g.note, g.feedback, g.summary].filter(x => typeof x === "string" && x.trim()) : [];
-    return `<details class="bs-kd" name="bs-kd"${ws ? ` data-ws="${e(p.id)}" ontoggle="if(this.open)FTBatchSheet.wsAnswers(this)"` : ""}><summary><b>${e(it.t.replace(/\s*\(.*$/, ""))}</b> <small>Day ${e(d.day)}</small> ${window.ftReference && !(it.assess && ftReference.assessScored(it.assess)) ? `<span class="bs-kd-pill" title="Not scored or counted">📎</span> <small>${g ? (g.score != null ? `${pc != null ? `<b>${pc}%</b> · ${e(String(g.score))}${g.max != null ? "/" + e(String(g.max)) : ""} points · ` : ""}graded` : "submitted") + (g.when ? " " + e(g.when) : g.at ? " · " + e(when(g.at)) : "") : it.at === "drive" ? "not graded yet" : it.assess === "recact" && recLogged(((B.data.rec[p.id] || {}).src) || {}) ? "logged on the Call Listening Log · grading…" : "not submitted"}</small>` : `<span class="bs-kd-pill ${tone(pc)}">${pc != null ? pc + "%" : g && g.at ? "submitted · not graded yet" : it.at === "drive" ? "not graded yet" : "not submitted"}</span>
+    return `<details class="bs-kd" name="bs-kd"${ws ? ` data-ws="${e(p.id)}"${B.wsOpen === p.id ? " open" : ""} ontoggle="FTBatchSheet.wsOpen(this)"` : ""}><summary><b>${e(it.t.replace(/\s*\(.*$/, ""))}</b> <small>Day ${e(d.day)}</small> ${window.ftReference && !(it.assess && ftReference.assessScored(it.assess)) ? `<span class="bs-kd-pill" title="Not scored or counted">📎</span> <small>${g ? (g.score != null ? `${pc != null ? `<b>${pc}%</b> · ${e(String(g.score))}${g.max != null ? "/" + e(String(g.max)) : ""} points · ` : ""}graded` : "submitted") + (g.when ? " " + e(g.when) : g.at ? " · " + e(when(g.at)) : "") : it.at === "drive" ? "not graded yet" : it.assess === "recact" && recLogged(((B.data.rec[p.id] || {}).src) || {}) ? "logged on the Call Listening Log · grading…" : "not submitted"}</small>` : `<span class="bs-kd-pill ${tone(pc)}">${pc != null ? pc + "%" : g && g.at ? "submitted · not graded yet" : it.at === "drive" ? "not graded yet" : "not submitted"}</span>
         ${g && g.score != null ? `<small>${e(String(g.score))}${g.max != null ? "/" + e(String(g.max)) : ""} points${g.when ? " · graded " + e(g.when) : g.at ? " · " + e(when(g.at)) : ""}</small>` : ""}`}</summary>
-      ${notes.map(n => `<div class="bs-ctx bs-why"><p>🧑‍🏫 ${e(n)}</p></div>`).join("")}${ws ? `<div class="bs-ws-ans" data-ws-ans><p class="bs-kd-none">Opening the trainee’s Intake Worksheet…</p></div>${g ? "" : `<p class="bs-kd-none">Not graded yet: grade it on 📦 Intake Packets or 🧑‍🏫 Graders → 📝 Assessments.</p>`}` : actItemsHtml(it, g)}</details>`; }).join("");
+      ${notes.map(n => `<div class="bs-ctx bs-why"><p>🧑‍🏫 ${e(n)}</p></div>`).join("")}${ws ? `${adminOn() && window.FTIntake && FTIntake.wsGradeHtml ? FTIntake.wsGradeHtml(p.id, g) : g ? "" : `<p class="bs-kd-none">Not graded yet.</p>`}<div class="bs-ws-ans" data-ws-ans><p class="bs-kd-none">Opening the trainee’s Intake Worksheet…</p></div>` : actItemsHtml(it, g)}</details>`; }).join("");
 }
 // (each graded answer of an activity, in the calls' order: ✓ right, ✗ marked down with the grading's note, ⏳ for the trainer)
 function actItemsHtml(it, g){
@@ -2098,6 +2098,9 @@ ${D && D.at ? `<span class="bs-at">${ready && B.dataLoading ? "Updating…" : `U
 
 // 👥 a trainee revoked, rejected, offboarded, restored or approved: the sheet reads its trainees again
 // (the roster changed — someone approved, revoked, offboarded —: read again quietly, the sheet on screen staying until then)
+// (📝 an Intake Worksheet graded under its score: the score above it and the trainee's 🏅 Score Card show it now)
+if(typeof window.addEventListener === "function") window.addEventListener("ft-intakews-graded", ev => { const {id, g} = ev.detail || {}, R = B.data && B.data.rec && B.data.rec[id];
+  if(!R) return; R.src = R.src || {}; const tr = R.src["trackerreview:"] = R.src["trackerreview:"] || {}; tr.assess = Object.assign({}, tr.assess, {intakews: g}); if(on()) render(); });
 if(typeof window.addEventListener === "function") window.addEventListener("ft-roster-changed", () => { B.dataKey = ""; if(on() && B.people && !B.loading) loadPeople(); else B.people = null; });
 // ✍️ Knowledge Checks, Assessments & Activities: one open at a time — opening one closes the others (the details share a
 // name, which the browser keeps exclusive; this does the same where it doesn't)
@@ -2290,6 +2293,8 @@ window.FTBatchSheet = {
   kdWho(id){ if(!adminOn()) return; B.kd = id; render(); },
   // 📝 the trainee's Intake Worksheet as they answered it (worker.js /api/intake/worksheet: their Google Doc read as text), once
   // per open; kept for this visit
+  // (📝 the Intake Worksheet's row: kept open across a re-render — its grade saved — and its answers read as it opens)
+  wsOpen(el){ const id = el.getAttribute("data-ws"); if(el.open){ B.wsOpen = id; FTBatchSheet.wsAnswers(el); } else if(B.wsOpen === id) B.wsOpen = null; },
   async wsAnswers(el){
     const id = el && el.getAttribute("data-ws"), box = el && el.querySelector("[data-ws-ans]"); if(!id || !box) return;
     B.ws = B.ws || {};

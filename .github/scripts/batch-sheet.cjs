@@ -136,6 +136,14 @@ const failures = []; const fail = m => failures.push(m);
           if (!d) return { missing: all.map(x => x.querySelector('summary').innerText.slice(0, 40)) }; d.open = true; await new Promise(r => setTimeout(r, 800)); return { sum: d.querySelector('summary').innerText, body: d.innerText }; });
         if (!ws || !/88\/100|4\.4\/5|📎/.test(ws.sum) || !/Thorough answers/.test(ws.body) || !/The trainee’s answers/.test(ws.body) || !/Police Report: proves fault/.test(ws.body) || !/Open it/.test(ws.body))
           fail(`the Intake Worksheet row doesn't show its Graders grade and the trainee's answers: ${JSON.stringify(ws)}`);
+        // (✎ graded right there, under its score: the grade and comment save as the box is left; the row stays open, its score updated)
+        { const box = await page.$(`#bs-pt-${ids.Ada} details.bs-kd[data-ws] [data-wsg] [data-wss]`);
+          if (!box) fail('the Intake Worksheet row has no grade box under its score');
+          else { await box.fill('91'); await box.dispatchEvent('change'); await page.waitForTimeout(1500);
+            const tr = await get('trackerreview:' + ids.Ada), after = await page.evaluate(id => { const d = document.querySelector(`#bs-pt-${id} details.bs-kd[data-ws]`); return d ? { open: d.open, sum: d.querySelector('summary').innerText } : null; }, ids.Ada);
+            if (!tr || !tr.assess || !tr.assess.intakews || tr.assess.intakews.score !== 91) fail(`the grade under the worksheet's score wasn't saved: ${JSON.stringify(tr && tr.assess)}`);
+            if (!after || !after.open || !/91|4\.6\/5|📎/.test(after.sum)) fail(`after grading, the worksheet's row isn't open with its new score: ${JSON.stringify(after)}`);
+            const trNow = JSON.parse(JSON.stringify(tr)); delete trNow.assess.intakews; await put('trackerreview:' + ids.Ada, trNow); } }
         await page.evaluate(([key, value, base]) => fetch('/api/storage/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value: JSON.stringify(value), base: JSON.stringify(base) }) }), ['labreview:' + ids.Ada, labWas || {}, labNow]);   // (with the copy it replaces: a trainer's score record is merged, worker.js merge3)
         await page.evaluate(b => FTBatchSheet.batch(b), BATCH); await page.waitForTimeout(3500);
         await page.evaluate(t => { state.adminTab = t; render(); }, tabWas); await page.waitForTimeout(1500); }

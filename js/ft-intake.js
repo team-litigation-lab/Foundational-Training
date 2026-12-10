@@ -445,18 +445,16 @@ function cardHtml(id){
   const checking = (AD.checking || {})[id];
   return head
     + row("📦 Packet", n ? `Packet ${n}` : "—", n ? `${pk.client ? e(pk.client) + " · " : ""}assigned in 📦 Intake Packets` : `Not assigned yet: <a href="#" onclick="state.adminTab = 'intake'; render(); return false;">📦 Intake Packets</a>`)
-    + row("🔗 Their packet", pkU ? `<a href="${e(pkU)}" target="_blank" rel="noopener noreferrer">📦 Open ↗</a>` : "—", pkU ? (fU ? `<a href="${e(fU)}" target="_blank" rel="noopener noreferrer">📁 Subfolder ↗</a>` : "No client subfolder linked") : "Not linked yet: the trainee links it from their Drive on Day 8’s slides (📦 Your Assigned Packet: 🔗 Your corrected packet and 📁 Your client subfolder)")
-    + row("🔎 Accuracy &amp; completeness", ck ? `${ck.pct}%` : "—",
+    // (🔗 what the trainee linked: their updated packet, renamed, and the client subfolder with the documents extracted from it)
+    + row("🔗 Their updated packet", pkU ? `<a href="${e(pkU)}" target="_blank" rel="noopener noreferrer">📦 Updated packet ↗</a>` : "—", pkU ? (fU ? `<a href="${e(fU)}" target="_blank" rel="noopener noreferrer">📁 Client subfolder ↗</a> <small>the documents extracted from the packet, each named by the convention (INTAKE - Document (VA’s Name))</small>` : "No client subfolder linked yet (the extracted documents)") : "Not linked yet: the trainee links it from their Drive on Day 8’s slides (📦 Your Assigned Packet: 🔗 Your corrected packet and 📁 Your client subfolder)")
+    + row("🔎 Accuracy of the files &amp; naming convention", ck ? `${ck.pct}%` : "—",
       // (🔎 Check beside "rule by rule", on the same line: inside the summary, its click kept from opening or closing the rubric)
       (() => { const btn = pkU ? ` <button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;vertical-align:middle;" ${checking ? "disabled" : ""} onclick="event.preventDefault();event.stopPropagation();FTIntakeAdmin.check('${e(id)}')">${checking ? "Checking…" : "🔎 Check"}</button>` : "";
-        return ck ? `<details><summary>The Saving Intake Packet rubric, rule by rule${btn}</summary>${checkHtml(ck, true)}</details>` : "Not checked" + btn; })(), ck ? pctCls(ck.pct) : "")
+        return ck ? `<details open><summary>Each document extracted and named by the convention, rule by rule${btn}</summary>${checkHtml(ck, true)}</details>` : "Not checked" + btn; })(), ck ? pctCls(ck.pct) : "")
     // (no 🎬 Demo case row: the trainer runs the demo's case from Ring Channel's Scenario Picker)
-    // (📝 the worksheet is answered on the platform — Day 8's deck, "Activity: Worksheet for Intake Documents", or the Intake
-    // Knowledge Check: answers[] — and read here, under the grade; a Google Doc's link from before still opens)
-    + row("📝 Intake Worksheet", (ws && Array.isArray(ws.answers) ? "📝 Answered on the platform" : ws && wsLink(ws.answer) ? `<a href="${e(ws.answer)}" target="_blank" rel="noopener noreferrer">📝 Open ↗</a>` : "—") + (x.g ? ` <b>${e(String(x.g.pct))}%</b>` : ""),
-      wsGradeHtml(id, x.g) + (ws && Array.isArray(ws.answers) ? wsAnswersHtml(ws)
-        : ws && wsLink(ws.answer) ? (ws.found || !ws.submittedAt ? "Found in their Assessments/Activities folder" : `Submitted ${e(new Date(ws.submittedAt).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}))}`)
-        : "Not submitted yet: the trainee answers it on Day 8’s deck (Activity: Worksheet for Intake Documents)"));
+    // (📝 the Intake Worksheet isn't here: its grade, its comment and the trainee's answers are under its score, in ✍️ Knowledge
+    // Checks, Assessments & Activities → 📝 Activities on the same page — js/ft-batch-sheet.js, FTIntake.wsGradeHtml)
+    ;
 }
 // a write to a trainee's intakeassign record: one at a time per trainee, each on the record as saved now (read again first),
 // so the packet and the demo case never overwrite each other, whoever changed the other one and however quickly
@@ -545,6 +543,7 @@ window.FTIntakeAdmin = {
       cur.assess = Object.assign({}, cur.assess, {[WS]: g});
       if(await sharedSet("trackerreview:" + id, cur) === false) throw new Error("save");
       (TC[id] = TC[id] || {}).g = g; toast("✓ Saved. The grade is on the trainee’s 🏅 Score Card.");
+      window.dispatchEvent(new CustomEvent("ft-intakews-graded", {detail: {id, g}}));   // (📋 Batch Sheet: the score above it)
     }catch(err){ toast("Couldn’t save. Check your connection."); }
     btn.disabled = false; if(onSheet()) render();
   },
@@ -669,6 +668,7 @@ window.FTIntake = {
   dlPacket(b, view){ const n = Number((K.mine || {}).packet) || 0; return packetBlob({n}, b, view, `Intake Packet ${n}.pdf`); },
   data,
   cardHtml,   // 📦 a trainee's Intake Packet on their 📋 Batch Sheet page
+  wsGradeHtml,   // 📝 the Intake Worksheet's grade and comment, under its score on the 📋 Batch Sheet (✍️ → 📝 Activities)
   cardReload(){ Object.keys(TC).forEach(k => { if(TC[k] && typeof TC[k] === "object") TC[k].at = 0; }); },   // (↻ Refresh)
   // the trainee's assigned mock call (its CMS call id), for the trainer's scoring sheet to keep with the score
   // (read fresh from the saved record; undefined when it can't be known: the cases didn't load, or the read failed)
