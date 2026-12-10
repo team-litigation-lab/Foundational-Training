@@ -474,16 +474,15 @@ function wsAnswersHtml(ws){
     <table class="ftis-wsf-t"><thead><tr><th>Intake document</th><th>Their answer: its content and purpose</th></tr></thead><tbody>${WS_ROWS.map((t, i) => `<tr><td>INTAKE - ${e(t)}</td><td>${a[i] && String(a[i]).trim() ? e(a[i]).replace(/\n/g, "<br>") : "<i style=\"color:#8A90A6\">(unanswered)</i>"}</td></tr>`).join("")}</tbody></table></details>`;
 }
 function wsGradeHtml(id, g){
-  return `<div class="ftis-wsg" data-wsg="${e(id)}"><label>Grade <input type="number" min="0" max="100" step="1" data-wss value="${g ? e(String(g.score)) : ""}" style="width:64px"> / 100</label>
-    <input type="text" data-wsc placeholder="Comment for the trainee" value="${g ? e(g.comment || "") : ""}" style="min-width:220px">
-    <button type="button" class="btn btn-ghost btn-sm" onclick="FTIntakeAdmin.gradeWs('${e(id)}', this)">💾 Save grade</button>
-    <small>${g && g.auto ? `🤖 Autograded ${e(g.when || "")} on their understanding and critical thinking: change the grade and 💾 Save to put yours in its place.` : e(WS_HOW) + (g ? ` · graded ${e(g.when || "")}` : "")}</small></div> `;
+  return `<div class="ftis-wsg" data-wsg="${e(id)}"><label>Grade <input type="number" min="0" max="100" step="1" data-wss value="${g ? e(String(g.score)) : ""}" onchange="FTIntakeAdmin.gradeWs('${e(id)}', this)" style="width:64px"> / 100</label>
+    <input type="text" data-wsc placeholder="Comment for the trainee" onchange="FTIntakeAdmin.gradeWs('${e(id)}', this)" value="${g ? e(g.comment || "") : ""}" style="min-width:220px">
+    <small>${g && g.auto ? `🤖 Autograded ${e(g.when || "")} on their understanding and critical thinking. Saved automatically: change the grade or comment to put yours in its place (it saves as you leave the box).` : e(WS_HOW) + (g ? ` · graded ${e(g.when || "")} · saved` : " The grade saves automatically as you leave the box.")}</small></div> `;
 }
 // 🤖 the worksheet AUTOGRADED: once submitted on the platform (actsub:<id>.items.intakews.answers) and not graded yet, graded by
 // the AI grader on the trainer's side — each intake document's answer judged on the trainee's understanding and critical
 // thinking against what that document is and why the firm uses it (no answer sheet) — saved as the grade
-// (trackerreview:<id>.assess.intakews, auto: true). The trainer reads it on the card and can change it: 💾 Save grade puts
-// theirs in its place. Called when 📦 Intake Packets / 📋 Batch Sheet loads a trainee (once a visit each).
+// (trackerreview:<id>.assess.intakews, auto: true). The trainer reads it on the card and can change it: a change to the grade or comment saves by itself and puts
+// theirs in its place (saved on change, no button). Called when 📦 Intake Packets / 📋 Batch Sheet loads a trainee (once a visit each).
 const WS_AUTO = {};
 async function wsAutoGrade(id){
   if(!id || WS_AUTO[id] || typeof callAIJson !== "function" || !(state.isAdmin && !state.adminPreview)) return null;
@@ -523,7 +522,8 @@ window.FTIntakeAdmin = {
   batch(b){ AD.batch = b; render(); },
   async gradeWs(id, btn){
     const box = btn.closest("[data-wsg]"), sv = String(box.querySelector("[data-wss]").value || "").trim(), n = Number(sv);
-    if(sv === "" || !isFinite(n) || n < 0 || n > 100){ toast("Give a grade from 0 to 100."); return; }
+    if(sv === ""){ if(btn.matches("[data-wss]")) return; toast("Give a grade from 0 to 100 too: the comment saves with it."); return; }
+    if(!isFinite(n) || n < 0 || n > 100){ toast("Give a grade from 0 to 100."); return; }
     const score = Math.round(n), comment = String(box.querySelector("[data-wsc]").value || "").trim().slice(0, 1500), now = new Date();
     const when = now.toLocaleString("en-US", {timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) + " ET";
     const g = {at: now.toISOString(), when, title: "Intake Worksheet", score, max: 100, pct: score, comment, by: "trainer"};
