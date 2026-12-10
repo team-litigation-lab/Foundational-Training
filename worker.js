@@ -1076,7 +1076,14 @@ async function callClaude(env, req) {
 
 async function callGemini(env, rawBody, user) {
   let req; try { req = JSON.parse(rawBody); } catch (e) { return json({ error: "Invalid request" }, 400); }
-  if (gatewayOn(env)) return await viaGateway(env, req, user);   // (Claude, when set on the Portal, answers there first)
+  // (Claude, when set on the Portal, answers there first.) The gateway refusing (its shared budget: this site's share of the day
+  // used, the day's budget, the minute) or failing isn't the end: this Worker's own keys (ANTHROPIC_API_KEY, the Gemini pool)
+  // answer instead, when it has any, so a trainer's ✨ Humanize remarks or a grading isn't left with "the AI isn't available".
+  if (gatewayOn(env)) {
+    const g = await viaGateway(env, req, user);
+    if (g.ok || !(claudeOn(env) || hasGemini(env))) return g;
+    console.error("The AI gateway didn't answer (" + g.status + "): this Worker's own keys take the request");
+  }
   // Claude first when ANTHROPIC_API_KEY is set; the Gemini pool below only when Claude can't answer.
   let claudeFail = null;
   if (claudeOn(env)) {
