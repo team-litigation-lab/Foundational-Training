@@ -602,8 +602,8 @@ s3: html => {
   if(brk < 0) throw new Error("Day 8's demo instructions no longer end on a page break");
   // (no "🎬 Your Intake Demo case" box on the trainee's deck: the trainer runs the demo's case, so it only confused them — the
   // case is still on the trainer's scoring sheet, js/ft-intake.js .ftis-mcase)
-  // (📦 the trainee's assigned Intake Packet, the one they save in the demo, on page 1 under the instructions: js/ft-intake.js .ftis-packet)
-  return DEMO_SLIDE.slice(0, brk) + `<div class="ftis-packet"></div>\n` + DEMO_SLIDE.slice(brk) + `<div class="trainer-slot" data-slot="8:dd-demo"></div>\n` + html.slice(to);
+  // (📦 the trainee's assigned Intake Packet, the one they save in the demo: a button on page 1 to its own activity sheet, #/intakepacket)
+  return DEMO_SLIDE.slice(0, brk) + `<div class="ftdd-pq-go ftdd-sheetgo"><button type="button" class="btn btn-navy" onclick="goto('intakepacket')">📦 Open my Intake Packet activity sheet →</button></div>\n` + DEMO_SLIDE.slice(brk) + `<div class="trainer-slot" data-slot="8:dd-demo"></div>\n` + html.slice(to);
 }},
 // Day 2's first set of tasks: both videos and the reference sheet play in the slide (data-embed, js/ft-day-decks.js visual),
 // and the note ends on ✅ Done (js/ft-buffer.js) instead of typing "done" in the GC; the assessments are split off after it
@@ -751,9 +751,9 @@ function DAY8_INS(x){
   const out = [DAY8_VIDEO.trim(), /<div class="ftis-forms"[^\n]*<\/div>\n?/, /<p>Prototype CMS: Intake \(a blank intake to fill in as you ask\)<\/p>\n<p><a [^\n]*<\/a><\/p>\n?/,
     /<p>Intake Call Simulator \(the Intake Line on LSH Ring Channel\)<\/p>\n<p><a [^\n]*<\/a><\/p>\n?/];
   for(const m of out){ const y = typeof m === "string" ? x.replace(m, "") : x.replace(m, ""); if(y === x) throw new Error(`Day 8's instructions no longer hold ${String(m).slice(0, 60)}`); x = y; }
-  // (📦 the trainee's assigned Intake Packet, the one they save in the SA demonstration, under its instructions: js/ft-intake.js .ftis-packet)
+  // (📦 the trainee's assigned Intake Packet is on its own activity sheet, #/intakepacket: the slide's button opens it, not a form on the deck)
   if(!x.includes("<p><b>2. Intake Mock Call")) throw new Error("Day 8's instructions no longer have the Intake Mock Call part");
-  x = x.replace("<p><b>2. Intake Mock Call", '<div class="ftis-packet"></div>\n<p><b>2. Intake Mock Call');
+  x = x.replace("<p><b>2. Intake Mock Call", '<div class="ftdd-pq-go ftdd-sheetgo"><button type="button" class="btn btn-navy" onclick="goto(\'intakepacket\')">📦 Open my Intake Packet activity sheet →</button></div>\n<p><b>2. Intake Mock Call');
   return x.replace("please use your idle time to practice handling intake calls through the Call Simulator.", "please use your idle time to practice handling intake calls: see <b>Practice Intake Calls</b>, after the video.");
 }
 const DAY8_PRACTICE = '<p><b>☎ Practice Intake Calls</b></p>\n' +
@@ -907,14 +907,14 @@ const LOR_GUIDE = () => {
   if(p3.some(b => !p1.find(a => a.h === b.h))) throw new Error("Activity 2's LOR instructions have a step Activity 1's don't: lay them out anew");
   // (the templates are in the platform's LOR Drafting tool, not the training GC: the first card opens it, to download them; the
   // letters are edited on the trainee's computer, uploaded to their Drive folder, and handed in on the last card: js/ft-lor.js
-  // .ftlor-hand, the Drive links the trainer scores on 🧑‍🏫 Graders → 📝 Assessments)
+  // .ftlor-hand on its own activity sheet, #/lorhand, the Drive links the trainer scores on 🧑‍🏫 Graders → 📝 Assessments)
   const use = cards.find(c => c.h === "Use the Template");
   if(!use || use.lis.join("") !== "<li>Open the LOR template provided in the training GC.</li>") throw new Error("The LOR guidelines' Use the Template step has changed: point it at the LOR Drafting tool anew");
   use.lis = ["<li>Download the 1P and 3P LOR templates from the platform’s LOR Drafting tool, then edit them on your computer.</li>"];
   use.post = `<div class="ftdd-pq-go"><button type="button" class="btn btn-navy" onclick="goto('lor')">🧰 Open the LOR Drafting tool to download the templates →</button></div>`;
   const save = cards.find(c => c.h === "Saving the File");
   if(!save) throw new Error("The LOR guidelines no longer have a Saving the File step: put the LORs' hand-in (.ftlor-hand) anew");
-  save.post = `<div class="ftlor-hand"></div>`;
+  save.post = `<div class="ftdd-pq-go ftdd-sheetgo"><button type="button" class="btn btn-navy" onclick="goto('lorhand')">📤 Open the LOR hand-in sheet →</button></div>`;
   // (four cards to a page, so they read at full size: LOR_HALF, where the slide turns its page, build ROWS[11])
   const card = (c, k) => `<div class="ftdd-card4"><p class="ftdd-card4-h">${k + 1}. ${c.h}</p><ul>${c.lis.join("")}</ul>${c.post || ""}</div>\n`;
   return '<h3>Activities 1 &amp; 2: Drafting the 1P and 3P LORs</h3>\n<div class="ftdd-lor-cards">\n' + cards.slice(0, 4).map(card).join("") + "</div>\n" + LOR_HALF +

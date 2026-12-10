@@ -73,7 +73,7 @@ for (let n = 2; n <= 16; n++) { const d = D[n]; if (!d) continue;
 // links to them), the "F/E" reminders on a page of their own; and the evaluation's slide is one block, without the guide's
 // opening line and with no LOR screenshot
 const lor = D[11] && D[11].slides.filter(s => /LOR Drafting Activity/.test(s.h));
-if (!lor || lor.length !== 1 || (lor[0].html.match(/<div class="ftdd-card4"><p class="ftdd-card4-h">\d\. /g) || []).length !== 8 || !/goto\('lor'\)/.test(lor[0].html) || !/class="ftlor-hand"/.test(lor[0].html) || !/Download the 1P and 3P LOR templates/.test(lor[0].html)
+if (!lor || lor.length !== 1 || (lor[0].html.match(/<div class="ftdd-card4"><p class="ftdd-card4-h">\d\. /g) || []).length !== 8 || !/goto\('lor'\)/.test(lor[0].html) || !/goto\('lorhand'\)/.test(lor[0].html) || /class="ftlor-hand"/.test(lor[0].html) || !/Download the 1P and 3P LOR templates/.test(lor[0].html)
   || !/ftdd-pgbreak[^]*Additional Reminders/.test(lor[0].html) || /Objective|1aRMbhtBTZ3wxDDo5Ww1sERL5frjdNNHw|Before saving your LOR|training GC/.test(lor[0].html)
   || D[11].slides.some(s => /11N15MFcvSedCvByQ4GqHqt9BKZqlSxVu/.test(s.html)))
   fail(`Day 11's LOR Drafting guidelines aren't one slide of cards with the LOR Drafting tool: ${JSON.stringify((lor || []).map(s => s.id))}`);
@@ -476,7 +476,9 @@ if (D[11] && D[11].slides.some(s => /update this section of your TAM|image32/.te
   // the packet's case is the Day 8 demo's: its preparation slide (s3p) carries the case box
   await page.evaluate(() => FTDayDecks.open(8, FTDayDecks.at(8, 's3p'))); await page.waitForTimeout(1500);
   if (await page.$('.ftdd-sheet .ftis-mockcall')) fail("Day 8's demo preparation slide still has the Intake Demo case box");
-  if (!(await page.$('.ftdd-sheet .ftis-packet'))) fail("Day 8's demo preparation slide has no 📦 Your Assigned Packet box");
+  // (📦 the packet is handed in on its own activity sheet, #/intakepacket, not on the deck: the slide has its button)
+  if (await page.$('.ftdd-sheet .ftis-packet')) fail("Day 8's demo preparation slide still has the packet form on the deck");
+  if (!(await page.$(`.ftdd-sheet [onclick*="goto('intakepacket')"]`))) fail("Day 8's demo preparation slide has no button to the 📦 Intake Packet activity sheet");
 
   // no ✍️ Knowledge Check button on any day card (the day goes in the deck's order); 🎮 Knowledge Games are removed:
   // no 🎮 button anywhere, and #/kcgames is no page of the platform
