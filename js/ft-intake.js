@@ -80,7 +80,6 @@ function consultHtml(d){
    intakeassign:<traineeId> {packet, at} (the trainee reads it, only admins write it). The slide shows the trainee
    their own packet as soon as it is assigned, with its download and their own Assessments/Activities folder
    (📁 My Drive links, drive:<id>.folder) to save it in. */
-const PFOLDER = "https://drive.google.com/drive/folders/1JbAieyhJ6XVsRvNXMUUtVfRwY_0KNymT?usp=sharing";   // the Redacted Intake Packets
 const DFOLDER = "https://drive.google.com/drive/folders/1RW_VV4gb6nVni5I-A1MjNwifRMh0T8o0"; // the Additional Intake Documents
 const NPACK = 20;   // Intake Packets 1–20 (their clients and Drive links are set in Admin → 📦 Intake Packets)
 const DOCS = ["Client Communication Disclosure", "Signature Certificate", "CM Notes", "Police Report", "TAR/Traffic Accident Report",
@@ -213,17 +212,25 @@ function packetHtml(){
   const n = K.mine && Number(K.mine.packet);
   if(!n) return head + ph;
   const pk = packets()[n] || {}, who = firstName() || "VA’s Name", name = `INTAKE - Packet (${who})`, client = clientOf(n);
-  // ⬇ the packet: its own file when the trainer saved one before, else the Redacted Intake Packets folder (Packet n in it)
-  const dl = pk.url ? btn(downloadUrl(pk.url), "⬇ Download my packet", "btn-navy") + viewBtn(pk.url, `Intake Packet ${n}`, "👁 View it")
-    : btn(K.set.folder || PFOLDER, `⬇ Download Packet ${n} from the packets folder ↗`, "btn-navy");
+  // ⬇ the packet, kept on the platform (worker.js /api/intake/packet/get): the trainee downloads only their own; never the
+  // folder of every packet. (A packet not brought onto the platform yet: its own Drive file, else a word to the facilitator.)
+  const dl = pk.file ? `<button type="button" class="btn btn-navy btn-sm" onclick="FTIntake.dlPacket(this)">⬇ Download my packet (PDF)</button> <button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.dlPacket(this, true)">👁 View it</button>`
+    : pk.url ? btn(downloadUrl(pk.url), "⬇ Download my packet", "btn-navy") + viewBtn(pk.url, `Intake Packet ${n}`, "👁 View it")
+    : `<span class="ftis-pk-note">Your packet isn’t on the platform yet: tell your facilitator.</span>`;
+  const ex = `INTAKE - Police Report (${e(who)})`;
   return head + `<div class="ftis-pk-card"><div class="ftis-pk-n">${n}</div><div><b>Intake Packet ${n}</b>${client ? `<small>Client: <b>${e(client)}</b> · name your subfolder after them</small>` : ""}</div></div>
     <div class="ftis-pk-act">${dl}${folderBtn()}</div>
     <ol class="ftis-pk-steps">
-      <li><b>Download</b> your packet and work on your own copy.</li>
-      <li><b>Rename</b> it <code class="ftis-name">${e(name)}</code> ${firstName() ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.copy(this)" data-copy="${e(name)}">📋 Copy</button>` : ""}</li>
-      <li><b>Extract</b> every document in it, each named under the naming convention: <code>INTAKE - Police Report (${e(who)})</code>.</li>
-      <li><b>Upload</b> the renamed packet with its documents into a subfolder of your Assessments/Activities folder named after ${client ? `<b>${e(client)}</b>` : "your client"} (the Intake Worksheet stays outside it).</li>
-      <li><b>Link</b> both below, then <b>🔎 Check my packet</b>: it’s checked for accuracy and completeness, and your trainer sees the result (yours shows here once the demos are done).</li></ol>
+      <li><b>Download</b> your packet above. It is yours alone: work on this copy.</li>
+      <li><b>Rename</b> the file <code class="ftis-name">${e(name)}</code> ${firstName() ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.copy(this)" data-copy="${e(name)}">📋 Copy</button>` : ""}</li>
+      <li><b>Make the client subfolder:</b> in Google Drive, open your <b>Assessments/Activities</b> folder (📁 button above) → <b>New → Folder</b>, named <b>${client ? e(client) : "after your client"}</b>.</li>
+      <li><b>Extract</b> every document in the packet as a PDF of its own, each named under the naming convention, e.g. <code>${ex}</code>.</li>
+      <li><b>Upload</b> the renamed packet and all its extracted documents into that client subfolder. (Your Intake Worksheet is answered on the platform: it doesn’t go in the folder.)</li>
+      <li><b>Link your Drive</b> below, so your facilitator and the check can open them:
+        <ul><li><b>The packet:</b> in Drive, right-click your renamed packet → <b>Share</b> → General access: <b>Anyone with the link</b> (Viewer) → <b>Copy link</b>, and paste it in <b>🔗 Your corrected packet</b>.</li>
+          <li><b>The subfolder:</b> right-click the client subfolder → <b>Share</b> → <b>Anyone with the link</b> (Viewer) → <b>Copy link</b>, and paste it in <b>📁 Your client subfolder</b>.</li>
+          <li>Then <b>💾 Save</b>.</li></ul></li>
+      <li><b>🔎 Check my packet:</b> it is checked for accuracy and completeness, and your facilitator sees the result (yours shows here once the demos are done).</li></ol>
     <div class="ftis-pk-link"><b>🔗 Your corrected packet</b> <small>Open it in your Drive, copy its link (…/file/d/…).</small>
       <div class="ftis-ws-row"><input type="url" id="ftisPkLink" placeholder="https://drive.google.com/file/d/…" value="${e(K.packetLink || "")}" aria-label="The Drive link of your corrected packet"></div>
       <b>📁 Your client subfolder</b> <small>The folder with the packet and its extracted documents (…/drive/folders/…).</small>
@@ -376,17 +383,23 @@ function adminHtml(){
   if(calls) AD.rows.forEach(r => { const v = AD.recs[r.id] || {}; if(v.packet && !v.call && !AD.paired[r.id]){ AD.paired[r.id] = 1; const c = pairedCall(v.packet); if(c) writeAssign(r.id, {call: c.id, callAt: new Date().toISOString(), client: String(c.name || "")}).catch(() => {}); } });
   const batches = [...new Set(AD.rows.map(r => r.batch).filter(Boolean))].sort(), rows = AD.rows.filter(r => !AD.batch || r.batch === AD.batch);
   const opt = (n, cur) => `<option value="${n}" ${n === cur ? "selected" : ""}>${n ? `Packet ${n}${pk[n] && pk[n].client ? " · " + e(pk[n].client) : ""}` : "Not assigned"}</option>`;
-  const set = Object.keys(pk).filter(n => pk[n] && (pk[n].client || pk[n].url)).length, given = rows.filter(r => AD.assign[r.id]).length;
+  const set = Object.keys(pk).filter(n => pk[n] && pk[n].file).length, given = rows.filter(r => AD.assign[r.id]).length;
+  const legacy = Object.keys(pk).filter(n => pk[n] && pk[n].url && !pk[n].file);
   // (fits on one screen: the trainees side by side in three columns, and the packets' clients and links in three columns)
-  return `<div class="card ftis-admin"><div class="ff-bar"><div><h3>📦 Intake Packets</h3><p class="fss-muted">Each trainee sees their packet on Day 8’s slides (<b>📦 Your Assigned Packet</b>, where they link it from their Drive) with its 🎬 demo case, from the <a href="${e(K.set.folder || PFOLDER)}" target="_blank" rel="noopener">packets folder ↗</a>. Their work on it: their <a href="#" onclick="state.adminTab = 'batchsheet'; render(); return false;">📋 Batch Sheet</a> page.</p></div>
+  return `<div class="card ftis-admin"><div class="ff-bar"><div><h3>📦 Intake Packets</h3><p class="fss-muted">The packets are kept on the platform: each trainee downloads only the one assigned to them, on their 📦 Intake Packet page (where they also link their work from their Drive), with its 🎬 demo case. Their work on it: their <a href="#" onclick="state.adminTab = 'batchsheet'; render(); return false;">📋 Batch Sheet</a> page.</p></div>
       <span><select onchange="FTIntakeAdmin.batch(this.value)"><option value="">All batches</option>${batches.map(b => `<option ${b === AD.batch ? "selected" : ""}>${e(b)}</option>`).join("")}</select></span></div>
     <h4>Assign the packets <small class="ftis-count">${given} of ${rows.length} assigned</small></h4>
     ${rows.length ? `<div class="ftis-assign">${rows.map(r => `<div class="ftis-acell"><b title="${e(r.name)}${r.batch ? " · " + e(r.batch) : ""}">${e(r.name)}${AD.batch ? "" : `<span class="fss-muted"> ${e(r.batch)}</span>`}</b>
         <select aria-label="Packet for ${e(r.name)}" onchange="FTIntakeAdmin.assign('${e(r.id)}', this.value)">${[0, ...Array.from({length: NPACK}, (_, i) => i + 1)].map(n => opt(n, AD.assign[r.id] || 0)).join("")}</select></div>`).join("")}</div>`
       : `<p class="fss-muted">No approved trainees${AD.batch ? " in this batch" : ""}.</p>`}
-    <div class="ftis-phead"><h4>The packets <small class="ftis-count">${set} of ${NPACK} set</small></h4><p class="fss-muted">Each packet’s client (the trainee names their subfolder after them) and its Drive link, shared “Anyone with the link can view”.</p>
-      <button class="btn btn-navy btn-sm" onclick="FTIntakeAdmin.save()">💾 Save the packets</button></div>
-    <div class="ftis-aedit">${Array.from({length: NPACK}, (_, i) => i + 1).map(n => `<div class="ftis-prow"><b>${n}</b><input id="ftisC${n}" aria-label="Packet ${n}: client’s name" placeholder="Client’s name" value="${e((pk[n] || {}).client || "")}"><input id="ftisU${n}" aria-label="Packet ${n}: Drive link" placeholder="https://drive.google.com/file/d/…" value="${e((pk[n] || {}).url || "")}"></div>`).join("")}</div></div>`;
+    <div class="ftis-phead"><h4>The packets <small class="ftis-count">${set} of ${NPACK} on the platform</small></h4><p class="fss-muted">Each packet’s client (the trainee names their subfolder after them) and its PDF, uploaded here. Trainees never see the list: only their own packet.</p>
+      ${legacy.length ? `<button class="btn btn-ghost btn-sm" ${AD.importing ? "disabled" : ""} onclick="FTIntakeAdmin.importAll(this)">${AD.importing ? `Bringing them in… ${e(AD.importing)}` : `📥 Bring the ${legacy.length} Drive-linked packet${legacy.length === 1 ? "" : "s"} onto the platform`}</button>` : ""}
+      <button class="btn btn-navy btn-sm" onclick="FTIntakeAdmin.save()">💾 Save the clients</button></div>
+    <div class="ftis-aedit">${Array.from({length: NPACK}, (_, i) => i + 1).map(n => { const p = pk[n] || {}, f = p.file;
+      return `<div class="ftis-prow"><b>${n}</b><input id="ftisC${n}" aria-label="Packet ${n}: client’s name" placeholder="Client’s name" value="${e(p.client || "")}">
+        <span class="ftis-pfile">${f ? `<button type="button" class="ftis-pf-ok" title="${e(f.name || "")}${f.at ? " · uploaded " + e(new Date(f.at).toLocaleDateString()) : ""}" onclick="FTIntakeAdmin.viewFile(${n}, this)">📄 PDF · ${(f.size / 1048576).toFixed(1)} MB</button>` : p.url ? `<span class="ftis-pf-old" title="Still a Drive link: bring it onto the platform, or upload its PDF">🔗 Drive link</span>` : `<span class="ftis-pf-none">No PDF yet</span>`}
+          <label class="btn btn-ghost btn-sm ftis-pf-up">${f ? "⬆ Replace" : "⬆ Upload PDF"}<input type="file" accept="application/pdf,.pdf" hidden onchange="FTIntakeAdmin.upload(${n}, this)"></label>
+          ${f ? `<button type="button" class="ftis-pf-x" title="Remove this PDF" aria-label="Remove packet ${n}'s PDF" onclick="FTIntakeAdmin.removeFile(${n})">✕</button>` : ""}</span></div>`; }).join("")}</div></div>`;
 }
 /* 📦 A trainee's Intake Packet on their page of 📋 Batch Sheet (js/ft-batch-sheet.js perTraineeHtml), with their 🏅 Score
    Card: the packet assigned, their packet and subfolder links, 🔎 the accuracy & completeness check (with 🔎 Check), the
@@ -564,17 +577,46 @@ window.FTIntakeAdmin = {
   },
   async save(){
     // read the form first: loading the saved settings re-renders the page and the form with it
+    // (only the clients are typed here: each packet's PDF is uploaded on its row, and kept as it is)
     const v = id => String((document.getElementById(id) || {}).value || "").trim();
-    const pk = {}; for(let n = 1; n <= NPACK; n++){ const c = v("ftisC" + n), u = v("ftisU" + n); if(c || u) pk[n] = {client: c, url: u}; }
-    const bad = Object.values(pk).map(x => x.url).filter(u => u && !/^https:\/\//.test(u));
-    if(bad.length){ toast("A link must start with https://"); return; }
+    const names = {}; for(let n = 1; n <= NPACK; n++) names[n] = v("ftisC" + n);
     await loadK(true);
     // (the additional intake documents' shared links are no longer edited here: the saved ones are kept as they are)
+    const old = (K.set && K.set.packets) || {}, pk = {};
+    for(let n = 1; n <= NPACK; n++){ const o = old[n] || {}, x = Object.assign({}, o, {client: names[n]}); if(!x.client) delete x.client; if(x.client || x.file || x.url) pk[n] = x; }
     const next = Object.assign({}, K.set, {packets: pk, updatedAt: new Date().toISOString()});
     const ok = await sharedSet("settings:intake", next);
     if(ok === false){ toast("Couldn’t save. Check your connection."); return; }
     K.set = next; K.at = Date.now(); toast("✓ Saved — trainees see it within two minutes."); render();
-  }
+  },
+  // ⬆ a packet's PDF onto the platform (worker.js /api/intake/packet/upload: R2, private)
+  async upload(n, input){
+    const f = input.files && input.files[0]; if(!f) return;
+    if(!/\.pdf$/i.test(f.name) && f.type !== "application/pdf"){ toast("Upload the packet as a PDF."); input.value = ""; return; }
+    if(f.size > 25 * 1048576){ toast("That file is too large: 25 MB at most."); input.value = ""; return; }
+    toast(`⬆ Uploading Packet ${n}…`);
+    let j = null, r = null;
+    try{ r = await fetch(`/api/intake/packet/upload?n=${n}&name=${encodeURIComponent(f.name)}`, {method: "POST", headers: Object.assign({}, authHeaders(), {"Content-Type": "application/pdf"}), body: f}); j = await r.json().catch(() => null); }catch(err){}
+    if(!(r && r.ok && j && j.packets)){ toast((j && j.error) || "The upload didn’t finish. Try again."); input.value = ""; return; }
+    K.set = Object.assign({}, K.set, {packets: j.packets}); K.at = Date.now(); toast(`✓ Packet ${n} is on the platform.`); render();
+  },
+  // 📥 the packets that are still Drive links, brought onto the platform one by one (worker.js /api/intake/packet/import)
+  async importAll(){
+    const pk = packets(), todo = Object.keys(pk).filter(n => pk[n] && pk[n].url && !pk[n].file).map(Number);
+    let ok = 0; const bad = [];
+    for(const n of todo){ AD.importing = `${ok + bad.length + 1} of ${todo.length}`; render();
+      let j = null, r = null; try{ r = await authFetch("/api/intake/packet/import", {n}); j = await r.json().catch(() => null); }catch(err){}
+      if(r && r.ok && j && j.packets){ ok++; K.set = Object.assign({}, K.set, {packets: j.packets}); } else bad.push(n); }
+    AD.importing = ""; K.at = Date.now(); render();
+    toast(bad.length ? `✓ ${ok} brought in. Packet${bad.length === 1 ? "" : "s"} ${bad.join(", ")} couldn’t be downloaded from Drive: upload ${bad.length === 1 ? "its" : "their"} PDF on the row.` : `✓ All ${ok} packets are on the platform; their Drive links are gone.`);
+  },
+  async removeFile(n){
+    if(!confirm(`Remove Packet ${n}'s PDF from the platform? A trainee assigned it can't download it until you upload it again.`)) return;
+    let j = null, r = null; try{ r = await authFetch("/api/intake/packet/remove", {n}); j = await r.json().catch(() => null); }catch(err){}
+    if(!(r && r.ok && j && j.packets)){ toast((j && j.error) || "Couldn’t remove it. Try again."); return; }
+    K.set = Object.assign({}, K.set, {packets: j.packets}); K.at = Date.now(); toast(`Packet ${n}'s PDF removed.`); render();
+  },
+  viewFile(n, b){ return packetBlob({n}, b, true, `Intake Packet ${n}.pdf`); }
 };
 if(typeof window.ftAdminTab === "function") ftAdminTab("intake", "📦 Intake Packets", adminHtml);
 
@@ -610,7 +652,21 @@ document.addEventListener("click", ev => {
 document.addEventListener("play", ev => { if(!ev.target.classList || !ev.target.classList.contains("ftis-audio")) return;
   document.querySelectorAll("audio.ftis-audio").forEach(a => { if(a !== ev.target) a.pause(); }); }, true);
 
+// ⬇ a packet's PDF from the platform (worker.js /api/intake/packet/get: a trainee's own assigned packet only), saved as a
+// file, or opened in a new tab to read (view)
+async function packetBlob(body, b, view, fname){
+  const w = view ? window.open("", "_blank") : null;
+  if(b) b.disabled = true;
+  let r = null; try{ r = await authFetch("/api/intake/packet/get", body); }catch(err){}
+  if(b) b.disabled = false;
+  if(!(r && r.ok)){ if(w) w.close(); const j = r ? await r.json().catch(() => null) : null; toast((j && j.error) || "The packet didn’t download. Try again."); return; }
+  const url = URL.createObjectURL(await r.blob());
+  if(w) w.location.href = url;
+  else { const a = document.createElement("a"); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 window.FTIntake = {
+  dlPacket(b, view){ const n = Number((K.mine || {}).packet) || 0; return packetBlob({n}, b, view, `Intake Packet ${n}.pdf`); },
   data,
   cardHtml,   // 📦 a trainee's Intake Packet on their 📋 Batch Sheet page
   cardReload(){ Object.keys(TC).forEach(k => { if(TC[k] && typeof TC[k] === "object") TC[k].at = 0; }); },   // (↻ Refresh)
@@ -857,6 +913,9 @@ main.main-ip{max-width:1500px;margin:0 auto;padding:18px 20px 48px;display:flex;
 .ftis-aedit{column-count:3;column-gap:22px;margin-top:6px;}
 @media(max-width:1000px){.ftis-assign{column-count:auto;columns:300px;} .ftis-aedit{column-count:auto;columns:420px;}}
 .ftis-prow{break-inside:avoid;display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1.5fr);gap:6px;align-items:center;padding:2px 0;}
+.ftis-pfile{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;} .ftis-pf-ok{border:0;background:#E7F6EC;color:#14603A;font:700 13px 'Inter',sans-serif;padding:4px 8px;border-radius:7px;cursor:pointer;}
+.ftis-pf-old{background:#FFF4E5;color:#8A4B00;font-weight:700;padding:4px 8px;border-radius:7px;} .ftis-pf-none{color:#8A90A2;font-weight:600;} .ftis-pf-up{cursor:pointer;margin:0;}
+.ftis-pf-x{border:0;background:none;color:#B42318;font-weight:800;cursor:pointer;padding:2px 4px;} .ftis-pk-steps ul{margin:4px 0 0;padding-left:18px;}
 .ftis-aedit input{box-sizing:border-box;width:100%;font:600 14px 'Inter',sans-serif;padding:4px 8px;border:1px solid var(--line,#d6d9e0);border-radius:7px;}
 .ftis-prow b{font-size:14px;color:#5B6178;text-align:right;} .ftis-asave{margin-top:12px;}
 @media(max-width:800px){.ftis-calls{grid-template-columns:minmax(0,1fr);}}

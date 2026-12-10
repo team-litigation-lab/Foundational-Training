@@ -2157,6 +2157,21 @@ async function gradeTranscription(env, id, n, o = {}) {
   await putKeepPdp(kv, rk, cur);
   return { status: 200, body: { ok: true, grade } };
 }
+// 📦 an Intake Packet's PDF on the platform (/api/intake/packet/*): read (bytes omitted), written (Uint8Array) or removed (null).
+// In R2 (DOCUMENTS) under private/, never served as a page; in KV (base64) where there is no R2.
+const PACKET_MAX = 25 * 1024 * 1024;
+async function packetFile(env, kv, n, bytes) {
+  const key = `private/ft/intake-packets/${Number(n)}.pdf`, kk = `packetfile:${Number(n)}`;
+  if (bytes === undefined) {
+    if (env.DOCUMENTS) { const o = await env.DOCUMENTS.get(key); if (o) return new Uint8Array(await o.arrayBuffer()); }
+    const b64 = await kv.get(kk); if (!b64) return null;
+    const bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out;
+  }
+  if (bytes === null) { if (env.DOCUMENTS) await env.DOCUMENTS.delete(key); await kv.delete(kk); return null; }
+  if (env.DOCUMENTS) { await env.DOCUMENTS.put(key, bytes, { httpMetadata: { contentType: "application/pdf" } }); return bytes; }
+  let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  await kv.put(kk, btoa(bin)); return bytes;
+}
 async function checkIntakePacket(env, id, hint = {}) {
   const kv = kvOf(env), get = (k) => getJSON(kv, k);
   const [rec, drive, asg, set] = await Promise.all([get(`trainee:${id}`), get(`drive:${id}`), get(`intakeassign:${id}`), get("settings:intake")]);
@@ -3821,6 +3836,58 @@ export default {
           else out.why = "no-account";
         } catch (e) { out.why = "portal"; }
         return json(out);
+      }
+      /* ---------- 📦 THE INTAKE PACKETS, kept on the platform (R2, the DOCUMENTS binding: private/ft/intake-packets/<n>.pdf, not
+         under a served path; in KV when there is no R2). The trainer uploads each packet's PDF in Admin → 📦 Intake Packets, or
+         brings it in once from the Drive link it had; a trainee downloads only the packet assigned to them (intakeassign:<id>),
+         never another one. settings:intake.packets[n].file = {name, size, at} says it is there; a packet brought in loses its
+         Drive link (settings:intake is read by everyone). ---------- */
+      if (path === "/api/intake/packet/upload" || path === "/api/intake/packet/import" || path === "/api/intake/packet/remove") {
+        if (tok.role !== "a") return json({ error: "Facilitators only" }, 403);
+        const u = new URL(request.url);
+        let n = 0, bytes = null, name = "";
+        if (path === "/api/intake/packet/upload") {
+          n = Number(u.searchParams.get("n")); name = String(u.searchParams.get("name") || "").replace(/[\r\n"]/g, "").slice(0, 200);
+          if ((Number(request.headers.get("content-length")) || 0) > PACKET_MAX) return json({ error: "That file is too large: 25 MB at most." }, 413);
+          bytes = new Uint8Array(await request.arrayBuffer());
+        } else n = Number(((await request.json().catch(() => ({}))) || {}).n);
+        if (!(n >= 1 && n <= 20)) return json({ error: "Which packet? 1 to 20." }, 400);
+        const set = JSON.parse((await kv.get("settings:intake")) || "null") || {};
+        set.packets = set.packets || {}; const pk = set.packets[n] = set.packets[n] || {};
+        if (path === "/api/intake/packet/remove") { await packetFile(env, kv, n, null); delete pk.file; }
+        else {
+          if (path === "/api/intake/packet/import") {
+            const fid = fileIdOf(pk.url || "");
+            if (!fid) return json({ error: `Packet ${n} has no Drive link to bring in: upload its PDF instead.` }, 400);
+            let tk = null; try { tk = await driveToken(env); } catch (e) { tk = null; }
+            bytes = await driveBytes(fid, tk);
+            if (!bytes) return json({ error: `Packet ${n} couldn't be downloaded from Drive (it must be a PDF shared “Anyone with the link”, 20 MB at most): upload its PDF instead.` }, 502);
+            name = `Intake Packet ${n}.pdf`;
+          }
+          if (!bytes || bytes.length < 5 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== "%PDF") return json({ error: "Upload the packet as a PDF." }, 400);
+          if (bytes.length > PACKET_MAX) return json({ error: "That file is too large: 25 MB at most." }, 413);
+          await packetFile(env, kv, n, bytes);
+          pk.file = { name: name || `Intake Packet ${n}.pdf`, size: bytes.length, at: new Date().toISOString() };
+          delete pk.url;
+        }
+        set.updatedAt = new Date().toISOString();
+        await kv.put("settings:intake", JSON.stringify(set));
+        return json({ ok: true, packets: set.packets });
+      }
+      // ⬇ a packet's PDF: a trainee's own assigned packet only; a facilitator's any (b.n)
+      if (path === "/api/intake/packet/get") {
+        const b = await request.json().catch(() => ({}));
+        let n = 0;
+        if (tok.role === "a") n = Number(b.n);
+        else {
+          const a = JSON.parse((await kv.get(`intakeassign:${tok.id}`)) || "null");
+          n = Number((a || {}).packet) || 0;
+          if (!n) return json({ error: "No packet is assigned to you yet: your facilitator assigns it during the session." }, 404);
+        }
+        if (!(n >= 1 && n <= 20)) return json({ error: "Which packet? 1 to 20." }, 400);
+        const bytes = await packetFile(env, kv, n);
+        if (!bytes) return json({ error: "Your packet isn't on the platform yet: tell your facilitator." }, 404);
+        return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="Intake Packet ${n}.pdf"`, "Cache-Control": "no-store" } });
       }
       if (path === "/api/intake/check") {
         const b = await request.json().catch(() => ({}));
