@@ -177,7 +177,11 @@ async function workerChecks() {
     for (let i = 0; i < nCrit; i++) await page.fill(`.fms-tbl tbody tr:nth-child(${i + 1}) input[type=number]`, '4');
     await page.fill('.fms-tbl tbody tr:nth-child(1) textarea', 'Clear intro');
     await page.fill('.fms-cmt textarea', 'Good, with improvements needed.');
-    await page.fill('.fms-fac', 'Coach Ana Reyes');
+    // (🧑‍🏫 Facilitated by is a dropdown of the names used; ➕ Another name… adds one)
+    if (await page.evaluate(() => document.querySelector('.fms-fac').tagName) !== 'SELECT') fail('Facilitated by isn\'t a dropdown');
+    page.once('dialog', d => d.accept('Coach Ana Reyes'));
+    await page.selectOption('.fms-fac', '__new'); await page.waitForTimeout(300);
+    if (await page.evaluate(() => document.querySelector('.fms-fac').value) !== 'Coach Ana Reyes') fail('➕ Another name… didn\'t add and pick the name');
     // (the Result follows the score: 4/5 is over the passing 3/5)
     // (💾 Save under the scoresheet, after the weighted average; not in the banner)
     if (!(await page.$('.fms-tbl + .fms-savebar [data-ms-save]')) || await page.$('.fms-banner [data-ms-save]')) fail('💾 Save should be under the weighted average, not in the banner');

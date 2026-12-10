@@ -778,6 +778,17 @@ setInterval(() => { if(!document.hidden) loadMyReview(); }, 60000);
 // 📋 the scoresheet in the pop-up (FTMetrics.open): the batch and trainee to pick, each criterion's score and Remarks, the
 // Result and 💾 Save, all on one screen
 // (the trainer who facilitated: the name last typed on this device, offered on the next sheet; js/ft-batch-admin.js keeps the same)
+// 🧑‍🏫 "Facilitated by" as a dropdown: the names already used (saved scores, the admin signed in, the last one picked on this
+// device), with ➕ Another name… to add one (it joins the list once saved with a score)
+window.ftFacOptions = window.ftFacOptions || ((names, cur) => { const all = [...new Set([...names, cur].map(x => String(x || "").trim()).filter(Boolean))].sort();
+  return `<option value="">Choose…</option>${all.map(n => `<option value="${String(n).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])}" ${n === String(cur || "").trim() ? "selected" : ""}>${String(n).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"})[c])}</option>`).join("")}<option value="__new">➕ Another name…</option>`; });
+window.ftFacOther = window.ftFacOther || (sel => {
+  if(sel.value !== "__new"){ sel.setAttribute("data-prev", sel.value); return true; }
+  const n = String(prompt("Facilitator’s name") || "").trim().slice(0, 120);
+  if(!n){ sel.value = sel.getAttribute("data-prev") || ""; return false; }
+  let o = [...sel.options].find(x => x.value === n);
+  if(!o){ o = document.createElement("option"); o.value = n; o.textContent = n; sel.insertBefore(o, sel.options[sel.options.length - 1]); }
+  sel.value = n; sel.setAttribute("data-prev", n); return true; });
 const facLast = () => { try{ return localStorage.getItem("ft-facilitator") || ""; }catch(err){ return ""; } };
 function metricsSheet(key){
   const rb = RUB().list[key], a = actOfRubric(key); if(!rb || !a) return "";
@@ -798,7 +809,7 @@ function metricsSheet(key){
       ${several.length > 1 ? `<select aria-label="Activity" onchange="FTMetrics.act('${e(key)}', this.value)">${several.map(x => `<option value="${e(x.id)}" ${x.id === a.id ? "selected" : ""}>${e(x.title)}</option>`).join("")}</select>` : ""}
       <select aria-label="Trainee" onchange="FTMetrics.who('${e(key)}', this.value)"><option value="">Choose a trainee…</option>${people.map(r => `<option value="${e(r.id)}" ${r.id === id ? "selected" : ""}>${e(r.name)}</option>`).join("")}</select>
       ${row && RES(c) !== "Not yet" ? `<span class="fss-pill ${pillCls(RES(c))}">Saved: ${e(RES(c))}${tScore(c) != null ? " · " + tScore(c) + "%" : ""}</span>` : ""}
-      <label>Facilitated by <input data-fac list="ftmsFacList" maxlength="120" value="${e((dr && dr.facilitator != null ? dr.facilitator : c.facilitator) || facLast())}" placeholder="Trainer’s name" ${row ? "" : "disabled"} oninput="FTMetrics.calc(this)"><datalist id="ftmsFacList">${[...new Set([facLast(), ...AD.rows.flatMap(x => Object.values(((x.rv || {}).acts) || {}).map(v => v && v.facilitator))].map(x => String(x || "").trim()).filter(Boolean))].sort().map(n => `<option value="${e(n)}">`).join("")}</datalist></label>
+      <label>Facilitated by <select data-fac data-prev="${e(((dr && dr.facilitator != null ? dr.facilitator : c.facilitator) || facLast()))}" ${row ? "" : "disabled"} onchange="if(ftFacOther(this)) FTMetrics.calc(this)">${ftFacOptions([facLast(), state.adminName, ...AD.rows.flatMap(x => Object.values(((x.rv || {}).acts) || {}).map(v => v && v.facilitator))], ((dr && dr.facilitator != null ? dr.facilitator : c.facilitator) || facLast()))}</select></label>
       <label>Result <select data-status ${row ? "" : "disabled"} onchange="FTMetrics.calc(this)">${STATUSES.map(x => `<option ${x === status ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       ${row ? SANDWICH_BTN("FTMetrics.sandwich(this)") : ""}
       <button type="button" class="btn btn-navy btn-sm ftms-save" title="The weighted average becomes the score in %, saved to the trainee’s scores (🧑‍🏫 Trainer Inputs)" ${row ? "" : "disabled"} onclick="FTMetrics.save(this)">💾 Save to ${row ? e(String(row.name).split(/\s+/)[0]) + "’s" : "the trainee’s"} scores</button></div>
@@ -946,7 +957,7 @@ window.ftTrainerItems = ctx => {
 .ftms-modal .ftms-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;}
 .ftms-modal .ftms-pick select{font:inherit;font-size:14px;padding:4px 8px;border:1px solid #C9D6BE;border-radius:8px;background:#fff;}
 .ftms-modal .ftms-pick .ftms-save{margin-left:auto;}
-.ftms-pick label{display:inline-flex;align-items:center;gap:6px;} .ftms-pick input[data-fac]{font:inherit;font-size:14px;padding:4px 8px;border:1px solid #C9D6BE;border-radius:8px;width:180px;max-width:100%;}
+.ftms-pick label{display:inline-flex;align-items:center;gap:6px;} .ftms-pick [data-fac]{font:inherit;font-size:14px;padding:4px 8px;border:1px solid #C9D6BE;border-radius:8px;width:180px;max-width:100%;}
 .ftms-modal .ftms-tbl{width:100%;border-collapse:collapse;font-size:13px;}
 .ftms-mine{margin:6px 0 0;font-weight:700;color:#166534;} .ftms-none{margin:6px 0;font-weight:600;color:#1E2340;}
 .ftms-modal .ftms-tbl th{background:#6AA84F;color:#fff;text-align:left;padding:5px 10px;font-weight:800;position:sticky;top:-10px;}

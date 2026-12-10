@@ -203,10 +203,21 @@ const isMock = a => { const rb = RUB().forAct(a); return /mock call/i.test(rb ? 
 const grow = t => { if(t && t.tagName === "TEXTAREA"){ t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; } };
 const growAll = () => document.querySelectorAll(".fms textarea").forEach(grow);
 // 🧑‍🏫 who facilitated the mock call or demo: typed by the trainer, offered again next time (this device), saved with the scores
+// 🧑‍🏫 "Facilitated by" as a dropdown: the names already used (saved scores, the admin signed in, the last one picked on this
+// device), with ➕ Another name… to add one (it joins the list once saved with a score)
+window.ftFacOptions = window.ftFacOptions || ((names, cur) => { const all = [...new Set([...names, cur].map(x => String(x || "").trim()).filter(Boolean))].sort();
+  return `<option value="">Choose…</option>${all.map(n => `<option value="${String(n).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c])}" ${n === String(cur || "").trim() ? "selected" : ""}>${String(n).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"})[c])}</option>`).join("")}<option value="__new">➕ Another name…</option>`; });
+window.ftFacOther = window.ftFacOther || (sel => {
+  if(sel.value !== "__new"){ sel.setAttribute("data-prev", sel.value); return true; }
+  const n = String(prompt("Facilitator’s name") || "").trim().slice(0, 120);
+  if(!n){ sel.value = sel.getAttribute("data-prev") || ""; return false; }
+  let o = [...sel.options].find(x => x.value === n);
+  if(!o){ o = document.createElement("option"); o.value = n; o.textContent = n; sel.insertBefore(o, sel.options[sel.options.length - 1]); }
+  sel.value = n; sel.setAttribute("data-prev", n); return true; });
 const FAC_KEY = "ft-facilitator";
 const lastFac = () => { try{ return localStorage.getItem(FAC_KEY) || ""; }catch(err){ return ""; } };
 const keepFac = v => { try{ if(v) localStorage.setItem(FAC_KEY, v); }catch(err){} };
-const facNames = () => [...new Set([lastFac(), ...Object.values(MS.rv).flatMap(rv => Object.values((rv && rv.acts) || {}).map(c => c && c.facilitator))].map(x => String(x || "").trim()).filter(Boolean))].sort();
+const facNames = () => [...new Set([lastFac(), state.adminName, ...Object.values(MS.rv).flatMap(rv => Object.values((rv && rv.acts) || {}).map(c => c && c.facilitator))].map(x => String(x || "").trim()).filter(Boolean))].sort();
 window.addEventListener("resize", () => requestAnimationFrame(growAll));
 /* 🧑‍🏫 Graders: Mock Calls & Demos — every mock call and demo scored on this one sheet, the Training Guide's format: the
    batch, the activity and the trainee picked at the top, then criterion | Score | Remarks (green header, banded rows) and the
@@ -297,7 +308,7 @@ function renderMockScores(){
       ${rb && window.ftSandwichBtn ? ftSandwichBtn(`FTMockScores.sandwich('${id}', this)`) : ""}<button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
     <div class="fms-foot">
       <label>Score (%) <input type="number" min="0" max="100" data-score value="${e(d.score)}" oninput="FTMockScores.score('${id}',this.value)"></label>
-      <label>Facilitated by <input class="fms-fac" list="fmsFacList" maxlength="120" value="${e(d.facilitator || "")}" placeholder="Trainer’s name" oninput="FTMockScores.field('${id}','facilitator',this.value)"><datalist id="fmsFacList">${facNames().map(n => `<option value="${e(n)}">`).join("")}</datalist></label>
+      <label>Facilitated by <select class="fms-fac" data-prev="${e(d.facilitator || "")}" onchange="if(ftFacOther(this)) FTMockScores.field('${id}','facilitator',this.value)">${ftFacOptions(facNames(), d.facilitator)}</select></label>
       <label>Date <input type="date" data-date value="${e(d.date)}" onchange="FTMockScores.field('${id}','date',this.value)"></label>
       <label class="fms-cmt">Comment <span>the trainee sees it</span><textarea rows="2" oninput="FTMockScores.field('${id}','comment',this.value)" placeholder="What went well, what to improve">${e(d.comment)}</textarea></label>
     </div>
