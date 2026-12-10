@@ -52,6 +52,18 @@ const failures = []; const fail = m => failures.push(m);
       w = await at();
       if (w.view !== 'daydeck' || w.day !== 9) fail(`#/${v}'s ← Back to the lesson didn't go back to Day 9: ${JSON.stringify(w)}`);
     }
+    // 4. 📝 Day 8's Worksheet for Intake Documents is its own activity sheet (#/intakews), not answered on the deck: the slide's
+    // button opens it, and ← Back to the lesson comes back to that slide
+    await page.evaluate(() => FTDayDecks.open(8, FTDayDecks.at(8, 'ws'))); await page.waitForTimeout(1000);
+    if (await page.$('main.main-ftdd .ftis-wsub textarea, main.main-ftdd .ftis-wsub')) fail("Day 8's Intake Worksheet is still answered on the deck");
+    const go = await page.$('main.main-ftdd [onclick*="goto(\'intakews\')"]'); if (!go) fail("Day 8's ws slide has no button to the worksheet's activity sheet");
+    else {
+      await go.click(); await page.waitForTimeout(1500);
+      const r = await page.evaluate(() => ({ view: state.view, rows: document.querySelectorAll('.ftis-wsub textarea').length }));
+      if (r.view !== 'intakews' || r.rows < 10) fail(`the worksheet's activity sheet didn't open with its documents: ${JSON.stringify(r)}`);
+      await page.click('[onclick*="FTLabRoute.home"]'); await page.waitForTimeout(1200);
+      w = await at(); if (w.view !== 'daydeck' || w.day !== 8 || w.id !== 'ws') fail(`the worksheet's ← Back to the lesson didn't go back to its slide: ${JSON.stringify(w)}`);
+    }
   } catch (e) { fail(e.stack || String(e)); }
   await browser.close();
   if (failures.length) { console.error('Practice Lab off test FAILED:\n  - ' + failures.join('\n  - ')); process.exit(1); }

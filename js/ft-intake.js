@@ -687,8 +687,21 @@ window.FTIntake = {
 /* 🛠 📦 the Intake Packet activity on the Practice Lab (#/intakepacket): Day 8's steps, done here rather than on the deck —
    the assigned packet to download and rename, the documents to extract and rename, the Intake Worksheet answered on the
    platform, and item #16 of the Monitoring Sheet. The 📦 packet box and the worksheet are the same as everywhere (paint). */
-window.EXTRA_ROUTE_VIEWS = (window.EXTRA_ROUTE_VIEWS || []).concat(["intakepacket"]);
-window.EXTRA_ROUTE_LABELS = Object.assign({}, window.EXTRA_ROUTE_LABELS || {}, {intakepacket: "Intake Packet"});
+window.EXTRA_ROUTE_VIEWS = (window.EXTRA_ROUTE_VIEWS || []).concat(["intakepacket", "intakews"]);
+window.EXTRA_ROUTE_LABELS = Object.assign({}, window.EXTRA_ROUTE_LABELS || {}, {intakepacket: "Intake Packet", intakews: "Worksheet for Intake Documents"});
+// 📝 Day 8's Worksheet for Intake Documents on its own activity sheet (#/intakews), not on the deck: the deck's slide opens it,
+// and ← Back to the lesson / 📤 Submit (ftActivityDone) bring the trainee back to that slide
+const __wsRender = window.render;
+window.render = function(){
+  if(state.view !== "intakews") return __wsRender.apply(this, arguments);
+  if(!state.traineeId && !state.isAdmin && !state.adminPreview){ state.view = "dashboard"; return __wsRender.apply(this, arguments); }
+  document.getElementById("app").innerHTML = renderTopbar() + `<main class="main-ip ft-body"><a class="back-link" onclick="FTLabRoute.home()">&larr; Back to the lesson</a>
+    <div class="ip-hero"><p class="lp-eyebrow">Day 8 · Intake Training · Activity Sheet</p><h1>📝 Worksheet for Intake Documents</h1>
+      <p>For each intake document, describe its content and its purpose, then 📤 Submit. Your facilitator sees it, and it is graded on your understanding and critical thinking.</p></div>
+    <div class="card ip-steps"><div class="ftis-wsub"></div></div></main>` + (typeof renderFooter === "function" ? renderFooter() : "");
+  try{ afterRender(); }catch(err){}
+  try{ loadK(); paint(); }catch(err){}
+};
 const __ipRender = window.render;
 window.render = function(){
   if(state.view !== "intakepacket") return __ipRender.apply(this, arguments);

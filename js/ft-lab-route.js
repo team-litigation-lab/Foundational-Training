@@ -30,6 +30,7 @@
     [/FTDrills\.start\('([\w-]+)'\)/, m => "drills:" + m[1]],
     [/goto\('drills'\)/, () => "drills"],
     [/FTGuide\.open\('([\w-]+)'\)/, m => "guide:" + m[1]],
+    [/goto\('intakews'\)/, () => "intakews"],
     [/goto\('simulators'\)/, () => ""]
   ];
   const keyOf = on => { for(const [re, f] of ROUTES){ const m = re.exec(on || ""); if(m) return f(m); } return null; };

@@ -170,7 +170,7 @@ function kindOf(s, html){
   // a demo the trainer runs live, one trainee at a time (Day 8's PM), not a recorded one
   // (🧑‍🏫 every demo and mock call is done with the facilitator: Facilitated, on the slide's pill and the card's row)
   // (📝 Day 8's Worksheet for Intake Documents, answered and submitted on its slide)
-  if(/class="ftis-wsub"/.test(html)) return {ic: "🧩", label: "Interactive activity"};
+  if(/class="ftis-wsub"|goto\('intakews'\)/.test(html)) return {ic: "🧩", label: "Interactive activity"};
   if(/(?:Trainer )?Facilitated Demo|data-slot="8:dd-demo"/.test(html)) return {ic: "🧑‍🏫", label: "Facilitated"};
   if(/transcription/i.test(h)) return {ic: "🎧", label: "Transcription"};
   if(/mock call/i.test(h)) return {ic: "🧑‍🏫", label: "Facilitated"};
