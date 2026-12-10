@@ -57,6 +57,13 @@ const failures = []; const fail = m => failures.push(m);
     const sc = secs.findIndex(x => /Scorecard/.test(x)), wr = secs.findIndex(x => /Weekly Reports/.test(x));
     if (wr < 0 || sc < 0 || wr !== sc + 1) fail(`📊 Weekly Reports isn't its own section button beside 🏅 Scorecard: ${secs.join(' | ')}`); }
   await page.evaluate(b => FTRanking.batch(b), BATCH); await page.waitForTimeout(1500);
+  // (📊 the report read again in the background — FTRanking.reload, the Batch Sheet's quiet reads — doesn't jump the page back
+  // to the top: the page body's scroll stays where the trainer is)
+  { await page.waitForTimeout(3000); await page.setViewportSize({ width: 1440, height: 700 }); await page.waitForTimeout(400);
+    await page.evaluate(() => window.scrollTo(0, 250)); const y0 = await page.evaluate(() => window.scrollY);
+    let low = y0; for (let k = 0; k < 3; k++) { await page.evaluate(() => FTRanking.reload()); for (let t = 0; t < 12; t++) { await page.waitForTimeout(80); low = Math.min(low, await page.evaluate(() => window.scrollY)); } }
+    if (y0 > 0 && low < y0 / 2) fail(`the Weekly Report jumped up as it was read again: from ${y0} to ${low}`);
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.evaluate(() => window.scrollTo(0, 0)); }
   // (🔄 a week under way drafts its own report from its first day, and fills as the days go by)
   { const ok = await page.waitForFunction(() => FTRanking.begun() && /is under way|Final average|final average/i.test((document.querySelector('.rk') || {}).innerText || ''), null, { timeout: 15000 }).then(() => true, () => false);
     if (!ok) fail(`a week under way doesn't draft its own report: ${(await page.evaluate(() => (document.querySelector('.rk') || {}).innerText || '')).replace(/\s+/g, ' ').slice(0, 300)}`);

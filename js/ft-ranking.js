@@ -236,7 +236,10 @@ async function loadPeople(){
 const batches = () => [...new Set((R.people || []).map(p => bLabel(p.batch)).filter(Boolean))].sort();
 async function loadWeek(){
   const key = keyOf(R.batch, R.week); if(R.key === key && R.data) return;
-  R.key = key; R.data = null; R.dataLoading = true; rerender();
+  // (📊 read again in the background — FTRanking.reload: the report on screen stays on screen while it is read, rather than an
+  // "Opening…" line for a moment, which made the page jump up and back down)
+  const kept = R.prevKey === key && R.prev ? R.prev : null; R.prev = null; R.prevKey = "";
+  R.key = key; R.data = kept; R.dataLoading = !kept; if(!kept) rerender();
   let v = null; try{ v = await sharedGet(key); }catch(err){}
   if(R.key !== key) return;
   R.data = v && Array.isArray(v.cols) ? Object.assign({rows: {}}, v) : null;
@@ -1111,7 +1114,7 @@ window.FTRanking = {
   report: () => R.data && {title: title(), ranked: ranked().map(x => ({id: x.p.id, name: x.p.name, avg: x.avg == null ? null : fix2(x.avg), rank: x.rank}))},
   reload(){ R.people = null;
     // (🤖 a draft still being written is the newest the report can be: kept on screen, not read back from what it has saved so far)
-    if(!(R.draftRun && R.draftRun === R.key && R.data)){ R.key = ""; R.data = null; }
+    if(!(R.draftRun && R.draftRun === R.key && R.data)){ if(R.data && R.key){ R.prev = R.data; R.prevKey = R.key; } R.key = ""; R.data = null; }
     render(); }
 };
 

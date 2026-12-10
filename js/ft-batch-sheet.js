@@ -2721,6 +2721,29 @@ FTBatchSheet.editExtra = async function(el){
 
 ftAdminTab(TAB, "📋 Batch Sheet", renderSheet);
 ftAdminTab(WEEKLY, "📊 Weekly Reports", renderSheet);
+// 📊 the Weekly Reports (and 📋 Batch Sheet) drawn again while they fill in the background — the scores synced, sheets graded,
+// the report's cells filled, its summary drafted: each a redraw of the page. Held where the trainer is: the page keeps its
+// place while it is drawn again (the page body's scroll, and a table's sideways scroll, put back), so it no longer flickers up and down as it fills; the height is
+// let go once the redraws stop. (Another tab, or another batch, is drawn as usual.)
+{ const __stR = window.render; let last = "", hold = 0;
+  const body = () => document.querySelector("#app > main");
+  window.render = function(){
+    const here = state.view === "admin" && (state.adminTab === WEEKLY || state.adminTab === TAB) ? state.adminTab + "|" + B.batch : "";
+    const same = !!here && here === last; last = here;
+    const m0 = same ? body() : null, y = m0 ? m0.scrollTop : 0, x = m0 ? m0.scrollLeft : 0, H = m0 ? m0.scrollHeight : 0;
+    // (the tables that scroll sideways in their own box keep their place too)
+    const side = m0 ? [...m0.querySelectorAll("[id], [class]")].filter(el => el.scrollLeft > 0).map(el => [el.id ? "#" + CSS.escape(el.id) : "." + [...el.classList].map(c => CSS.escape(c)).join("."), el.scrollLeft]) : [];
+    const r = __stR.apply(this, arguments);
+    const m = body();
+    if(m && m0 && (y || x || side.length)){
+      // (a part still loading is shorter than what it replaces: a spacer at the bottom keeps the room, so the scroll stays)
+      const short = H - m.scrollHeight; if(short > 0 && y){ const sp = document.createElement("div"); sp.className = "bs-hold"; sp.style.height = short + "px"; m.appendChild(sp); }
+      m.scrollTop = y; m.scrollLeft = x;
+      side.forEach(([sel, l]) => { try{ const el = m.querySelector(sel); if(el) el.scrollLeft = l; }catch(err){} });
+      clearTimeout(hold); hold = setTimeout(() => { document.querySelectorAll("#app > main > .bs-hold").forEach(el => el.remove()); }, 3000);
+    }
+    return r;
+  }; }
 ftAdminTab(LINKSTAB, "🔗 Drive Links", renderSheet);
 
 /* ---------- 🔒 the trainee's own sheet: 📋 My Progress ---------- */
