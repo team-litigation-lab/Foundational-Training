@@ -206,6 +206,16 @@ async function readData(quiet, ppl, key){
     if(adminOn() && !meOn() && window.ftIntakeWsAutoGrade && !(B.wsAuto || {})[B.batch]){ (B.wsAuto = B.wsAuto || {})[B.batch] = 1; const bb = B.batch;
       (async () => { let n = 0; for(const p of ppl){ try{ if(await ftIntakeWsAutoGrade(p.id)) n++; }catch(err){} }
         if(n){ toast(`🤖 ${n} Intake Worksheet${n === 1 ? "" : "s"} autograded.`); if(B.batch === bb) reloadSoon(); } })(); }
+    // 🎧 Day 3's Reception Listening Activity logged on the 🎧 Call Listening Log (listening:<id>.logs.recact) but never sent
+    // with 📝 Submit for Grading: graded now from what is logged (worker.js /api/assess/grade), once a session, then the sheet is
+    // read again — so the trainer sees a grade, not "not submitted"
+    // (each trainee tried once a session: one whose grading fails isn't asked again on every read)
+    if(adminOn() && !meOn()){ const bb = B.batch, tried = B.recAuto = B.recAuto || {};
+      const todo = ppl.filter(p => { const s = (rec[p.id] || {}).src || {}, g = (((s["trackerreview:"] || {}).assess) || {}).recact;
+        return !g && !tried[p.id] && recLogged(s); });
+      todo.forEach(p => { tried[p.id] = 1; });
+      if(todo.length) (async () => { let n = 0; for(const p of todo){ try{ const r = await authFetch("/api/assess/grade", {id: p.id, doc: "recact"}); if(r.ok) n++; }catch(err){} }
+        if(n){ toast(`🎧 ${n} Reception Listening Activit${n === 1 ? "y" : "ies"} graded from the Call Listening Log.`); if(B.batch === bb) reloadSoon(); } })(); }
     // 🔁 the batch's grades saved by the broken grading (window.ftStaleGrade, js/ft-listening.js): graded again, once a
     // session, then the sheet is read again
     if(adminOn() && !meOn() && window.ftStaleGrade && !(B.regraded || {})[B.batch]){ (B.regraded = B.regraded || {})[B.batch] = 1; const bb = B.batch, jobs = [];
@@ -1218,6 +1228,8 @@ function extraRowHtml(p){
 }
 // 📝 a trainee's graded activities (worksheets and answer sheets graded on the platform, trackerreview:<id>.assess — Day 3's
 // Reception Listening Activity and the like — beside the 📄 Assessments): the grade, when, and the comments
+// (🎧 a Call Listening Log activity with at least one answer logged: listening:<id>.logs.<set>.<call>.<field>)
+const recLogged = (s, set) => Object.values(((((s || {})["listening:"] || {}).logs) || {})[set || "recact"] || {}).some(l => l && Object.entries(l).some(([f, v]) => f !== "at" && String(v == null ? "" : v).trim()));
 function activitiesHtml(p){
   const gr = ((((B.data.rec[p.id] || {}).src || {})["trackerreview:"] || {}).assess) || {}, forms = window.FTAssess && typeof FTAssess.docs === "function" ? FTAssess.docs() : [];
   const items = dayList().flatMap(d => (d.items || []).filter(it => it.assess && !forms.includes(it.assess)).map(it => ({d, it, g: gr[it.assess] || null})));
@@ -1234,7 +1246,7 @@ function activitiesHtml(p){
   return `<h5 class="bs-kd-sub bs-kd-sub-act">📝 Activities</h5>` + cal + items.map(({d, it, g}) => { if(!g && it.assess === "intakews") g = fromLab(lab["intake-worksheet"]);
     const ws = it.assess === "intakews";
     const pc = g ? numOr(g.pct) : null, notes = g ? [g.comment, g.note, g.feedback, g.summary].filter(x => typeof x === "string" && x.trim()) : [];
-    return `<details class="bs-kd" name="bs-kd"${ws ? ` data-ws="${e(p.id)}" ontoggle="if(this.open)FTBatchSheet.wsAnswers(this)"` : ""}><summary><b>${e(it.t.replace(/\s*\(.*$/, ""))}</b> <small>Day ${e(d.day)}</small> ${window.ftReference && !(it.assess && ftReference.assessScored(it.assess)) ? `<span class="bs-kd-pill" title="Not scored or counted">📎</span> <small>${g ? (g.score != null ? "graded" : "submitted") + (g.when ? " " + e(g.when) : g.at ? " · " + e(when(g.at)) : "") : it.at === "drive" ? "not graded yet" : "not submitted"}</small>` : `<span class="bs-kd-pill ${tone(pc)}">${pc != null ? pc + "%" : g && g.at ? "submitted · not graded yet" : it.at === "drive" ? "not graded yet" : "not submitted"}</span>
+    return `<details class="bs-kd" name="bs-kd"${ws ? ` data-ws="${e(p.id)}" ontoggle="if(this.open)FTBatchSheet.wsAnswers(this)"` : ""}><summary><b>${e(it.t.replace(/\s*\(.*$/, ""))}</b> <small>Day ${e(d.day)}</small> ${window.ftReference && !(it.assess && ftReference.assessScored(it.assess)) ? `<span class="bs-kd-pill" title="Not scored or counted">📎</span> <small>${g ? (g.score != null ? `${pc != null ? `<b>${pc}%</b> · ${e(String(g.score))}${g.max != null ? "/" + e(String(g.max)) : ""} points · ` : ""}graded` : "submitted") + (g.when ? " " + e(g.when) : g.at ? " · " + e(when(g.at)) : "") : it.at === "drive" ? "not graded yet" : it.assess === "recact" && recLogged(((B.data.rec[p.id] || {}).src) || {}) ? "logged on the Call Listening Log · grading…" : "not submitted"}</small>` : `<span class="bs-kd-pill ${tone(pc)}">${pc != null ? pc + "%" : g && g.at ? "submitted · not graded yet" : it.at === "drive" ? "not graded yet" : "not submitted"}</span>
         ${g && g.score != null ? `<small>${e(String(g.score))}${g.max != null ? "/" + e(String(g.max)) : ""} points${g.when ? " · graded " + e(g.when) : g.at ? " · " + e(when(g.at)) : ""}</small>` : ""}`}</summary>
       ${notes.map(n => `<div class="bs-ctx bs-why"><p>🧑‍🏫 ${e(n)}</p></div>`).join("")}${ws ? `<div class="bs-ws-ans" data-ws-ans><p class="bs-kd-none">Opening the trainee’s Intake Worksheet…</p></div>${g ? "" : `<p class="bs-kd-none">Not graded yet: grade it on 📦 Intake Packets or 🧑‍🏫 Graders → 📝 Assessments.</p>`}` : actItemsHtml(it, g)}</details>`; }).join("");
 }

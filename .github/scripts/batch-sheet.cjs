@@ -409,8 +409,13 @@ const failures = []; const fail = m => failures.push(m);
     items.c2_reason = { ok: false, pts: 0, note: 'Names the letter, not the pain clinic waiting on it.' };
     rv.assess = { recact: { at: iso(now - 1800e3), when: 'Nov 5, 9:30 AM ET', title: 'Reception Listening Activity: Harbor & Pine Calls', score: 32, max: 40, pct: 80, pending: false, ai: true, items } };
     await put('trackerreview:' + ids.Ada, rv); }
+  // (🎧 Ben logged his Reception Listening Activity on the Call Listening Log but never pressed 📝 Submit for Grading: the sheet
+  // grades it from the log by itself, so the trainer sees a grade, not "not submitted")
+  await put('listening:' + ids.Ben, { logs: { recact: { 1: { caller: 'Maria Lopez', callback: '813-555-0101', at: iso(now - 86400e3) } } } });
   await page.evaluate(b => FTBatchSheet.batch(b), BATCH);
   await page.waitForFunction(() => window.FTBatchSheet && FTBatchSheet.tables(), null, { timeout: 15000 }).catch(() => fail('the sheet wasn\'t read again after the Reception Listening Activity was graded'));
+  { let g = null; for (let k = 0; k < 40 && !g; k++) { await page.waitForTimeout(250); g = (((await get('trackerreview:' + ids.Ben)) || {}).assess || {}).recact; }
+    if (!g || g.pct == null) fail(`Ben's Reception Listening Activity, logged but not submitted, wasn't graded from the log: ${JSON.stringify(g)}`); }
   await page.waitForTimeout(500);
   const rl = await page.evaluate(() => { const T = id => FTBatchSheet.tables().find(t => t.id === id), ada = t => t.rows.find(r => /Ada/.test(r[0].v));
     const sc = T('scorecard'), at = n => { let c = 0; for (const g of sc.groups) { if (String(g.label).startsWith(n + '. ')) return c; c += g.span; } return -1; };
