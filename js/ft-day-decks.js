@@ -646,7 +646,7 @@ const boSub = n => { const h = HANDOUTS[n] || {}, k = (h.items || []).length;
 // (no Breakout Session worksheets: the curriculum's breakouts are the digital handouts only, with no assessment)
 const WORKSHEET = {};
 const worksheetBtn = n => { const w = WORKSHEET[n]; return w ? `<button type="button" class="btn btn-navy ftdd-ws-go" onclick="FTDayDecks.toAssess(${w[0]}, '${w[1]}', '', 'the deck', true)">📝 Breakout Worksheet: 5 questions →</button>` : ""; };
-// ✍️ A BREAKOUT'S OWN PROCESS QUESTIONS, answered right on the deck: the Process Questions stop after the breakout (toKC) is the
+// (not used: the Process Questions stop links to ✍️ Knowledge Check instead) ✍️ A BREAKOUT'S OWN PROCESS QUESTIONS, answered right on the deck: the Process Questions stop after the breakout (toKC) is the
 // lesson's answer sheet itself (js/ft-process.js FTProcess.card: saved as typed, 📝 Submit for Grading), named by the topics
 // the breakout covers (ftPq), not a button out to ✍️ Knowledge Check. Reaching it opens the questions — the curriculum asks them
 // at the breakout — so the lesson is marked studied here (markStudied), as the stop's button did.
@@ -676,8 +676,8 @@ function launchSlide(s){
   // (no AI discussion video on the decks; a handouts stop with no handouts here: where they are)
   if(/ftVideoOrAsk/.test(r.run || "")) return `<div class="ftdd-divider ftdd-launch"><p class="ftdd-dv-k">${e(PILLS[r.k] || r.k || "")}</p><h2 class="ftdd-dv-h">${e(r.t)}</h2>
     <p class="ftdd-dv-sub">The digital handouts are posted in the training GC.</p>${worksheetBtn(DD.day)}</div>`;
-  { const m = /toKC\((\d+)\)/.exec(r.run || ""), pq = m ? pqSlide(Number(m[1]), s.id) : ""; if(pq) return pq; }
-  const label = r.go === "lesson" ? "▶ Start Training" : /toKC/.test(r.run || "") ? "✍️ Knowledge Check →" : /ftVideoOrAsk/.test(r.run || "") ? "🎬 Open the video" : "Open →";
+  // (✍️ Process Questions aren't answered on the deck: the stop links straight to them on ✍️ Knowledge Check, toKC)
+  const label = r.go === "lesson" ? "▶ Start Training" : /toKC/.test(r.run || "") ? "✍️ Answer the Process Questions in Knowledge Check →" : /ftVideoOrAsk/.test(r.run || "") ? "🎬 Open the video" : "Open →";
   return `<div class="ftdd-divider ftdd-launch"><p class="ftdd-dv-k">${e(PILLS[r.k] || r.k || "")}</p><h2 class="ftdd-dv-h">${e(r.t)}</h2>
     ${r.sub ? `<p class="ftdd-dv-sub">${e(r.sub)}</p>` : ""}
     <button type="button" class="btn ftdd-next ftdd-dv-go" onclick="${c ? rowGo(c, r) : ""}">${label}</button></div>`;
