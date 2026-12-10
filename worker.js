@@ -960,7 +960,9 @@ function geminiKeyOrder(env) {
 }
 const GEMINI_FLASH = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash"], GEMINI_LITE = "gemini-3.5-flash-lite";
 // grading and trainer tools (anything but the high-volume chat and tracker) get the stronger models
-const isGrading = (feature) => !(feature === "chat" || feature === "tracker" || !feature);
+// ("rewrite": a trainer's own remarks or comment put into warm words — ✨ Humanize remarks, ✨ Draft the comment — nothing to judge,
+//  so the fast models answer it: Claude Haiku at low effort, Gemini Flash-Lite first, the gateway's chat tier)
+const isGrading = (feature) => !(feature === "chat" || feature === "tracker" || feature === "rewrite" || !feature);
 const geminiModels = (env, feature) => (isGrading(feature)   // high-volume features start on Flash-Lite
   ? [env.GEMINI_MODEL, ...GEMINI_FLASH, GEMINI_LITE]
   : [GEMINI_LITE, ...GEMINI_FLASH]).filter((v, i, a) => v && a.indexOf(v) === i);
@@ -1056,7 +1058,7 @@ async function callClaude(env, req) {
   const headers = claudeBaseHeaders(env);
   // Sonnet 5.5: a request its safety classifier declines is answered by a fallback model the server picks, instead of failing
   if (model === "claude-sonnet-5-5") { headers["anthropic-beta"] = "server-side-fallback-2026-07-01"; body.fallbacks = "default"; }
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), grading ? 60000 : 20000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), grading ? 60000 : req.feature === "rewrite" ? 45000 : 20000);
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ctl.signal, headers, body: JSON.stringify(body) });
     const data = await r.json().catch(() => ({}));
