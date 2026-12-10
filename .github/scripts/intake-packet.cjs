@@ -68,6 +68,34 @@ const failures = []; const fail = (m) => failures.push(m);
     if (rd.status !== 200 || !JSON.parse(rd.body.value || 'null')) fail('the trainee can\'t read their check');
     if ((await call('/api/storage/set', { key: 'intakecheck:' + id, value: '{"pct":100}' }, trainee)).status !== 403) fail('a trainee could write their own check');
     if ((await call('/api/intake/check', {}, trainee)).status !== 429) fail('a trainee could check again at once');
+    // 📦 the packets kept on the platform (/api/intake/packet/*): a facilitator uploads a packet's PDF (its Drive link goes); a
+    // trainee downloads only their own assigned packet, never another's, never the stored file through storage, and can't upload
+    {
+      const raw = (p, body, token, type) => worker.fetch(new Request('http://x' + p, { method: 'POST', headers: Object.assign({ 'Content-Type': type || 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body }), env, { waitUntil() {} });
+      const pdf3 = new TextEncoder().encode('%PDF-1.7 packet three'), pdf4 = new TextEncoder().encode('%PDF-1.7 packet four');
+      store.set('ft:settings:intake', JSON.stringify({ packets: { 3: { client: 'Kurt Cobain', url: 'https://drive.google.com/file/d/OldDriveLinkPacket3/view' }, 4: { client: 'Ann Other', url: 'https://drive.google.com/file/d/1PacketFileForTheCiTest01/view' } } }));
+      if ((await raw('/api/intake/packet/upload?n=3', pdf3, trainee, 'application/pdf')).status !== 403) fail('a trainee could upload a packet');
+      if ((await raw('/api/intake/packet/upload?n=3', new TextEncoder().encode('not a pdf'), admin, 'application/pdf')).status !== 400) fail('a file that isn\'t a PDF was taken as a packet');
+      const up = await raw('/api/intake/packet/upload?n=3&name=Packet%203.pdf', pdf3, admin, 'application/pdf'), uj = await up.json();
+      if (!up.ok || !uj.packets[3].file || uj.packets[3].url || uj.packets[3].client !== 'Kurt Cobain') fail(`the upload didn't keep the PDF in place of the Drive link: ${JSON.stringify(uj)}`);
+      // (Rosa is assigned Packet 3: she gets it — and asking for Packet 4 by number still gets her own)
+      const g = await raw('/api/intake/packet/get', JSON.stringify({ n: 4 }), trainee);
+      const gb = new Uint8Array(await g.arrayBuffer());
+      if (!g.ok || new TextDecoder().decode(gb) !== '%PDF-1.7 packet three' || !/application\/pdf/.test(g.headers.get('content-type'))) fail(`Rosa didn't download her own packet: ${g.status}`);
+      if ((await call('/api/storage/get', { key: 'packetfile:3' }, trainee)).status !== 403) fail('a trainee could read a stored packet through storage');
+      // (📥 Packet 4 brought in from its old Drive link, by the facilitator)
+      const im = await call('/api/intake/packet/import', { n: 4 }, admin);
+      if (im.status !== 200 || !im.body.packets[4].file || im.body.packets[4].url) fail(`Packet 4 wasn't brought in from Drive: ${JSON.stringify(im)}`);
+      const g4 = await raw('/api/intake/packet/get', JSON.stringify({ n: 4 }), admin);
+      if (!g4.ok || !new TextDecoder().decode(new Uint8Array(await g4.arrayBuffer())).startsWith('%PDF')) fail('the facilitator can\'t open Packet 4');
+      // (no packet assigned: told so)
+      store.set('ft:intakeassign:' + id, JSON.stringify({ packet: 0 }));
+      if ((await raw('/api/intake/packet/get', '{}', trainee)).status !== 404) fail('a trainee with no packet assigned got one');
+      store.set('ft:intakeassign:' + id, JSON.stringify({ packet: 3, at: '2026-11-04T15:00:00Z', client: 'Kurt Cobain' }));
+      const rm = await call('/api/intake/packet/remove', { n: 3 }, admin);
+      if (rm.status !== 200 || rm.body.packets[3].file || (await raw('/api/intake/packet/get', '{}', trainee)).status !== 404) fail('a removed packet can still be downloaded');
+      void pdf4;
+    }
     // all of it right, checked by the trainer: 100% (and the trainee's 3 minutes still run: a trainer's check doesn't reset them)
     FILES = ['INTAKE - Packet (Rosa).pdf', 'INTAKE - Police Report (Rosa).pdf', 'INTAKE - 1P DL (Rosa).pdf', 'INTAKE - HIPAA (Rosa).pdf', 'INTAKE - Signed Contingency Fee Agreement (Rosa).pdf'];
     const r2 = await call('/api/intake/check', { id, client: 'Kurt Cobain' }, admin);
