@@ -26,7 +26,7 @@ const failures = []; const fail = (m) => failures.push(m);
     if (fs.readFileSync(path.join(process.cwd(), 'transcribe-keys.js'), 'utf8') !== build()) fail('transcribe-keys.js is out of date: run node build/transcribe-keys.cjs'); }
   if (!/^transcribe-keys\.js$/m.test(fs.readFileSync(path.join(process.cwd(), '.assetsignore'), 'utf8'))) fail('.assetsignore doesn\'t keep transcribe-keys.js off the site');
 
-  // the trainee signs in; their minutes for Recording 1, submitted 15 minutes after ▶ start (under 3× the 5:37 recording)
+  // the trainee signs in; their minutes for Recording 1, submitted 15 minutes after ▶ start (under 3× the 5:54 recording)
   const s = await call('/api/auth/trainee', { name: 'Tara Scribe', batch: 'B100926' }), tt = s.body && s.body.token, id = s.body && s.body.id;
   if (!tt) { console.log('the trainee could not sign in: ' + JSON.stringify(s.body)); process.exit(1); }
   const admin = (await call('/api/auth/admin', { passphrase: 'ci-pass' })).body.token;
@@ -123,8 +123,8 @@ const failures = []; const fail = (m) => failures.push(m);
   else {
     if ([0, 1, 2, 5, 7].some(i => b.scores[i] !== null)) fail(`without the AI, an AI criterion has a score: ${JSON.stringify(b.scores)}`);
     if ([3, 4, 6, 8, 9].some(i => b.scores[i] == null)) fail(`without the AI, a shared check's criterion is missing: ${JSON.stringify(b.scores)}`);
-    // (Time Management: 50 minutes for the 4:42 Recording 2 is about 10.6× its length, 1 out of 5)
-    if (b.scores[10] !== 1) fail(`Time Management for 50 minutes on a 4:42 recording isn't 1: ${b.scores[10]}`);
+    // (Time Management: 50 minutes for the 5:00 Recording 2 is 10× its length, 1 out of 5)
+    if (b.scores[10] !== 1) fail(`Time Management for 50 minutes on a 5:00 recording isn't 1: ${b.scores[10]}`);
     if (b.scored !== 6 || b.writing !== null || !/(?:trainer|facilitator) scores the rest/.test(b.summary)) fail(`without the AI, the record doesn't say the trainer scores the rest: ${JSON.stringify({ scored: b.scored, w: b.writing, s: b.summary })}`);
   }
 
