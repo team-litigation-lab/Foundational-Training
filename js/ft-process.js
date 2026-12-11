@@ -422,6 +422,9 @@ function bySheet(qs, each){
 function moduleCard(lesson, after){   // after: a button beside 📝 Submit for Grading (the way back to the classroom)
   const all = kcQuestionsFor(lesson);
   if(!all.length) return "";
+  // 👥 set as a group activity by the facilitator: the group's one shared sheet instead (groupCard)
+  { const g = pgOf(lesson); if(g === undefined) return `<div class="card fp-set"><p class="fp-muted">Loading your answers…</p></div>`;
+    if(g && g.mode === "group") return groupCard(lesson, g, after); }
   // before the module is finished, only its open sets (Day 1's Reading Task) can be answered; they're graded with the rest
   const studied = moduleStudied(lesson), qs = studied ? all : all.filter(x => x.set.open);
   const title = ftName(lesson), sets = [...new Set(qs.map(x => x.set))];
@@ -572,6 +575,7 @@ function renderPage(){
       ${window.FTKCGames ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTKCGames.open(${Number(lesson)})">🎮 Review with the Knowledge Games</button>` : ""}
       <h1>✍️ ${e(ftName(lesson))}</h1>
       <p>Answer every question in complete sentences, then <b>📝 Submit for Grading</b>: each answer is scored in your facilitator's own feedback style, and your trainer adds their review. Your answers save as you type. Then <b>📄 Save PDF to my Folder</b> before the end of your shift: your answer sheet is saved as a PDF in your Assessment and Activities Folder, named by its convention. <span class="fp-save" id="fpSave"></span></p></div>
+    ${state.isAdmin && !state.adminPreview && window.ftPq && (ftPq.of(lesson) || {}).breakout ? `<div class="card fp-set"><div class="fp-body">${FTPqGroup.adminHtml(lesson)}</div></div>` : ""}
     ${assessCard(lesson)}${assessBack}${worksheetCard(lesson)}${moduleCard(lesson, backBtn)}`;
   return `<div class="fp-hero"><h1>✍️ Knowledge Check</h1>
       <p>One set of questions per module, and each set is that module's Knowledge Check. A module's questions open when you finish the module — press <b>📋 Classroom Activity</b> on the module's last slide, do the day's activities, then answer them here. Each answer sheet is also saved in your Assessment and Activities Folder that day: the platform finds it there and checks its name and when it was saved.</p></div>
@@ -730,6 +734,10 @@ function renderAdminProcess(){
         </div>`).join("")}
         <button class="btn btn-navy btn-sm" type="button" onclick="FTProcessAdmin.saveQuestions(this)">💾 Save question wording</button>` : ""}
     </div>
+    <div class="fp-qedit"><div class="fp-qedit-hd" onclick="FTProcessAdmin.toggleGroups()">${FPA.groupsOpen?"▾":"▸"} 👥 Individual or group: how each batch answers a breakout's questions</div>
+      ${FPA.groupsOpen ? (() => { const ls = window.ftPq ? ftPq.list().filter(q => q.breakout) : [], l = ls.some(q => q.lesson === FPA.groupsLesson) ? FPA.groupsLesson : (ls.find(q => q.lesson === 7) || ls[0] || {}).lesson;
+        return `<div class="fp-pqg-row"><select onchange="FTProcessAdmin.groupsLesson(this.value)" aria-label="Breakout">${ls.map(q => `<option value="${q.lesson}" ${q.lesson === l ? "selected" : ""}>Day ${q.day} · ${e(q.name)}</option>`).join("")}</select></div>${l ? FTPqGroup.adminHtml(l) : ""}`; })() : ""}
+    </div>
     ${FPA.rows.length ? keys.map(b=>{ const closed = !!FPA.closed[b];
       return `<section class="fp-batch"><div class="fp-batch-hd" onclick="FTProcessAdmin.batch(${e(JSON.stringify(b))})">${closed?"▸":"▾"} <b>📁 ${e(b ? "Batch "+b : "No batch set")}</b> <span class="fp-muted">${groups[b].length} trainee${groups[b].length===1?"":"s"}</span></div>
       ${closed ? "" : groups[b].map(x=>{ const open = !!FPA.open[x.id], sub = PROCESS_SETS.filter(s=>((x.p.sets||{})[s.id]||{}).submittedAt).length;
@@ -884,6 +892,8 @@ window.FTProcessAdmin = {
   copy(id){ const x = FPA.rows.find(r=>r.id===id); if(!x) return;
     (navigator.clipboard ? navigator.clipboard.writeText(reportLine(x, x.batch)) : Promise.reject()).then(()=>toast("Copied."), ()=>toast("Couldn’t copy. Select the text instead.")); },
   toggleQEdit(){ FPA.qeditOpen = !FPA.qeditOpen; render(); },
+  toggleGroups(){ FPA.groupsOpen = !FPA.groupsOpen; render(); },
+  groupsLesson(l){ FPA.groupsLesson = Number(l); render(); },
   async saveQuestions(btn){
     const box = btn.closest(".fp-qedit"), next = {};
     box.querySelectorAll("textarea[data-qset]").forEach(t=>{
@@ -1053,6 +1063,9 @@ function renderKc(){
   if(FP.err) return `${back}<div class="card" style="padding:28px;">${e(FP.err)} <button class="btn btn-ghost btn-sm" onclick="FTProcess.reload()">Try again</button></div>`;
   if(!FP.data) return `${back}<div class="card" style="padding:28px;">Loading your answers…</div>`;
   loadReview();
+  // 👥 a group activity not graded yet: the group's shared sheet (graded, each member's own copy of it shows below as usual)
+  { const pg = pgOf(id); if(pg === undefined) return `${back}<div class="card" style="padding:28px;">Loading your answers…</div>`;
+    if(pg && pg.mode === "group" && !((kcRec(id) || {}).attempts) && !isReadPage(qs, shownSets(qs))) return `${back}<div class="kc-hero">${intro}</div>${groupCard(id, pg, "")}`; }
   const read = isReadPage(qs, shownSets(qs)), rec = read ? readRec(id) : kcRec(id), shown = KC.shown[shownKey(id, read)] || (rec && rec.last), prog = state.progress[id] || {};
   const locked = kcLeft(id, read) <= 0;   // 🔒 taken: the answers stay as they were graded
   // the answers card (each answer, its AI feedback and the trainer's note from the review `rv`) and the answer-sheet box
@@ -1218,6 +1231,245 @@ window.FTKc = {
 // (which is what unlocks its Process Questions) and goes to 📚 Dashboard, where the next-step band
 // (js/ft-next-step.js) puts the day's activities first and the Process Questions after them.
 // A lesson without process questions is finished outright, as before.
+/* ---------- 👥 PROCESS QUESTIONS AS A GROUP (worker.js /api/pqgroup/*) ----------
+   The facilitator sets a lesson's breakout Process Questions, per batch, on its slide (FTProcess.card, admin): 👤 Individual,
+   each trainee's own sheet as always, or 👥 Group: the batch split into groups that each answer ONE shared sheet together
+   (every member types into it; each sees the others' answers as they come in) and submit it once, for one grade that every
+   member gets as their own (the Worker copies it into each member's process:<id>). The trainee's ✍️ Knowledge Check page and
+   the breakout slide both show the group's sheet then (moduleCard → groupCard). */
+// (the group answers the lesson's own sheet: a lesson's 📖 Reading Task, Day 1's, stays each trainee's own)
+const pgQs = l => { const rs = readSetOf(Number(l)); return kcQuestionsFor(Number(l)).filter(x => x.set !== rs); };
+const PG = {mine: null, at: 0, loading: null, edits: {}, timer: null, poll: null, grading: false, err: ""};
+async function pgFetch(p, body){
+  const r = await authFetch(p, Object.assign({as: state.traineeId || ""}, body || {})); let j = null; try{ j = await r.json(); }catch(err){}
+  return {ok: r.ok, status: r.status, body: j || {}};
+}
+function loadPG(force){
+  if(!isTraineeHere()) return null;
+  if(PG.loading) return PG.loading;
+  if(!force && PG.mine && Date.now() - PG.at < 20000) return null;
+  PG.loading = pgFetch("/api/pqgroup/mine").then(r => { if(r.ok){ PG.mine = r.body.lessons || {}; PG.err = ""; } else if(!PG.mine){ PG.mine = {}; PG.err = r.body.error || ""; } PG.at = Date.now(); })
+    .catch(() => { if(!PG.mine) PG.mine = {}; PG.at = Date.now(); }).finally(() => { PG.loading = null; });
+  return PG.loading;
+}
+// the trainee's group for a lesson: undefined while it's being read, null for Individual
+function pgOf(lesson){
+  if(!isTraineeHere()) return null;
+  if(!PG.mine){ const p = loadPG(); if(p) p.then(() => { if(typeof render === "function") render(); }); return undefined; }
+  loadPG();
+  return PG.mine[String(lesson)] || null;
+}
+const pgAns = (g, sid, i) => String((((g.sheet || {}).answers || {})[sid] || [])[i] || "");
+const pgWho = (g, sid, i) => { const id = (((g.sheet || {}).by || {})[sid] || {})[i]; const m = id && (g.members || []).find(x => x.id === id); return m ? (m.me ? "you" : m.name) : ""; };
+// another member's answers, in place (never the box being typed in, or one with an edit not sent yet)
+function pgPaint(lesson){
+  const g = (PG.mine || {})[String(lesson)]; if(!g || !g.sheet) return;
+  document.querySelectorAll(`textarea[data-pqg="${lesson}"]`).forEach(t => {
+    const sid = t.dataset.sid, i = Number(t.dataset.i), k = `${lesson}|${sid}|${i}`;
+    if(document.activeElement === t || PG.edits[k] != null) return;
+    const v = pgAns(g, sid, i); if(t.value !== v) t.value = v;
+    const w = t.parentNode.querySelector(".fp-pqg-who"); if(w){ const who = pgWho(g, sid, i); w.textContent = who && v ? "✎ " + who : ""; }
+  });
+  const c = document.getElementById("fpPqgCount"); if(c){ const qs = pgQs(lesson); c.textContent = `${qs.filter(x => has(pgAns(g, x.set.id, x.i))).length} of ${qs.length} answered`; }
+}
+function pgPollStart(lesson){
+  clearTimeout(PG.poll);
+  PG.poll = setTimeout(async () => {
+    if(!document.querySelector(`textarea[data-pqg="${lesson}"]`)) return;   // (left the page)
+    const was = JSON.stringify(((PG.mine || {})[lesson] || {}).sheet || {});
+    await loadPG(true);
+    const g = (PG.mine || {})[lesson];
+    if(!g || (g.sheet && g.sheet.kc) || !document.querySelector(`textarea[data-pqg="${lesson}"]`)){ if(typeof render === "function") render(); return; }
+    if(JSON.stringify(g.sheet || {}) !== was) pgPaint(lesson);
+    pgPollStart(lesson);
+  }, 8000);
+}
+// a member's graded group: their own score, as their own grading would set it
+function pgSyncProgress(lesson){
+  const r = kcRec(lesson); if(!r || !r.attempts) return;
+  const prev = state.progress[lesson] || {}; if(prev.score != null && prev.kcAttempts) return;
+  const t = trainerScore(kcReview(lesson));
+  state.progress[lesson] = Object.assign({}, prev, {score: t != null ? t : r.best, kcAttempts: r.attempts, done: true, date: prev.date || (r.last && r.last.at) || new Date().toISOString()});
+  storeSet("day-progress", state.progress); try{ syncToLedger(); }catch(err){}
+}
+function groupCard(lesson, g, after){
+  const title = ftName(lesson), qs = pgQs(lesson);
+  if(g.n == null) return `<div class="card fp-set fp-pqg"><div class="fp-head"><b>👥 ${e(title)}</b><span class="fp-st st-none">Group activity</span></div>
+    <div class="fp-body"><p>Your facilitator set these Process Questions as a <b>group</b> activity, and you aren't in a group yet. Ask your facilitator to add you to one.</p>
+    <button class="btn btn-ghost btn-sm" type="button" onclick="FTPqGroup.refresh()">🔄 Check again</button></div></div>`;
+  const sh = g.sheet || {}, kc = sh.kc && sh.kc.attempts ? sh.kc : null;
+  const done = qs.filter(x => has(pgAns(g, x.set.id, x.i))).length;
+  if(kc){ if(FP.data && !kcRec(lesson) && !PG.reread){ PG.reread = true; load(state.traineeId); } else setTimeout(() => pgSyncProgress(lesson), 0); }
+  else setTimeout(() => pgPollStart(lesson), 0);
+  const by = kc && (g.members || []).find(m => m.id === kc.by);
+  return `<div class="card fp-set fp-pqg">
+    <div class="fp-head"><b>👥 ${e(title)}</b><span class="fp-count" id="fpPqgCount">${done} of ${qs.length} answered</span>
+      <span class="fp-st ${kc ? "st-done" : done === qs.length ? "st-part" : done ? "st-part" : "st-none"}">${kc ? `Graded · ${num(kc.best)}%` : done === qs.length ? "Ready to submit" : done ? "In progress" : "Not started"}</span></div>
+    <div class="fp-body">
+      <div class="fp-pqg-team"><b>${e(g.name)}</b> · ${(g.members || []).map(m => `<span class="fp-pqg-m${m.me ? " is-me" : ""}">${e(m.me ? m.name + " (you)" : m.name)}</span>`).join("")}</div>
+      <p class="fp-muted">${kc ? `Graded once for the whole group${by ? `, submitted by ${e(by.me ? "you" : by.name)}` : ""}: every member gets this score as their own.`
+        : "One answer sheet for your whole group: everyone types into it, and each of you sees the others' answers as they come in. Agree on each answer together, then one of you presses 📝 Submit for Grading: it is graded once, and every member gets that score."}</p>
+      <ol class="fp-qs">${qs.map(x => `<li value="${x.i + 1}"><div class="fp-q">${e(x.q)}</div>
+        <textarea rows="4" data-pqg="${lesson}" data-sid="${e(x.set.id)}" data-i="${x.i}" placeholder="Your group's answer, in complete sentences." ${kc ? "readonly" : ""} oninput="FTPqGroup.set(${lesson},'${x.set.id}',${x.i},this.value)">${e(pgAns(g, x.set.id, x.i))}</textarea>
+        <span class="fp-pqg-who">${pgWho(g, x.set.id, x.i) && pgAns(g, x.set.id, x.i) ? "✎ " + e(pgWho(g, x.set.id, x.i)) : ""}</span></li>`).join("")}</ol>
+      <div class="fp-actions">
+        ${kc ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTKc.open(${lesson})">📖 See the feedback · ${num(kc.best)}%</button>`
+          : `<button class="btn btn-navy btn-sm" type="button" id="kcSubmit" onclick="FTPqGroup.submit(${lesson})">📝 Submit for Grading (whole group)</button>
+             <button class="btn btn-ghost btn-sm" type="button" onclick="FTPqGroup.refresh()">🔄 Get the latest answers</button><span class="fp-muted" id="fpPqgSave"></span>`}
+        ${after || ""}
+      </div>
+    </div></div>
+    ${kc ? pdfBox(lesson) : ""}`;
+}
+function pgFlush(){
+  clearTimeout(PG.timer); PG.timer = null;
+  const byLesson = {};
+  Object.entries(PG.edits).forEach(([k, v]) => { const [l, sid, i] = k.split("|"); (byLesson[l] = byLesson[l] || []).push({sid, i: Number(i), v}); });
+  PG.edits = {};
+  const el = document.getElementById("fpPqgSave");
+  return Promise.all(Object.entries(byLesson).map(async ([l, edits]) => {
+    const r = await pgFetch("/api/pqgroup/edit", {lesson: Number(l), edits}).catch(() => ({ok: false, body: {}}));
+    if(r.body && r.body.sheet && PG.mine && PG.mine[l]) PG.mine[l].sheet = r.body.sheet;
+    if(r.ok){ if(el) el.textContent = "Saved for your group"; pgPaint(l); }
+    else if(r.status === 409){ toast("Your group's answers were already graded."); loadPG(true).then(() => render()); }
+    else { edits.forEach(x => { const k = `${l}|${x.sid}|${x.i}`; if(PG.edits[k] == null) PG.edits[k] = x.v; }); if(el) el.textContent = "⚠ Not saved. Check your connection."; }
+  }));
+}
+(window.LSH_FLUSH_BEFORE_UPDATE = window.LSH_FLUSH_BEFORE_UPDATE || []).push(async () => { if(Object.keys(PG.edits).length) await pgFlush(); });
+window.FTPqGroup = {
+  of: pgOf,
+  set(lesson, sid, i, v){
+    PG.edits[`${lesson}|${sid}|${i}`] = v;
+    const g = (PG.mine || {})[String(lesson)]; if(g){ g.sheet = g.sheet || {answers: {}}; g.sheet.answers = g.sheet.answers || {}; const a = g.sheet.answers[sid] = g.sheet.answers[sid] || []; a[i] = v; }
+    const el = document.getElementById("fpPqgSave"); if(el) el.textContent = "Saving…";
+    clearTimeout(PG.timer); PG.timer = setTimeout(pgFlush, 800);
+  },
+  async refresh(){ if(Object.keys(PG.edits).length) await pgFlush(); await loadPG(true); render(); },
+  async submit(lesson){
+    if(PG.grading) return;
+    if(!isTraineeHere()){ toast("Trainees submit their group's answers."); return; }
+    if(Object.keys(PG.edits).length) await pgFlush();
+    await loadPG(true);
+    const g = (PG.mine || {})[String(lesson)]; if(!g || g.n == null){ render(); return; }
+    if(g.sheet && g.sheet.kc){ toast("Your group's answers are already graded."); render(); return; }
+    const d = DAYS.find(x => x.id === Number(lesson)), qs = pgQs(lesson);
+    const ans = x => pgAns(g, x.set.id, x.i).trim();
+    const short = qs.filter(x => ans(x).split(/\s+/).filter(Boolean).length < 5);
+    if(short.length){ toast(`Answer every question in complete sentences (5 words or more) before you submit. Still to answer: ${short.map(x => "Q" + (x.i + 1)).join(", ")}.`, 9000); render(); return; }
+    if(!confirm(`Submit ${g.name}'s answers for grading? They are graded once, and every member of the group gets the score.`)) return;
+    PG.grading = true;
+    const btn = document.getElementById("kcSubmit"); if(btn){ btn.disabled = true; btn.textContent = "Grading your group's answers…"; }
+    try{
+      const raw = await callAIJson(kcPrompt(d, qs, ans), 1800, undefined, "grading");
+      const r = kcResult(raw, qs, {group: g.name});
+      if(!r) throw new Error("The grader didn't return scores. Please submit again.");
+      const res = await pgFetch("/api/pqgroup/graded", {lesson: Number(lesson), result: r});
+      if(res.status === 409) toast("Another member of your group submitted first: their grade stands for the group.", 8000);
+      else if(!res.ok) throw new Error(res.body.error || "The grade wasn't saved.");
+      if(res.body.sheet) g.sheet = res.body.sheet;
+      await load(state.traineeId); pgSyncProgress(Number(lesson));
+      const kc = (g.sheet || {}).kc;
+      if(res.ok && kc){ KC.shown[lesson] = kc.last; toast(`✓ ${g.name}'s answers graded: ${num(kc.best)}%. Every member gets this score.`, 8000); }
+    }catch(err){ toast((err && err.message) ? "Couldn't grade your group's answers: " + err.message : "Couldn't grade your group's answers. Please try again."); }
+    finally{ PG.grading = false; render(); }
+  },
+  // 🛡 the facilitator's side, on the breakout slide
+  adminHtml: lesson => pgAdmin(lesson)
+};
+// (✍️ Knowledge Check's own Submit, for a lesson answered as a group: the group's sheet is graded instead, once)
+const __kcSubmit = FTKc.submit;
+FTKc.submit = async function(id){
+  const g = pgOf(id); if(g === undefined){ const p = loadPG(); if(p) await p; }
+  const gg = pgOf(id);
+  if(gg && gg.mode === "group"){ if(gg.n == null){ toast("These Process Questions are a group activity: ask your facilitator to add you to a group."); return; } return FTPqGroup.submit(id); }
+  return __kcSubmit.apply(this, arguments);
+};
+
+/* 🛡 the facilitator's panel: the batch, 👤 Individual or 👥 Group, the groups (🎲 split the batch evenly, or pick each trainee's
+   group), 💾 Save; then each group's sheet: answered, graded, ↺ clear for a fresh start */
+const PGA = {batches: null, loading: null, batch: "", cfg: {}, sheets: {}, draft: {}, busy: false, at: {}};
+const pgaKey = () => { try{ return sessionStorage.getItem("ftPqgBatch") || ""; }catch(err){ return ""; } };
+function pgaLoadRoster(){
+  if(PGA.batches || PGA.loading) return PGA.loading;
+  PGA.loading = (async () => {
+    const keys = (await sharedList("trainee:")) || [], recs = (await sharedGetMany(keys)).filter(Boolean)
+      .filter(r => r.approved !== false && !r.archived && (!window.ftActiveTrainee || ftActiveTrainee(r)) && r.batch);
+    const by = {}; recs.forEach(r => { (by[r.batch] = by[r.batch] || []).push({id: r.id, name: String(r.name || r.id).replace(/"/g, "")}); });
+    Object.values(by).forEach(xs => xs.sort((a, b) => a.name.localeCompare(b.name)));
+    PGA.batches = by;
+    const ks = Object.keys(by).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+    PGA.batch = ks.includes(pgaKey()) ? pgaKey() : ks[0] || "";
+  })().catch(() => { PGA.batches = {}; }).finally(() => { PGA.loading = null; if(typeof render === "function") render(); });
+  return PGA.loading;
+}
+async function pgaLoadCfg(batch, force){
+  if(!batch || (!force && PGA.at[batch])) return;
+  PGA.at[batch] = Date.now();
+  const r = await pgFetch("/api/pqgroup/config", {batch}).catch(() => ({ok: false, body: {}}));
+  if(r.ok){ PGA.cfg[batch] = r.body.config || {lessons: {}}; PGA.sheets[batch] = r.body.sheets || {}; }
+  if(typeof render === "function") render();
+}
+function pgaDraft(lesson){
+  const k = PGA.batch + "|" + lesson;
+  if(!PGA.draft[k]){ const x = ((PGA.cfg[PGA.batch] || {}).lessons || {})[lesson] || {mode: "individual", groups: []};
+    PGA.draft[k] = {mode: x.mode || "individual", groups: (x.groups || []).map(g => ({name: g.name, ids: (g.ids || []).slice()}))}; }
+  return PGA.draft[k];
+}
+function pgAdmin(lesson){
+  if(!PGA.batches){ pgaLoadRoster(); return `<div class="fp-pqg-admin"><p class="fp-muted">👥 Loading the batches…</p></div>`; }
+  const bs = Object.keys(PGA.batches).sort((a, b) => b.localeCompare(a, undefined, {numeric: true}));
+  if(!bs.length) return `<div class="fp-pqg-admin"><p class="fp-muted">👥 No active batch to set these questions for.</p></div>`;
+  if(!PGA.cfg[PGA.batch]){ pgaLoadCfg(PGA.batch); return `<div class="fp-pqg-admin"><p class="fp-muted">👥 Loading ${e(PGA.batch)}'s setting…</p></div>`; }
+  const dr = pgaDraft(lesson), people = PGA.batches[PGA.batch] || [], saved = ((PGA.cfg[PGA.batch] || {}).lessons || {})[lesson];
+  const sheets = (PGA.sheets[PGA.batch] || {})[lesson] || {}, qs = pgQs(lesson);
+  const groupOf = id => dr.groups.findIndex(g => g.ids.includes(id));
+  const nameOf = id => (people.find(p => p.id === id) || {name: id}).name;
+  return `<div class="fp-pqg-admin">
+    <div class="fp-pqg-row"><b>👥 How the batch answers</b>
+      <select onchange="FTPqGroupAdmin.batch(this.value)" aria-label="Batch">${bs.map(b => `<option value="${e(b)}" ${b === PGA.batch ? "selected" : ""}>Batch ${e(b)} (${PGA.batches[b].length})</option>`).join("")}</select>
+      <label><input type="radio" name="pqgm${lesson}" ${dr.mode !== "group" ? "checked" : ""} onchange="FTPqGroupAdmin.mode(${lesson},'individual')"> 👤 Individual</label>
+      <label><input type="radio" name="pqgm${lesson}" ${dr.mode === "group" ? "checked" : ""} onchange="FTPqGroupAdmin.mode(${lesson},'group')"> 👥 Group</label>
+      <span class="fp-st ${saved && saved.mode === "group" ? "st-part" : "st-none"}">Now: ${saved && saved.mode === "group" ? `Group · ${(saved.groups || []).length} groups` : "Individual"}</span></div>
+    ${dr.mode === "group" ? `<div class="fp-pqg-row">Groups: <input type="number" min="1" max="20" value="${Math.max(1, dr.groups.length || 2)}" id="pqgN${lesson}" style="width:64px">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="FTPqGroupAdmin.split(${lesson})">🎲 Split the batch evenly</button></div>
+      ${dr.groups.length ? `<div class="fp-pqg-groups">${dr.groups.map((g, n) => `<div class="fp-pqg-g"><input value="${e(g.name)}" aria-label="Group name" onchange="FTPqGroupAdmin.rename(${lesson},${n},this.value)">
+        <div>${g.ids.map(id => `<span class="fp-pqg-m">${e(nameOf(id))}</span>`).join("") || `<span class="fp-muted">No one yet</span>`}</div>
+        ${sheets[n] ? `<div class="fp-muted">${qs.filter(x => has((((sheets[n].answers || {})[x.set.id]) || [])[x.i])).length} of ${qs.length} answered${sheets[n].kc ? ` · <b>Graded ${num(sheets[n].kc.best)}%</b>` : ""}
+          <button class="btn btn-ghost btn-sm" type="button" onclick="FTPqGroupAdmin.reset(${lesson},${n})" title="Clears this group's shared sheet so it starts again (a grade already given to the members stays theirs)">↺ Clear sheet</button></div>` : ""}</div>`).join("")}</div>
+        <table class="fp-pqg-t"><tbody>${people.map(p => `<tr><td>${e(p.name)}</td><td><select onchange="FTPqGroupAdmin.put(${lesson},'${e(p.id)}',this.value)"><option value="-1">— no group</option>${dr.groups.map((g, n) => `<option value="${n}" ${groupOf(p.id) === n ? "selected" : ""}>${e(g.name)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table>` : ""}` : ""}
+    <div class="fp-pqg-row"><button class="btn btn-navy btn-sm" type="button" ${PGA.busy ? "disabled" : ""} onclick="FTPqGroupAdmin.save(${lesson})">💾 Save for Batch ${e(PGA.batch)}</button>
+      <span class="fp-muted">${dr.mode === "group" ? "Each group answers one shared sheet on its Process Questions page and submits it once; every member gets the group's score." : "Each trainee answers and submits their own sheet."}</span></div>
+  </div>`;
+}
+window.FTPqGroupAdmin = {
+  batch(b){ PGA.batch = b; try{ sessionStorage.setItem("ftPqgBatch", b); }catch(err){} render(); },
+  mode(l, m){ pgaDraft(l).mode = m; if(m === "group" && !pgaDraft(l).groups.length) this.split(l, true); else render(); },
+  split(l, quiet){
+    const dr = pgaDraft(l), el = document.getElementById("pqgN" + l), n = Math.max(1, Math.min(20, Number(el && el.value) || dr.groups.length || 2));
+    const people = ((PGA.batches || {})[PGA.batch] || []).map(p => p.id).sort(() => Math.random() - 0.5);
+    dr.groups = Array.from({length: n}, (_, i) => ({name: (dr.groups[i] || {}).name || `Group ${i + 1}`, ids: []}));
+    people.forEach((id, i) => dr.groups[i % n].ids.push(id));
+    if(!quiet) toast(`Split into ${n} groups. 💾 Save to put it in place.`); render();
+  },
+  rename(l, n, v){ const g = pgaDraft(l).groups[n]; if(g) g.name = String(v || "").trim() || `Group ${n + 1}`; render(); },
+  put(l, id, n){ const dr = pgaDraft(l); dr.groups.forEach(g => { g.ids = g.ids.filter(x => x !== id); }); n = Number(n); if(dr.groups[n]) dr.groups[n].ids.push(id); render(); },
+  async save(l){
+    const dr = pgaDraft(l); PGA.busy = true; render();
+    const r = await pgFetch("/api/pqgroup/config", {batch: PGA.batch, lesson: l, mode: dr.mode, groups: dr.mode === "group" ? dr.groups : []}).catch(() => ({ok: false, body: {}}));
+    PGA.busy = false;
+    if(r.ok){ PGA.cfg[PGA.batch] = r.body.config; PGA.sheets[PGA.batch] = r.body.sheets || {}; delete PGA.draft[PGA.batch + "|" + l];
+      toast(dr.mode === "group" ? `✓ Batch ${PGA.batch} answers these as ${dr.groups.length} groups.` : `✓ Batch ${PGA.batch} answers these individually.`); }
+    else toast("Couldn't save: " + (r.body.error || "check your connection."));
+    render();
+  },
+  async reset(l, n){
+    if(!confirm("Clear this group's shared answer sheet so it starts again? A grade already given to the members stays theirs.")) return;
+    const r = await pgFetch("/api/pqgroup/config", {batch: PGA.batch, lesson: l, reset: n}).catch(() => ({ok: false, body: {}}));
+    if(r.ok){ PGA.cfg[PGA.batch] = r.body.config; PGA.sheets[PGA.batch] = r.body.sheets || {}; toast("✓ Cleared."); } else toast("Couldn't clear it.");
+    render();
+  }
+};
+
 const __finish = window.finishTrainingForDay;
 window.finishTrainingForDay = async function(id){
   const l = Number(id);
@@ -1270,6 +1522,15 @@ main.main-process{max-width:1000px;margin:0 auto;padding:24px 16px 40px;}
 .fp-row:hover{border-color:var(--orange-soft);box-shadow:0 2px 8px rgba(0,0,0,.05);}
 .fp-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;} .fp-row-main b{color:var(--navy);font-size:16px;}
 .fp-row-pills{display:flex;gap:6px;flex-wrap:wrap;}
+.fp-pqg-team{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 6px;color:var(--navy);font-size:15px;}
+.fp-pqg-m{display:inline-block;background:#EEF1F8;color:var(--navy);border-radius:999px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0;} .fp-pqg-m.is-me{background:var(--orange-soft,#FDE7D6);}
+.fp-pqg-who{display:block;font-size:12px;color:var(--ink-soft);min-height:14px;margin-top:2px;}
+.fp-pqg-admin{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;} .fp-body > .fp-pqg-admin:first-child,.fp-qedit .fp-pqg-admin{border-top:0;margin-top:0;}
+.fp-pqg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;color:var(--navy);font-size:14.5px;}
+.fp-pqg-row select,.fp-pqg-g input,.fp-pqg-t select{font:inherit;font-size:14px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;}
+.fp-pqg-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0;}
+.fp-pqg-g{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;} .fp-pqg-g input{width:100%;box-sizing:border-box;font-weight:700;margin-bottom:6px;}
+.fp-pqg-t{border-collapse:collapse;margin:6px 0;font-size:14px;} .fp-pqg-t td{padding:3px 10px 3px 0;}
 .fp-set{padding:0;margin-bottom:12px;overflow:hidden;} .fp-locked{opacity:.65;}
 .fp-lockwhy{margin:0;padding:0 16px 12px;font-size:13px;}
 .fp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;font-size:16px;color:var(--navy);}
