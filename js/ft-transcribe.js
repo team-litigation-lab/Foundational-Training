@@ -327,7 +327,8 @@ main.main-tr{max-width:1240px;margin:0 auto;padding:18px 20px 48px;display:flex;
 .tr-hero h1{margin:0 0 6px;font:800 28px/1.15 'Poppins','Inter',sans-serif;color:#fff;}
 .tr-hero p{margin:0;color:#DDE2EE;max-width:80ch;}
 .tr-tabs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
-.tr-tab{display:flex;flex-direction:column;align-items:flex-start;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:12px;padding:8px 16px;cursor:pointer;font:700 14.5px 'Inter',sans-serif;}
+/* (solid navy, not see-through: on a wide screen the tabs sit on the header's orange corner, where white on clear can't be read) */
+.tr-tab{display:flex;flex-direction:column;align-items:flex-start;background:#343A5C;border:1px solid #5A6189;color:#fff;box-shadow:0 2px 6px rgba(20,24,44,.25);border-radius:12px;padding:8px 16px;cursor:pointer;font:700 14.5px 'Inter',sans-serif;}
 /* 🖥 on a wide screen the page is one screen (the desk, fitDesk): the header is one line, its title beside the Recording tabs
    (no description), and the page takes more of the width */
 @media(min-width:1101px){
@@ -339,7 +340,8 @@ main.main-tr{max-width:1240px;margin:0 auto;padding:18px 20px 48px;display:flex;
   .tr-steps li{padding:5px 10px;} .tr-step-ic{width:26px;height:26px;}
 }
 .tr-due{white-space:nowrap;}
-.tr-tab small{font-weight:500;font-size:12px;color:#C9CFDD;}
+.tr-tab small{font-weight:500;font-size:12px;color:#DDE2EE;}
+.tr-tab:not(.on):hover{background:#3F4670;}
 .tr-tab.on{background:var(--gold-btn);border-color:#e0a43a;color:var(--gold-btn-ink);} .tr-tab.on small{color:var(--gold-btn-ink);}
 .tr-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
 .tr-steps li{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;color:#262B45;}
