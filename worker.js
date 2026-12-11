@@ -2193,14 +2193,14 @@ async function checkIntakePacket(env, id, hint = {}) {
   if (!pUrl) return { error: "Link your corrected packet first.", code: "no-link" };
   const pid = fileIdOf(pUrl), fid = folderId(fUrl);
   const item = pid ? await driveItem(env, pid) : { ok: false };
-  const file = { ok: !!item.ok, name: item.name || "", mime: item.mime || "", modified: item.modified || "",
+  const file = { ok: !!item.ok, id: pid || "", name: item.name || "", mime: item.mime || "", modified: item.modified || "",
     error: !pid ? "That isn't a file's own link: open the packet in Drive and copy its link (…/file/d/…)." : item.ok ? "" : `The packet can't be opened: share it with ${driveSA(env) ? shareAddr(env) : "Anyone with the link (Viewer)"}.` };
   let folder = { ok: false, error: fUrl ? "" : "Link the client subfolder (…/drive/folders/…) you saved the packet and its documents in." };
   if (fUrl && !fid) folder.error = "That isn't a folder link: open the client subfolder in Drive and copy its address (…/drive/folders/…).";
   if (fid) {
     const [fi, ls] = await Promise.all([driveItem(env, fid, true), folderFiles(env, fUrl)]);
     folder = ls.error ? { ok: false, name: fi.name || "", error: `The subfolder can't be opened: share it with ${driveSA(env) ? shareAddr(env) : "Anyone with the link (Viewer)"}.` }
-      : { ok: true, name: fi.name || "", files: (ls.files || []).slice(0, 80).map((f) => ({ name: f.name, modified: f.modified || f.created || "" })) };
+      : { ok: true, name: fi.name || "", files: (ls.files || []).slice(0, 80).map((f) => ({ id: f.id || "", name: f.name, modified: f.modified || f.created || "" })) };
   }
   // the documents in the packet: its answer key (TR.PACKET_KEYS, the training team's list), else read by the AI from the PDF itself
   let docs = null, pages = "";
