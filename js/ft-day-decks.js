@@ -1072,6 +1072,9 @@ function liftTermTabs(){
     const pill = bar.querySelector(".ftdd-pill"); pill ? pill.after(t) : bar.prepend(t); });
 }
 function fitSheets(){
+  // (🔊 a facilitator presenting a deck in Google Meet: each video's bar says how to share its sound — Meet sends a video's
+  // audio only when it presents a browser tab with "Also share tab audio" on, never a window or the whole screen on a Mac)
+  document.body.classList.toggle("ftdd-fac", isAdminView());
   liftTermTabs();
   const sheets = [...document.querySelectorAll("main.main-ftdd .ftdd-sheet")];
   sheets.forEach(contrastMarks);
@@ -3148,6 +3151,8 @@ main.main-ftdd .ftdd-sheet p.ftdd-ev-perm{margin:10px 0 4px !important;font-size
 .ft-body .ftdd-inline{margin:12px 0 16px;}
 .ft-body .ftdd-inline-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#1E2340;border-left:5px solid #E8590C;border-radius:8px;padding:8px 14px;}
 .ft-body .ftdd-inline-h b{font:800 18px/1.3 'Poppins','Inter',sans-serif;color:#fff;}
+body.ftdd-fac .ftdd-inline.is-video.is-bare::before{content:"🔊 Presenting in Meet? Present → A tab → this tab, with “Also share tab audio” on";display:block;text-align:center;margin:0 0 6px;font:700 13px/1.3 'Inter',sans-serif;color:#B4561A;}
+body.ftdd-fac .ftdd-inline.is-video .ftdd-inline-h::after{content:"🔊 Presenting in Meet? Present → A tab → this tab, with “Also share tab audio” on";font:700 12.5px/1.3 'Inter',sans-serif;color:#FFD9A8;}
 main.main-ftdd .ftdd-sheet .ftdd-inline-h :is(b,strong){color:#fff !important;}   /* (Days 6–15's bold-text colour had made the name dark on its navy bar) */
 /* a slide that is only its video, under its name bar: the video as large as the page allows (Day 7's Mock Intake recording) */
 .ft-body .ftdd-sheet > .ftdd-inline.is-video:only-child:not(.is-bare):not(.is-fit) .ftdd-embed.ftdd-embed-player{width:min(100%, calc((var(--ftdd-room, 70vh) - 110px) * 16 / 9));}

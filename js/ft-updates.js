@@ -144,6 +144,7 @@ body .dash-side .dash-side-inner > .card:hover{border-color:#F0C08A !important;}
 body.lv-dragging iframe{pointer-events:none;}
 body.lv-dragging{user-select:none;}
 #lecture-viewer-header{background:#161829;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;cursor:move;user-select:none;flex-shrink:0;border-bottom:2px solid #dc2626;}
+#lecture-viewer-meet{font-size:11.5px;font-weight:700;color:#FFD9A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px;flex-shrink:1;min-width:0;}
 #lecture-viewer-title{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px;}
 #lecture-viewer-actions{display:flex;gap:6px;flex-shrink:0;align-items:center;}
 #lecture-viewer-tabs{display:flex;gap:6px;margin:0 auto 0 4px;flex-shrink:0;} #lecture-viewer-tabs:empty{display:none;}
@@ -981,7 +982,7 @@ window.renderTopbar = function(){
   if(document.getElementById("lecture-viewer-pane")) return;
   const pane = document.createElement("div");
   pane.id = "lecture-viewer-pane";
-  pane.innerHTML = `<div id="lecture-viewer-header"><span id="lecture-viewer-title">Recorded Lecture</span><span id="lecture-viewer-tabs"></span><div id="lecture-viewer-actions">
+  pane.innerHTML = `<div id="lecture-viewer-header"><span id="lecture-viewer-title">Recorded Lecture</span><span id="lecture-viewer-meet" style="display:none" title="Google Meet sends a video’s sound only when it presents a browser tab with “Also share tab audio” turned on. Sharing a window, or the whole screen on a Mac, sends no sound.">🔊 Presenting in Meet? Present → A tab → this tab, with “Also share tab audio” on</span><span id="lecture-viewer-tabs"></span><div id="lecture-viewer-actions">
       <a id="lecture-viewer-open-link" href="#" target="_blank" rel="noopener noreferrer" title="Open the original link in a new tab">↗</a>
       <button id="lecture-viewer-fullscreen" type="button" title="Full Screen">⛶</button>
       <button id="lecture-viewer-close" type="button" title="Close">✕</button></div></div>
@@ -1064,6 +1065,9 @@ function lvOpen(item){
   LV.kind = item.kind === "doc" ? "doc" : "video";
   const p = document.getElementById("lecture-viewer-pane"), holder = document.getElementById("lecture-viewer-frame-holder"), link = document.getElementById("lecture-viewer-open-link");
   document.getElementById("lecture-viewer-title").textContent = item.title || "Recorded Lecture";
+  // (🔊 a facilitator: how to share a video's sound in Google Meet — present this tab with "Also share tab audio" on)
+  const tip = document.getElementById("lecture-viewer-meet");
+  if(tip) tip.style.display = LV.kind === "video" && state.isAdmin && !state.adminPreview && !state.traineeId ? "" : "none";
   const clean = lvSrc(item.url).trim();
   // (item.noOpen: a reference to look at, not a file to take away: no link out to it, Day 8's sample intake forms)
   if(clean && !item.noOpen){ link.href = clean; link.style.display = "inline-block"; } else link.style.display = "none";
