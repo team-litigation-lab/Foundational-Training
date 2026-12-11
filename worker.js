@@ -2202,9 +2202,11 @@ async function checkIntakePacket(env, id, hint = {}) {
     folder = ls.error ? { ok: false, name: fi.name || "", error: `The subfolder can't be opened: share it with ${driveSA(env) ? shareAddr(env) : "Anyone with the link (Viewer)"}.` }
       : { ok: true, name: fi.name || "", files: (ls.files || []).slice(0, 80).map((f) => ({ name: f.name, modified: f.modified || f.created || "" })) };
   }
-  // the documents in the packet, read by the AI from the PDF itself
+  // the documents in the packet: its answer key (TR.PACKET_KEYS, the training team's list), else read by the AI from the PDF itself
   let docs = null, pages = "";
-  if (file.ok && pid && (!file.mime || /pdf/i.test(file.mime)) && !(item.size > PDF_MAX)) {
+  const key = TR.packetKey(n, client);
+  if (key) { docs = key.docs.slice(); pages = `Packet ${key.n} · ${key.client} (${key.pages} pages): ${key.docs.length} documents, from the packets' answer key`; }
+  else if (file.ok && pid && (!file.mime || /pdf/i.test(file.mime)) && !(item.size > PDF_MAX)) {
     const bytes = await driveBytes(pid, item.token);
     if (bytes) {
       const sys = "You identify the documents inside a personal injury law firm's client Intake Packet (a PDF). Answer with JSON only.";
@@ -2223,7 +2225,7 @@ async function checkIntakePacket(env, id, hint = {}) {
       `Trainee: ${va}\nClient: ${client || "(not given)"}\nScore: ${result.pct}%\n${lines}${docs ? `\nDocuments in the packet: ${docs.join(", ")}` : "\n(The packet's own pages couldn't be read.)"}\nExtracted files: ${((folder.files) || []).map((f) => f.name).join(", ") || "(none)"}`, 400);
   } catch (e) { feedback = ""; }
   const out = { at: new Date().toISOString(), packet: n || null, client, pct: result.pct, pass: result.pass, rules: result.rules, missing: result.missing, wrong: result.wrong, misnamed: result.misnamed,
-    docs, pages, docsRead: !!docs, pending: !!result.pending, feedback, file: { name: file.name, link: pUrl }, folder: { name: folder.name || "", link: fUrl, files: (folder.files || []).length } };
+    docs: docs ? docs.map((d) => String(d).split(" / ")[0]) : docs, pages, docsRead: !!docs, byKey: !!key, pending: !!result.pending, feedback, file: { name: file.name, link: pUrl }, folder: { name: folder.name || "", link: fUrl, files: (folder.files || []).length } };
   // (the trainee's own last check, for their 3 minutes between checks: a trainer's check keeps it)
   const prev = JSON.parse((await kv.get(`intakecheck:${id}`)) || "null") || {};
   out.selfAt = hint.trainer ? (prev.selfAt || "") : out.at;

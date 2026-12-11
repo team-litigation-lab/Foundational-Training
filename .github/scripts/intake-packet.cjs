@@ -106,6 +106,23 @@ const failures = []; const fail = (m) => failures.push(m);
     const rb = await call('/api/intake/check', { id }, admin), cb = rb.body && rb.body.check;
     if (!cb || seen.pdf !== pdfBefore || cb.docsRead || !cb.pending || cb.pass || (cb.rules.find(r => r.id === 'complete') || {}).pass !== null) fail(`a packet too large to read: ${JSON.stringify(cb && cb.rules)}`);
     PDF_BIG = false;
+    // 📦 a packet on the answer key (Packet 3, Emeline Doe): checked against its list, its PDF not read; the Medicare form and
+    // Limited POA by either name; a document the packet doesn't hold (PD Claims) is wrongly identified, one left out is missing
+    { const k = TR.packetKey(3, 'Emeline Doe');
+      if (!k || k.docs.length !== 11 || TR.packetKey(1, 'Arlin Doe').docs.length !== 15 || TR.packetKey(11, 'Victoria Doe').docs.length !== 13) fail('the packets\' answer key isn\'t the training team\'s list');
+      const pdfBefore = seen.pdf, was = [FILES, FOLDER], wasA = store.get('ft:intakeassign:' + id), wasS = store.get('ft:settings:intake');
+      store.set('ft:intakeassign:' + id, JSON.stringify({ packet: 3, at: '2026-11-04T15:00:00Z', client: 'Emeline Doe' }));
+      const st = JSON.parse(wasS || '{"packets":{}}'); st.packets = st.packets || {}; st.packets[3] = Object.assign({}, st.packets[3], { client: 'Emeline Doe' }); store.set('ft:settings:intake', JSON.stringify(st));
+      FOLDER = 'Emeline Doe';
+      FILES = ['INTAKE - Packet (Rosa).pdf', ...['Signed Contingency Fee Agreement', 'Client Communication Disclosure', 'Insurance vs Lien Disclaimer', 'HITECH', 'Internet and Surveillance Ack', 'Consent for Disclosure of Information', 'HIPAA', 'Medicare Form', 'General Release', 'Signature Certificate', 'MVA Questionnaire'].map(d => `INTAKE - ${d} (Rosa).pdf`)];
+      const rk = await call('/api/intake/check', { id, client: 'Emeline Doe' }, admin), ck = rk.body && rk.body.check;
+      if (!ck || !ck.byKey || seen.pdf !== pdfBefore || ck.missing.length || ck.wrong.length || (ck.rules.find(r => r.id === 'complete') || {}).pass !== true || (ck.rules.find(r => r.id === 'identified') || {}).pass !== true) fail(`a correct Packet 3 isn't checked right against its answer key: ${JSON.stringify(ck && { byKey: ck.byKey, missing: ck.missing, wrong: ck.wrong, pdf: seen.pdf - pdfBefore })}`);
+      FILES = FILES.filter(f => !/MVA/.test(f)).concat(['INTAKE - PD Claim (Rosa).pdf']);
+      const ck2 = ((await call('/api/intake/check', { id, client: 'Emeline Doe' }, admin)).body || {}).check || {};
+      if ((ck2.missing || []).join() !== 'MVA Questionnaire' || (ck2.wrong || []).join() !== 'PD Claim') fail(`Packet 3's missing and wrong documents: ${JSON.stringify({ missing: ck2.missing, wrong: ck2.wrong })}`);
+      const poa = TR.checkPacket({ file: { ok: true, name: 'INTAKE - Packet (Lory)' }, va: 'Lory', client: 'Victoria Doe', folder: { ok: true, name: 'Victoria Doe', files: [{ name: 'INTAKE - Packet (Lory)' }, { name: 'INTAKE - Limited POA (Lory)' }, { name: 'INTAKE - Conflict of Interest Waiver (Lory)' }] }, docs: ['Limited Power of Attorney / Limited POA', 'Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver'] });
+      if (poa.missing.length || poa.wrong.length) fail(`a document named by its other name wasn't matched: ${JSON.stringify(poa)}`);
+      [FILES, FOLDER] = was; store.set('ft:intakeassign:' + id, wasA); if (wasS) store.set('ft:settings:intake', wasS); else store.delete('ft:settings:intake'); }
     // a subfolder not named after the client
     FOLDER = 'Week 2';
     const r3 = await call('/api/intake/check', { id, client: 'Kurt Cobain' }, admin);

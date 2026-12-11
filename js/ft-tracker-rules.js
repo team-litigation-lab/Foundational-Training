@@ -766,12 +766,33 @@
     if(A.includes(B) || B.includes(A)) return true;
     const hit = wa.filter((w) => wb.includes(w)).length; return hit / Math.max(wa.length, wb.length) > 0.6;
   }
+  // 📦 THE PACKETS' ANSWER KEY (the training team's "Intake Docs Activities" list): the documents each assigned Intake Packet holds,
+  // in order. A packet on this list is checked against it — no reading of its PDF needed — and the AI's reading is only for a
+  // packet that isn't. "A / B": one document, either name accepted (Limited POA, the Medicare form, the Conflict of Interest
+  // Waiver). Found by the packet's client (settings:intake packets[n].client), else its number.
+  const PACKET_KEYS = [
+    {n: 1, client: "Arlin Doe", pages: 29, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 2, client: "Diego Doe", pages: 29, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 3, client: "Emeline Doe", pages: 17, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "HIPAA", "Signed Medicare Form / Medicare Form", "General Release", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 4, client: "Evan Doe", pages: 28, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "HIPAA", "Signed Medicare Form / Medicare Form", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 5, client: "Joshua Doe", pages: 28, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "HIPAA", "Signed Medicare Form / Medicare Form", "General Release", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 6, client: "Juan Carlos Doe", pages: 29, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 7, client: "Latoya Doe", pages: 30, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 8, client: "Luis Doe", pages: 29, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 9, client: "Nelson Doe", pages: 28, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "HIPAA", "Signed Medicare Form / Medicare Form", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 10, client: "Regina Doe", pages: 17, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "PD Claims", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "HIPAA", "Signed Medicare Form / Medicare Form", "General Release", "Notice and Waiver of Potential Conflict of Interest / Conflict of Interest Waiver", "Signature Certificate", "MVA Questionnaire"]},
+    {n: 11, client: "Victoria Doe", pages: 19, docs: ["Signed Contingency Fee Agreement", "Client Communication Disclosure", "Insurance vs Lien Disclaimer", "HITECH", "Internet and Surveillance Ack", "Consent For Disclosure of Information", "General Release", "Limited Power of Attorney / Limited POA", "HIPAA", "Signed Medicare Form / Medicare Form", "Affidavit of Communication", "Signature Certificate", "MVA Questionnaire"]}];
+  function packetKey(n, client){
+    const c = pkWords(client).join(" ");
+    return (c && PACKET_KEYS.find((k) => pkWords(k.client).join(" ") === c)) || (!c ? PACKET_KEYS.find((k) => k.n === Number(n)) : null) || null;
+  }
   // (each extracted file stands for one document of the packet at most: exact names first, then the closest)
   function matchDocs(docs, titles){
     const used = new Set(), got = new Map();
     const pass = (test) => docs.forEach((d, i) => { if(got.has(i)) return; const k = titles.findIndex((t, j) => !used.has(j) && test(t, d)); if(k >= 0){ used.add(k); got.set(i, k); } });
-    pass((t, d) => pkNorm(t) === pkNorm(d)); pass(sameDoc);
-    return {missing: docs.filter((d, i) => !got.has(i)), wrong: titles.filter((t, j) => !used.has(j))};
+    const alts = (d) => String(d).split(" / ");
+    pass((t, d) => alts(d).some((x) => pkNorm(t) === pkNorm(x))); pass((t, d) => alts(d).some((x) => sameDoc(t, x)));
+    return {missing: docs.filter((d, i) => !got.has(i)).map((d) => String(d).split(" / ")[0]), wrong: titles.filter((t, j) => !used.has(j))};
   }
   // "INTAKE - Police Report (lory).pdf" → {title: "Police Report", who: "lory"}; null when it isn't in the convention
   function intakeName(n){
@@ -821,5 +842,5 @@
 
   root.FTTrackerRules = {MONITOR_TOPICS, OPTIONAL_MONITOR_TOPICS, optionalTopic, MONITOR_SCHEDULE, monitorDue, monitorDueOn, trainingDay, googleFile, parseCsv, isoDate, findDate, fromSheetCsv, gradeMonitorText, parseTestShot, TZ, STATUSES, TASK_TYPES, PERIODS, NATURES, DEADLINES, SECTIONS, DEFAULT_CRITERIA,
     ptDate, isWeekday, isTrainingDay, isTrainingDayFor, idleFor, setActivity, holidayName, usHolidays, setHolidays, trainingDate, HOL, fmtDate, rid, taskRow, template, isTask, openOn, RULES, startDate, staleDates, checkDay, dayExcerpt, reviewPrompt,
-    TRACKER_METRICS, TRACKER_STANDARDS, TRACKER_EXPECTED, TRACKER_CREDIT, evalLabel, coverage, weekExcerpt, weekEval, evalHtml, evalText, isSample, checkEod, checkPacket, PACKET_DOCS, intakeName};
+    TRACKER_METRICS, TRACKER_STANDARDS, TRACKER_EXPECTED, TRACKER_CREDIT, evalLabel, coverage, weekExcerpt, weekEval, evalHtml, evalText, isSample, checkEod, checkPacket, PACKET_DOCS, PACKET_KEYS, packetKey, intakeName};
 })(typeof globalThis !== "undefined" ? globalThis : this);
