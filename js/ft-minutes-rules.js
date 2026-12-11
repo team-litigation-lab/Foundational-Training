@@ -12,7 +12,7 @@
 "use strict";
 const ATTY = "Atty. Magdalena";
 // the two recordings, with their length in seconds (the Time Management criterion: about 3× the recording is ideal)
-const RECS = {1: {title: "Interview Recording 1", secs: 337}, 2: {title: "Interview Recording 2", secs: 282}};
+const RECS = {1: {title: "Interview Recording 1", secs: 354}, 2: {title: "Interview Recording 2", secs: 300}};
 // the minutes, in the order the document runs: [key, label, input type, placeholder]
 const FIELDS = [
   ["date", "Date of the meeting", "date"], ["time", "Time", "text", "e.g. 10:00 AM – 10:40 AM (PST)"],
