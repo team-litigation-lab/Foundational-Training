@@ -3708,22 +3708,22 @@
     "time": "2 hrs (breakout, until ~3:00 PM) + PM video review",
     "objective": "Close the deck, run the breakout, then set the afternoon's video and SOP review.",
     "talk": [
-     "Post the three handouts, run the seven Priority questions, then the Claims Terminology Exercise.",
+     "Post the three handouts, run the ten Process Questions (individually or in groups, as you set them on the breakout slide), then the Claims Terminology Exercise.",
      "Post the adjuster guardrails again in writing — they are the thing most likely to be got wrong in a live call.",
      "Then set the afternoon: the opening-claims and LOR videos, the Zurich demo, and the VLF 3P SOP."
     ],
     "gc": [
      {
       "label": "Breakout handouts",
-      "text": "For your individual breakout activity, please go over the following handouts:\n\nRidesharing Companies\nhttps://drive.google.com/file/d/1T10rZY_PL8krUK7Djzm-oMaKxI4kE-Q9/view\n\nDropped Cases\nhttps://drive.google.com/file/d/1N57yPn1zaPnGU0t-wY5cT01IB-ovZmOa/view\n\nClaims Specialist Best Practices\nhttps://drive.google.com/file/d/1k1s14bdivdUzGDB4a4yzBRw50M3YlESv/view\n\nThank you."
+      "text": "For your breakout activity, please go over the following handouts:\n\nRidesharing Companies\nhttps://drive.google.com/file/d/1T10rZY_PL8krUK7Djzm-oMaKxI4kE-Q9/view\n\nDropped Cases\nhttps://drive.google.com/file/d/1N57yPn1zaPnGU0t-wY5cT01IB-ovZmOa/view\n\nClaims Specialist Best Practices\nhttps://drive.google.com/file/d/1k1s14bdivdUzGDB4a4yzBRw50M3YlESv/view\n\nThank you."
      },
      {
       "label": "Adjuster data guardrails",
       "text": "If you are opening a claim or checking for an existing claim with the 3P's insurance, please take note of the following.\n\nDo NOT share:\n• Date of Birth (DOB)\n• Email address\n• Social Security Number (SSN)\n• Vehicle Identification Number (VIN)\n\nWhat you CAN share:\n• Client's name (first and last only — no middle name)\n• Vehicle information (e.g. license plate number)\n• Client's address — city and state only\n• Phone number — give the LAW FIRM's number\n\nNote: the information you are allowed to share is typically already in the police report, which the adjuster would likely have access to. Thank you."
      },
      {
-      "label": "Process Questions — Priority track (7)",
-      "text": "PROCESS QUESTIONS\n\n1. Evaluate the consequences of failing to open a UM/UIM claim in time. What are the procedural and legal risks?\n2. Assess the impact of a delayed or poorly written LOR on the efficiency of a claim's progress.\n3. Break down a case scenario: the claimant was partially at fault. How does comparative liability affect coverage decisions?\n4. Analyze how personal auto insurance and rideshare company insurance interact in accident claims involving Uber or Lyft.\n5. Assess the advantages and limitations of pursuing a claim through a rideshare company's insurance vs. the driver's personal policy.\n6. Judge how much automation (e.g. calendar reminders, templates) is appropriate in the claim process without losing the personal touch.\n7. Evaluate the ethical and legal responsibilities of notifying the client when a case is dropped.\n\nSave your answers in your Assessments/Activities folder as:\nClaims_Specialist_Training_Process_Question_Answers_[your first name]\n\nType \"done\" here once uploaded. Thank you."
+      "label": "Process Questions (10)",
+      "text": "PROCESS QUESTIONS\n\n1. Judge whether technical knowledge or negotiation skills are more critical for an effective claims specialist and why.\n2. Evaluate the consequences of failing to open a UM/UIM claim in time. What are the procedural and legal risks?\n3. Assess the impact of a delayed or poorly written LOR on the efficiency of a claim's progress.\n4. Compare declaration pages from multiple insurance carriers. How can the format or terminology affect interpretation?\n5. Break down a case scenario: the claimant was partially at fault. How does comparative liability affect coverage decisions?\n6. Evaluate how the presence of multiple liable parties complicates coverage resolution and claim strategy.\n7. Analyze how personal auto insurance and rideshare company insurance interact in accident claims involving Uber or Lyft.\n8. Assess the advantages and limitations of pursuing a claim through a rideshare company's insurance vs. the driver's personal policy.\n9. Judge how much automation (e.g. calendar reminders, templates) is appropriate in the claim process without losing the personal touch.\n10. Evaluate the ethical and legal responsibilities of notifying the client when a case is dropped.\n\nSave your answers in your Assessments/Activities folder as:\nClaims_Specialist_Training_Process_Question_Answers_[your first name]\n\nIf your facilitator put you in a group, answer them together with your group on the breakout slide: one answer sheet and one grade for the group.\n\nType \"done\" here once uploaded. Thank you."
      },
      {
       "label": "PM — videos and the SOP",
@@ -3731,7 +3731,7 @@
      }
     ],
     "keys": [
-     "Full list is 10 questions; the Priority track is the 7 above.",
+     "All 10 questions. Set them on the breakout slide as Individual (each trainee answers) or Group (one shared answer sheet per group, one grade for every member).",
      "Answer anchor — rideshare: the driver's personal policy usually excludes commercial use, so coverage depends on the app's period — offline, app on and waiting, or en route with a passenger. The rideshare carrier's contingent and full coverage attach to those periods.",
      "Answer anchor — rideshare advantages and limits: higher limits while the trip is active, but slower handling, more documentation and a dispute over which period applied; the personal policy is faster but may exclude the loss entirely.",
      "Answer anchor — dropped cases: the client must be notified in writing, promptly, with the reason and the statute implications, so they can seek other counsel in time. Delay is both an ethical breach and a malpractice exposure.",
@@ -3742,54 +3742,69 @@
      "Answers on dropped cases that treat notification as courtesy rather than obligation."
     ],
     "grade": {
-     "deliverable": "Process Questions — Claims Specialist (Priority track, 7 questions)",
+     "deliverable": "Process Questions — Claims Specialist (10 questions, individual or group)",
      "file": "Claims_Specialist_Training_Process_Question_Answers_[VA's first name]",
      "ai": {
       "match": [
-       "Q1: names policy notice terms and forfeiture risk",
-       "Q2: delay or vagueness in the LOR delays the claim, the records and the demand",
-       "Q3: correct comparative liability reduction and its effect",
-       "Q4: names the app periods (offline / waiting / en route)",
-       "Q5: both advantages and limitations given",
-       "Q6: a line drawn between cadence and substance",
-       "Q7: written, prompt notification with reason and statute implications"
+       "Q1: weighs technical knowledge against negotiation skills and says why",
+       "Q2: names policy notice terms and forfeiture risk",
+       "Q3: delay or vagueness in the LOR delays the claim, the records and the demand",
+       "Q4: format and terminology differences across declaration pages and how they change the reading",
+       "Q5: correct comparative liability reduction and its effect",
+       "Q6: multiple liable parties: shared fault, several policies, coordination of claims",
+       "Q7: names the app periods (offline / waiting / en route)",
+       "Q8: both advantages and limitations given",
+       "Q9: a line drawn between cadence and substance",
+       "Q10: written, prompt notification with reason and statute implications"
       ],
       "nlp": [
-       "Seven questions, equal weight, scored semantically against the answer anchors.",
-       "Q4 requires the app-period distinction for more than half marks.",
-       "Q7 requires the obligation framing: an answer that treats notification as optional courtesy caps at 25% of that item."
+       "Ten questions, equal weight, scored semantically against the answer anchors.",
+       "Q7 requires the app-period distinction for more than half marks.",
+       "Q10 requires the obligation framing: an answer that treats notification as optional courtesy caps at 25% of that item."
       ],
       "pass": 80
      },
      "trainer": {
       "scores": [
        {
-        "label": "Q1 UM/UIM timing",
-        "weight": 15
-       },
-       {
-        "label": "Q2 LOR impact",
-        "weight": 15
-       },
-       {
-        "label": "Q3 Comparative liability",
-        "weight": 15
-       },
-       {
-        "label": "Q4 Rideshare interaction",
-        "weight": 15
-       },
-       {
-        "label": "Q5 Rideshare vs personal",
-        "weight": 15
-       },
-       {
-        "label": "Q6 Automation limits",
+        "label": "Q1 Technical vs negotiation",
         "weight": 10
        },
        {
-        "label": "Q7 Dropped-case notification",
-        "weight": 15
+        "label": "Q2 UM/UIM timing",
+        "weight": 10
+       },
+       {
+        "label": "Q3 LOR impact",
+        "weight": 10
+       },
+       {
+        "label": "Q4 Declaration pages",
+        "weight": 10
+       },
+       {
+        "label": "Q5 Comparative liability",
+        "weight": 10
+       },
+       {
+        "label": "Q6 Multiple liable parties",
+        "weight": 10
+       },
+       {
+        "label": "Q7 Rideshare interaction",
+        "weight": 10
+       },
+       {
+        "label": "Q8 Rideshare vs personal",
+        "weight": 10
+       },
+       {
+        "label": "Q9 Automation limits",
+        "weight": 10
+       },
+       {
+        "label": "Q10 Dropped-case notification",
+        "weight": 10
        }
       ],
       "rubric": [
@@ -3798,7 +3813,7 @@
        "Correct file name and folder",
        "On time"
       ],
-      "feedback": "Which of the seven to revisit before the Day 12 demo…"
+      "feedback": "Which of the ten to revisit before the Day 12 demo…"
      }
     }
    },

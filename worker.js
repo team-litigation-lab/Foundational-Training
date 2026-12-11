@@ -4096,6 +4096,102 @@ export default {
           return json(r.error === "no-access" && env.GDRIVE_SA_EMAIL ? Object.assign({ share: shareAddr(env) }, env.GDRIVE_SA_SUBJECT && Date.now() < SUB_DOWN.until ? { sub: false } : {}, r) : r); } catch (e) { return json({ error: "drive" }); }
       }
 
+      /* ---------- 👥 PROCESS QUESTIONS AS A GROUP (js/ft-pq-groups.js) ----------
+         A facilitator sets a lesson's breakout Process Questions, per batch, as Individual (each trainee answers their own, as
+         always) or Group: the batch split into groups that each answer ONE shared sheet and get one grade.
+           pqgroups:<batch slug>                  {lessons: {"<lesson>": {mode: "group" | "individual", groups: [{name, ids}], at}}} (admins write)
+           pqgroup:<batch slug>:<lesson>:<n>      the group's sheet: {answers: {"<set id>": [..]}, by: {"<set id>": {"<i>": id}}, kc, updatedAt}
+         A member reads and writes only their own group's sheet, here. Its grade is kept once (kc: attempts 1), and copied into
+         every member's own process:<id> — the answers, submitted, and kc[lesson] — so the Score Card, ✍️ Knowledge Checks, the
+         Weekly Ranking and the Batch Sheet read it as each member's own (a member already graded on their own keeps theirs). */
+      if (path.startsWith("/api/pqgroup/")) {
+        const b = await request.json().catch(() => ({}));
+        const bslug = (t) => slugPart(t).slice(0, 40);
+        const lessonOk = (l) => /^\d{1,2}$/.test(String(l));
+        const getJ = async (k) => { try { return JSON.parse((await kv.get(k)) || "null"); } catch (e) { return null; } };
+        const shortName = (r, id) => { const p = String((r && r.name) || id).replace(/"/g, "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };
+        const pctOf = (r) => { const it = Array.isArray(r && r.items) ? r.items : []; return it.length ? Math.round(it.reduce((a, x) => a + Math.max(0, Math.min(10, Math.round(Number(x && x.score) || 0))), 0) / (10 * it.length) * 100) : null; };
+        if (path === "/api/pqgroup/config") {
+          if (tok.role !== "a") return json({ error: "Facilitators set the groups" }, 403);
+          const bs = bslug(b.batch); if (!bs) return json({ error: "Missing batch" }, 400);
+          const ck = `pqgroups:${bs}`, cfg = (await getJ(ck)) || { lessons: {} }; cfg.lessons = cfg.lessons || {};
+          if (b.lesson != null) {
+            if (!lessonOk(b.lesson)) return json({ error: "Bad lesson" }, 400);
+            const l = String(Number(b.lesson));
+            if (b.reset != null) { await kv.delete(`pqgroup:${bs}:${l}:${Math.floor(Number(b.reset))}`); }
+            else {
+              const mode = b.mode === "group" ? "group" : "individual", seen = new Set();
+              const groups = (Array.isArray(b.groups) ? b.groups : []).slice(0, 30).map((g, i) => ({
+                name: String((g && g.name) || `Group ${i + 1}`).replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40) || `Group ${i + 1}`,
+                ids: (Array.isArray(g && g.ids) ? g.ids : []).map(String).filter((id) => /^[a-z0-9-]{1,80}$/.test(id) && !seen.has(id) && seen.add(id)).slice(0, 60) }));
+              cfg.lessons[l] = { mode, groups, at: new Date().toISOString() };
+              cfg.batch = String(b.batch).slice(0, 80);
+              await kv.put(ck, JSON.stringify(cfg));
+            }
+          }
+          const sheets = {};
+          for (const [l, x] of Object.entries(cfg.lessons)) { sheets[l] = {}; for (let n = 0; n < ((x && x.groups) || []).length; n++) { const s = await getJ(`pqgroup:${bs}:${l}:${n}`); if (s) sheets[l][n] = s; } }
+          return json({ ok: true, config: cfg, sheets });
+        }
+        // (a trainee as themselves; an admin only on a trainee's behalf, body.as: the open-mode local server, where everyone is one)
+        const tid = tok.role === "t" ? tok.id : (typeof b.as === "string" && /^[a-z0-9-]{1,80}$/.test(b.as) ? b.as : "");
+        if (!tid) return json({ error: "Trainees answer as a group" }, 403);
+        const me = await getJ(`trainee:${tid}`); const bs = bslug(me && me.batch);
+        const cfg = bs ? ((await getJ(`pqgroups:${bs}`)) || { lessons: {} }) : { lessons: {} };
+        const groupOf = (l) => { const x = (cfg.lessons || {})[String(Number(l))]; if (!x || x.mode !== "group") return null;
+          const n = (x.groups || []).findIndex((g) => (g.ids || []).includes(tid)); return { x, n, g: n >= 0 ? x.groups[n] : null }; };
+        if (path === "/api/pqgroup/mine") {
+          const out = {};
+          for (const l of Object.keys(cfg.lessons || {})) {
+            const m = groupOf(l); if (!m) continue;
+            if (!m.g) { out[l] = { mode: "group", n: null }; continue; }
+            const recs = await Promise.all(m.g.ids.map((id) => getJ(`trainee:${id}`)));
+            out[l] = { mode: "group", n: m.n, name: m.g.name, members: m.g.ids.map((id, i) => ({ id, name: shortName(recs[i], id), me: id === tid })),
+              sheet: (await getJ(`pqgroup:${bs}:${l}:${m.n}`)) || { answers: {} } };
+          }
+          return json({ ok: true, lessons: out });
+        }
+        if (!lessonOk(b.lesson)) return json({ error: "Bad lesson" }, 400);
+        const l = String(Number(b.lesson)), m = groupOf(l);
+        if (!m || !m.g) return json({ error: "You aren't in a group for these questions." }, 403);
+        const sk = `pqgroup:${bs}:${l}:${m.n}`, sheet = (await getJ(sk)) || { answers: {} }; sheet.answers = sheet.answers || {}; sheet.by = sheet.by || {};
+        if (path === "/api/pqgroup/edit") {
+          if (sheet.kc && sheet.kc.attempts) return json({ error: "Your group's answers are already graded.", sheet }, 409);
+          const edits = Array.isArray(b.edits) ? b.edits.slice(0, 40) : [];
+          for (const x of edits) {
+            const sid = String((x && x.sid) || ""), i = Number(x && x.i);
+            if (!/^[a-z0-9-]{1,60}$/.test(sid) || !Number.isInteger(i) || i < 0 || i > 19) continue;
+            const a = sheet.answers[sid] = Array.isArray(sheet.answers[sid]) ? sheet.answers[sid] : [];
+            while (a.length < i) a.push("");
+            a[i] = String((x && x.v) || "").slice(0, 6000);
+            (sheet.by[sid] = sheet.by[sid] || {})[i] = tid;
+          }
+          sheet.updatedAt = new Date().toISOString();
+          if (JSON.stringify(sheet).length > 200000) return json({ error: "The answers are too large to save" }, 413);
+          await kv.put(sk, JSON.stringify(sheet));
+          return json({ ok: true, sheet });
+        }
+        if (path === "/api/pqgroup/graded") {
+          if (sheet.kc && sheet.kc.attempts) return json({ ok: false, error: "Already graded", sheet }, 409);
+          const r = b.result && typeof b.result === "object" && !Array.isArray(b.result) ? b.result : null, pct = pctOf(r);
+          if (!r || pct == null || JSON.stringify(r).length > 60000) return json({ error: "No grade to keep" }, 400);
+          const at = new Date().toISOString(), last = Object.assign({}, r, { pct, group: m.g.name, by: tid });
+          sheet.kc = { attempts: 1, best: pct, last, by: tid, at }; sheet.updatedAt = at;
+          await kv.put(sk, JSON.stringify(sheet));
+          // every member's own record: the group's answers and its grade
+          for (const id of m.g.ids) {
+            const pk = `process:${id}`, p = (await getJ(pk)) || { v: 1, sets: {} }; p.sets = p.sets || {};
+            for (const [sid, a] of Object.entries(sheet.answers)) p.sets[sid] = Object.assign({}, p.sets[sid] || {}, { answers: a.slice(), submittedAt: at, group: m.g.name });
+            p.kc = p.kc || {};
+            if (!(p.kc[l] && p.kc[l].attempts)) p.kc[l] = { attempts: 1, best: pct, last };
+            p.updatedAt = at;
+            await kv.put(pk, JSON.stringify(p));
+          }
+          return json({ ok: true, sheet });
+        }
+        return json({ error: "Unknown endpoint" }, 404);
+      }
+
       /* ---------- cohort ranking (first name + initial only) ---------- */
       if (path === "/api/ranking") {
         const me = tok.role === "t" ? JSON.parse((await kv.get(`trainee:${tok.id}`)) || "null") : null;
