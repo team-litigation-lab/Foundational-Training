@@ -208,18 +208,21 @@ function packetHtml(){
   // (until the trainer assigns one, a placeholder where the packet will be; a trainer sees the same, with where to assign it)
   const ph = `<div class="ftis-pk-ph"><span class="ftis-pk-ph-ic">📦</span><div><b>Your assigned Intake Packet appears here</b><small>Your trainer assigns it during the session.</small></div>${isTrainee() ? ""
     : `<button type="button" class="btn btn-ghost btn-sm" onclick="state.adminTab = 'intake'; goto('admin')">📦 Assign packets</button>`}</div>`;
-  if(!isTrainee()) return head + ph;
-  const n = K.mine && Number(K.mine.packet);
+  // 👁 a facilitator (admin view, or 👁 trainee view) sees the page as a trainee does once a packet is assigned — the steps and
+  // the 🔗 / 📁 link boxes — shown with a sample packet and inactive, so the linking step can be seen and walked through
+  const look = !isTrainee();
+  const n = look ? (Number(Object.keys(packets()).sort((a, b) => a - b)[0]) || 1) : K.mine && Number(K.mine.packet);
   if(!n) return head + ph;
+  const off = look ? " disabled" : "";
   const pk = packets()[n] || {}, who = firstName() || "VA’s Name", name = `INTAKE - Packet (${who})`, client = clientOf(n);
   // ⬇ the packet, kept on the platform (worker.js /api/intake/packet/get): the trainee downloads only their own; never the
   // folder of every packet. (A packet not brought onto the platform yet: its own Drive file, else a word to the facilitator.)
-  const dl = pk.file ? `<button type="button" class="btn btn-navy btn-sm" onclick="FTIntake.dlPacket(this)">⬇ Download my packet (PDF)</button> <button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.dlPacket(this, true)">👁 View it</button>`
+  const dl = look ? `<button type="button" class="btn btn-navy btn-sm" disabled>⬇ Download my packet (PDF)</button>` : pk.file ? `<button type="button" class="btn btn-navy btn-sm" onclick="FTIntake.dlPacket(this)">⬇ Download my packet (PDF)</button> <button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.dlPacket(this, true)">👁 View it</button>`
     : pk.url ? btn(downloadUrl(pk.url), "⬇ Download my packet", "btn-navy") + viewBtn(pk.url, `Intake Packet ${n}`, "👁 View it")
     : `<span class="ftis-pk-note">Your packet isn’t on the platform yet: tell your facilitator.</span>`;
   const ex = `INTAKE - Police Report (${e(who)})`;
-  return head + `<div class="ftis-pk-card"><div class="ftis-pk-n">${n}</div><div><b>Intake Packet ${n}</b>${client ? `<small>Client: <b>${e(client)}</b> · name your subfolder after them</small>` : ""}</div></div>
-    <div class="ftis-pk-act">${dl}${folderBtn()}</div>
+  return head + (look ? `<p class="ftis-pk-look">👁 <b>Facilitator view:</b> what each trainee sees here once you assign their packet (shown with Packet ${n}). The trainee pastes their two links in the boxes below, 💾 Saves, then 🔎 Checks; the result shows on their 📋 Batch Sheet. ${`<button type="button" class="btn btn-ghost btn-sm" onclick="state.adminTab = 'intake'; goto('admin')">📦 Assign packets</button>`}</p>` : "") + `<div class="ftis-pk-card"><div class="ftis-pk-n">${n}</div><div><b>Intake Packet ${n}</b>${client ? `<small>Client: <b>${e(client)}</b> · name your subfolder after them</small>` : ""}</div></div>
+    <div class="ftis-pk-act">${dl}${look ? `<button type="button" class="btn btn-ghost btn-sm" disabled>📁 Link my Assessments/Activities folder</button>` : folderBtn()}</div>
     <ol class="ftis-pk-steps">
       <li><b>Download</b> your packet above. It is yours alone: work on this copy.</li>
       <li><b>Rename</b> the file <code class="ftis-name">${e(name)}</code> ${firstName() ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.copy(this)" data-copy="${e(name)}">📋 Copy</button>` : ""}</li>
@@ -232,13 +235,13 @@ function packetHtml(){
           <li>Then <b>💾 Save</b>.</li></ul></li>
       <li><b>🔎 Check my packet:</b> it is checked for accuracy and completeness, and your facilitator sees the result (yours shows here once the demos are done).</li></ol>
     <div class="ftis-pk-link"><b>🔗 Your corrected packet</b> <small>Open it in your Drive, copy its link (…/file/d/…).</small>
-      <div class="ftis-ws-row"><input type="url" id="ftisPkLink" placeholder="https://drive.google.com/file/d/…" value="${e(K.packetLink || "")}" aria-label="The Drive link of your corrected packet"></div>
+      <div class="ftis-ws-row"><input type="url" id="ftisPkLink"${off} placeholder="https://drive.google.com/file/d/…" value="${e(K.packetLink || "")}" aria-label="The Drive link of your corrected packet"></div>
       <b>📁 Your client subfolder</b> <small>The folder with the packet and its extracted documents (…/drive/folders/…).</small>
-      <div class="ftis-ws-row"><input type="url" id="ftisPkFolder" placeholder="https://drive.google.com/drive/folders/…" value="${e(K.packetFolder || "")}" aria-label="The Drive link of your client subfolder">
-      <button type="button" class="btn btn-navy btn-sm" onclick="FTIntake.savePacketLink(this)">💾 ${K.packetLink ? "Save again" : "Save"}</button>
+      <div class="ftis-ws-row"><input type="url" id="ftisPkFolder"${off} placeholder="https://drive.google.com/drive/folders/…" value="${e(K.packetFolder || "")}" aria-label="The Drive link of your client subfolder">
+      <button type="button" class="btn btn-navy btn-sm"${off} onclick="FTIntake.savePacketLink(this)">💾 ${K.packetLink ? "Save again" : "Save"}</button>
       ${K.packetLink ? `<button type="button" class="btn btn-ghost btn-sm" ${K.checking ? "disabled" : ""} onclick="FTIntake.checkPacket(this)">${K.checking ? "Checking… (about a minute)" : "🔎 Check my packet"}</button>` : ""}</div>
       ${K.packetLink ? `<p class="ftis-ws-ok">✓ Linked: <a href="${e(K.packetLink)}" target="_blank" rel="noopener noreferrer">your packet ↗</a>${K.packetFolder ? ` · <a href="${e(K.packetFolder)}" target="_blank" rel="noopener noreferrer">your subfolder ↗</a>` : ""}</p>` : ""}</div>
-    ${K.demoDone || !isTrainee() ? checkHtml(K.check) : K.check ? `<p class="ftis-ws-ok">✓ Checked. Your trainer reviews the result with you once the demos are done.</p>` : ""}`;
+    ${look ? "" : K.demoDone ? checkHtml(K.check) : K.check ? `<p class="ftis-ws-ok">✓ Checked. Your trainer reviews the result with you once the demos are done.</p>` : ""}`;
 }
 // 📦 the assigned client: the packet's (saved by the trainer), else the caller of the demo case paired with it
 function clientOf(n){
@@ -847,6 +850,7 @@ window.render = function(){
 .ftis-ck-pct{display:inline-block;min-width:44px;text-align:center;padding:2px 8px;border-radius:8px;font-weight:800;} .ftis-ok{background:#D7F0DE;color:#14532D;} .ftis-mid{background:#FFF1D6;color:#8A4A00;} .ftis-bad{background:#FDE2E1;color:#9B1C1C;}
 .ftis-ck-fb{margin:8px 0 0;padding:8px 10px;border-left:4px solid #DB8437;background:#FFF8EF;border-radius:6px;font-size:14px;line-height:1.5;}
 .ftis-ckcell{min-width:180px;} .ftis-ckcell details summary{cursor:pointer;} .ftis-ck-mini{width:460px;max-width:60vw;font-size:13px;box-sizing:border-box;} .ftis-ck-mini, .ftis-ck-mini *{white-space:normal;}
+.ftis-pk-look{background:#EEF2FF;border-left:4px solid #343A5C;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px;color:#1B1E2E;}
 .ftis-packet{background:#FFF8EF;border:2px dashed #DB8437;border-radius:12px;padding:12px 16px;margin:6px 0 10px;color:#1B1E2E;}
 .ftis-pk-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;} .ftis-pk-h b{color:#262B45;font-size:15px;}
 .ftis-pk-h label{font-weight:700;font-size:14px;} .ftis-pk-h select{font:600 14px 'Inter',sans-serif;padding:4px 8px;border-radius:8px;border:1px solid #CBD2DF;margin-left:4px;}
