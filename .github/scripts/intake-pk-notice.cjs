@@ -48,6 +48,13 @@ const failures = []; const fail = (m) => failures.push(m);
     await home();
     s = await seen();
     if (s.pop || s.notice) fail(`still told to link a packet that is linked: ${JSON.stringify(s)}`);
+    // 👁 facilitator view (admin or 👁 trainee view): the same page with the trainee's 🔗 / 📁 link boxes, shown inactive
+    for (const k of ['adminPreview', 'isAdmin']) {
+      const v = await page.evaluate(async (k) => { state[k] = true; goto('intakepacket'); await new Promise(r => setTimeout(r, 1500));
+        const l = document.getElementById('ftisPkLink'), f = document.getElementById('ftisPkFolder');
+        const out = { link: !!l, linkOff: !!(l && l.disabled), folder: !!f, look: !!document.querySelector('.ftis-pk-look') }; state[k] = false; return out; }, k);
+      if (!v.link || !v.linkOff || !v.folder || !v.look) fail(`${k}: the facilitator doesn't see the trainee's packet link boxes: ${JSON.stringify(v)}`);
+    }
   } catch (err) { fail(String(err && err.stack || err)); }
   await browser.close();
   if (failures.length) { console.error('FAIL\n' + failures.map(f => ' - ' + f).join('\n')); process.exit(1); }
