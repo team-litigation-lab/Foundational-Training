@@ -446,7 +446,7 @@ function cardHtml(id){
   return head
     + row("📦 Packet", n ? `Packet ${n}` : "—", n ? `${pk.client ? e(pk.client) + " · " : ""}assigned in 📦 Intake Packets` : `Not assigned yet: <a href="#" onclick="state.adminTab = 'intake'; render(); return false;">📦 Intake Packets</a>`)
     // (🔗 what the trainee linked: their updated packet, renamed, and the client subfolder with the documents extracted from it)
-    + row("🔗 Their updated packet", pkU ? `<a href="${e(pkU)}" target="_blank" rel="noopener noreferrer">📦 Updated packet ↗</a>` : "—", pkU ? (fU ? `<a href="${e(fU)}" target="_blank" rel="noopener noreferrer">📁 Client subfolder ↗</a> <small>the documents extracted from the packet, each named by the convention (INTAKE - Document (VA’s Name))</small>` : "No client subfolder linked yet (the extracted documents)") : "Not linked yet: the trainee links it from their Drive on Day 8’s slides (📦 Your Assigned Packet: 🔗 Your corrected packet and 📁 Your client subfolder)")
+    + row("🔗 Their updated packet", pkU ? `<a href="${e(pkU)}" target="_blank" rel="noopener noreferrer">📦 Updated packet ↗</a>` : "—", pkU ? (fU ? `<a href="${e(fU)}" target="_blank" rel="noopener noreferrer">📁 Client subfolder ↗</a> <small>the documents extracted from the packet, each named by the convention (INTAKE - Document (VA’s Name))</small>` : "No client subfolder linked yet (the extracted documents)") : "Not linked yet: the trainee links it on the 📦 Intake Packet activity (🔗 Your corrected packet and 📁 Your client subfolder). The platform reminds them on their 📚 Dashboard and when they sign in")
     + row("🔎 Accuracy of the files &amp; naming convention", ck ? `${ck.pct}%` : "—",
       // (🔎 Check beside "rule by rule", on the same line: inside the summary, its click kept from opening or closing the rubric)
       (() => { const btn = pkU ? ` <button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;vertical-align:middle;" ${checking ? "disabled" : ""} onclick="event.preventDefault();event.stopPropagation();FTIntakeAdmin.check('${e(id)}')">${checking ? "Checking…" : "🔎 Check"}</button>` : "";
@@ -665,6 +665,8 @@ async function packetBlob(body, b, view, fname){
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 window.FTIntake = {
+  pkLater(){ const o = document.getElementById("ftisPkPop"); if(o) o.remove(); try{ localStorage.setItem("ft-pk-notice:" + state.traineeId, new Date().toISOString().slice(0, 10)); }catch(err){} },
+  pkMissing: () => pkMissing(),
   dlPacket(b, view){ const n = Number((K.mine || {}).packet) || 0; return packetBlob({n}, b, view, `Intake Packet ${n}.pdf`); },
   data,
   cardHtml,   // 📦 a trainee's Intake Packet on their 📋 Batch Sheet page
@@ -743,6 +745,40 @@ window.FTIntake = {
 /* 🛠 📦 the Intake Packet activity on the Practice Lab (#/intakepacket): Day 8's steps, done here rather than on the deck —
    the assigned packet to download and rename, the documents to extract and rename, the Intake Worksheet answered on the
    platform, and item #16 of the Monitoring Sheet. The 📦 packet box and the worksheet are the same as everywhere (paint). */
+/* 🔔 THE UPDATED PACKET NOT LINKED: a trainee assigned a packet who hasn't linked their corrected packet (drive:<id>.intakePacket)
+   can't be graded on it (🔎 Accuracy of the files & naming convention: worker.js checkIntakePacket opens that link). From Day 8,
+   the platform tells them: a notice on their 📚 Dashboard until it is linked, and a pop-up once a day on signing in, each
+   with 📦 Link my packet (#/intakepacket, where the link is saved). */
+const pkDay = () => { try{ const p = window.FTNextStep && FTNextStep.place(); return p && p.day ? Number(p.day.day) : 0; }catch(err){ return 0; } };
+function pkMissing(){
+  if(!isTrainee() || state.adminPreview) return null;
+  if(!K.set || K.id !== state.traineeId){ if(!K.loading && !K.noticeWait){ K.noticeWait = true; loadK(true).then(() => { K.noticeWait = false; if(["dashboard", "modules"].includes(state.view)) render(); }); } return null; }
+  const n = Number((K.mine || {}).packet) || 0; if(!n || K.packetLink) return null;
+  const day = pkDay(); if(day && day < 8) return null;
+  return {n, today: day === 8, folder: !K.packetFolder};
+}
+const PK_WHAT = m => `Your facilitator can’t grade your Intake Packet (Packet ${m.n}) until you link your corrected packet${m.folder ? " and your client subfolder" : ""} on the 📦 Intake Packet activity.`;
+(window.LSH_HOME_NOTICES = window.LSH_HOME_NOTICES || []).push(function(){
+  const m = pkMissing(); if(!m) return "";
+  setTimeout(pkPop, 1200);   // (and the pop-up, once a day, as the 📚 Dashboard is drawn)
+  return `<div class="card fdr-notice ftis-pk-notice"><b>📦 ${m.today ? "Link your updated Intake Packet before the end of your shift" : "Your updated Intake Packet isn’t linked yet"}</b>
+    <span>${e(PK_WHAT(m))}</span>
+    <button class="btn btn-navy btn-sm" type="button" onclick="goto('intakepacket')">📦 Link my packet</button></div>`;
+});
+function pkPop(){
+  const m = pkMissing(); if(!m || document.getElementById("ftisPkPop") || document.getElementById("fdrAlert")) return;
+  const key = "ft-pk-notice:" + state.traineeId, today = new Date().toISOString().slice(0, 10);
+  try{ if(localStorage.getItem(key) === today) return; }catch(err){}
+  const o = document.createElement("div"); o.id = "ftisPkPop"; o.className = "tfb-pop"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "Link your updated Intake Packet");
+  o.innerHTML = `<div class="tfb-pop-box"><div class="tfb-pop-h">🔔 ${m.today ? "Link your updated Intake Packet today" : "Your updated Intake Packet isn’t linked yet"}</div>
+    <div class="tfb-pop-b"><p>${e(PK_WHAT(m))}</p><p>Paste the Drive link of your renamed packet (INTAKE - Packet (VA’s Name)) and of the client subfolder with the documents you extracted, then 💾 Save and 🔎 Check my packet.</p></div>
+    <div class="tfb-pop-f"><button type="button" class="btn btn-ghost btn-sm" onclick="FTIntake.pkLater()">Later</button><button type="button" class="btn btn-navy btn-sm" onclick="FTIntake.pkLater(); goto('intakepacket')">📦 Link my packet</button></div></div>`;
+  document.body.appendChild(o);
+}
+// (shown on the trainee's own pages only: a page drawn for anyone else takes it away)
+{ const __pr = window.render; window.render = function(){ const r = __pr.apply(this, arguments);
+  if(!isTrainee() || state.adminPreview){ const o = document.getElementById("ftisPkPop"); if(o) o.remove(); }
+  return r; }; }
 window.EXTRA_ROUTE_VIEWS = (window.EXTRA_ROUTE_VIEWS || []).concat(["intakepacket", "intakews"]);
 window.EXTRA_ROUTE_LABELS = Object.assign({}, window.EXTRA_ROUTE_LABELS || {}, {intakepacket: "Intake Packet", intakews: "Worksheet for Intake Documents"});
 // 📝 Day 8's Worksheet for Intake Documents on its own activity sheet (#/intakews), not on the deck: the deck's slide opens it,
