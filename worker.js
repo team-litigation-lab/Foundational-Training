@@ -1550,6 +1550,8 @@ async function checkDrive(env, id, D, o = {}) {
         } catch (e) { review = ""; }
       }
     } catch (e) { error = e.message === "not-shared" || e.message === "link" ? DRIVE_UNREADABLE : !TR.googleFile(drive.monitor).kind ? "The Monitoring Sheet link must be a Google Docs or Google Sheets link." : "The Monitoring Sheet couldn't be read just now: it is checked again at the end of the shift."; }
+    // (❓ each question the sheet asks, logged for the trainers: logQuestions)
+    if (g && g.entries) { try { await logQuestions(kv, id, rec, g); } catch (e) { /* the log is kept on the next read */ } }
     cur.monitor = Object.assign({}, g || { pct: 0, found: 0, total: 0, entries: [] }, { error, url: String(drive.monitor).slice(0, 500), review: review || (error ? "" : prev.review || ""), checkedAt: at, comment: prev.comment || "", commentAt: prev.commentAt || "", trainerScore: prev.trainerScore != null ? prev.trainerScore : null });
     out.monitor = cur.monitor.pct;
   }
@@ -2383,6 +2385,44 @@ async function weekEvalAuto(env, id, o = {}) {
   for (const w of want) { if (ev[w] && ev[w].day === today) continue; const r = await trackerWeekEval(env, id, w, { rec, csv: o.csv }); if (r && !r.error) did++; }
   return did;
 }
+/* ❓ TRAINEE QUESTIONS (Admin → ❓ Trainee Questions, js/ft-questions.js): every question a trainee writes in their Training
+   Progress Monitoring Sheet (each entry's "questions you still have", TR.gradeMonitorText qlist) is copied into the trainers' own
+   log — questions:log = {items: {<key>: {key, id, name, batch, topic, date, q, found, status, notes, by, at}}, at} — as soon as the
+   sheet is read: on every check, and every 30 minutes on weekdays (scanQuestions, the half-hourly cron in wrangler.json) so a question reaches the
+   trainers within the shift. A new one is announced to the trainers on the platform (js/ft-questions.js polls /api/questions/list).
+   status: "open" (⏳ Not yet addressed) | "addressed" (✅ Addressed) | "followup" (↪ Needs follow-up); notes: the trainers'
+   answer, kept for future reference. Admins only: not in PUBLIC_READ. */
+const qNorm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function qKey(id, q) { let h = 2166136261; const s = id + "|" + qNorm(q); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return "q" + (h >>> 0).toString(36); }
+async function logQuestions(kv, id, rec, g) {
+  const found = []; (g.entries || []).forEach((x) => (x.qlist || []).forEach((q) => found.push({ topic: String(x.topic || "").slice(0, 120), date: x.date || "", q: String(q).slice(0, 1000) })));
+  if (!found.length) return 0;
+  const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }; if (!L.items) L.items = {};
+  const now = new Date().toISOString(); let added = 0;
+  found.forEach((f) => { const key = qKey(id, f.q); if (L.items[key]) return;
+    L.items[key] = { key, id, name: String((rec && rec.name) || id).slice(0, 120), batch: String((rec && rec.batch) || "").slice(0, 40), topic: f.topic, date: f.date, q: f.q, found: now, status: "open", notes: "", by: "", at: "" }; added++; });
+  if (!added) return 0;
+  // (kept: the newest 3000)
+  const keys = Object.keys(L.items); if (keys.length > 3000) keys.sort((a, b) => String(L.items[a].found).localeCompare(String(L.items[b].found))).slice(0, keys.length - 3000).forEach((k) => { delete L.items[k]; });
+  L.at = now; await kv.put("questions:log", JSON.stringify(L)); return added;
+}
+// (every 30 minutes on a weekday: the Monitoring Sheet of each trainee active in the last 2 days, read for its questions only —
+// no score is written)
+async function scanQuestions(env, only) {
+  const kv = kvOf(env), out = { scanned: 0, added: 0 };
+  const set = JSON.parse((await kv.get("settings:monitor")) || "null");
+  const topics = (set && Array.isArray(set.topics) && set.topics.length ? set.topics : TR.MONITOR_TOPICS).map((t) => typeof t === "string" ? { title: t } : t);
+  const ids = only ? [only] : (await listAll(env, "drive:")).map((k) => k.slice("drive:".length));
+  const since = Date.now() - 2 * 864e5;
+  for (const id of ids.slice(0, 300)) { try {
+    const drive = JSON.parse((await kv.get(`drive:${id}`)) || "null"); if (!drive || !drive.monitor) continue;
+    const rec = JSON.parse((await kv.get(`trainee:${id}`)) || "null");
+    if (!only && (!rec || rec.approved !== true || rec.archived || !(Date.parse(rec.lastActive || "") >= since))) continue;
+    const g = TR.gradeMonitorText(await driveText(env, drive.monitor), topics); out.scanned++;
+    out.added += await logQuestions(kv, id, rec, g);
+  } catch (e) { /* the next trainee */ } }
+  return out;
+}
 async function runTrackerChecks(env, opts) {
   const kv = kvOf(env);
   const o = opts || {};
@@ -3104,6 +3144,8 @@ export default {
     } catch (e) { /* an email that can't be read is dropped quietly */ }
   },
   async scheduled(controller, env, ctx) {
+    // (❓ the */30 cron: the Monitoring Sheets read for the trainees' questions only, scanQuestions)
+    if (controller && controller.cron && controller.cron !== "5 22 * * *") { ctx.waitUntil(scanQuestions(env).catch(() => null)); return; }
     HOLS_AT = 0; ctx.waitUntil(loadHolidays(kvOf(env)).then(() => runTrackerChecks(env, {})));
   },
   async fetch(request, env, ctx) {
@@ -3745,6 +3787,27 @@ export default {
       // trackerreview:<id>.eodTrainer[<date>] — a record only the Worker and trainers write, so a trainee can neither forge it nor
       // overwrite it with their own saves — and the day worked out again as it was (its Task Tracker and Monitoring Sheet parts,
       // and whether it was filled in afterwards, kept). score null takes it off.
+      // ❓ the trainee questions log (logQuestions): list, update a question's status and notes, scan now — admins only
+      if (path.startsWith("/api/questions/")) {
+        if (tok.role !== "a") return json({ error: "Not allowed" }, 403);
+        const b = await request.json().catch(() => ({})), kv = kvOf(env);
+        if (path === "/api/questions/list") { const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }; return json({ ok: true, items: Object.values(L.items || {}), at: L.at || "" }); }
+        if (path === "/api/questions/update") {
+          const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }, x = (L.items || {})[String(b.key || "")];
+          if (!x) return json({ error: "That question isn't in the log any more." }, 404);
+          if (b.status != null) { if (!["open", "addressed", "followup"].includes(b.status)) return json({ error: "Unknown status" }, 400); x.status = b.status; }
+          if (b.notes != null) x.notes = String(b.notes).slice(0, 8000);
+          x.by = String(b.by || tok.name || "trainer").slice(0, 80); x.at = new Date().toISOString();
+          await kv.put("questions:log", JSON.stringify(L)); return json({ ok: true, item: x });
+        }
+        if (path === "/api/questions/delete") {
+          const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} };
+          if (!(L.items || {})[String(b.key || "")]) return json({ ok: true });
+          delete L.items[String(b.key)]; await kv.put("questions:log", JSON.stringify(L)); return json({ ok: true });
+        }
+        if (path === "/api/questions/scan") return json(Object.assign({ ok: true }, await scanQuestions(env, b.id ? String(b.id).slice(0, 100) : "")));
+        return json({ error: "Not found" }, 404);
+      }
       if (path === "/api/eod/grade") {
         if (tok.role !== "a") return json({ error: "Not allowed" }, 403);
         const b = await request.json().catch(() => ({}));
