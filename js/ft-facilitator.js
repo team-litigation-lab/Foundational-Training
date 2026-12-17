@@ -47,6 +47,5 @@ function start(){
 }
 ["alert", "confirm", "prompt"].forEach(k => { const f = window[k]; if(typeof f !== "function") return;
   window[k] = function(msg, ...rest){ return f.call(window, typeof msg === "string" ? swap(msg) : msg, ...rest); }; });
-window.ftFacilitator = {swap, walk};
 if(document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
