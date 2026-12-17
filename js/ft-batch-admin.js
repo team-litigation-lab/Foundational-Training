@@ -111,7 +111,8 @@ function draftOf(id){
   if(!MS.draft[k]){
     const c = cellOf(id, MS.act), rb = RUB().forAct(curAct()), got = c.rubric && rb && c.rubric.key === rb.key ? c.rubric : {};
     MS.draft[k] = {status:window.ftResult ? ftResult(c) : c.status || "Not yet", redo:c.redo === true, score:tScore(c) == null ? "" : String(tScore(c)), date:c.date || "", comment:c.comment || "", facilitator:c.facilitator || lastFac(),
-      scores:(got.scores || []).slice(), feedback:(got.feedback || []).slice(), scoreTyped:!!c.scoreEdited && tScore(c) != null, dirty:false};
+      scores:(got.scores || []).slice(), feedback:(got.feedback || []).slice(), scoreTyped:!!c.scoreEdited && tScore(c) != null, dirty:false,
+      timing:Object.assign({start:"", end:"", limit:defLimit(MS.act)}, c.timing || {})};
     // (a cell the trainer hasn't scored — no result, no score, no scorecard — starts from the automatic score, not saved
     // until the trainer reviews it: ✓ Accept, or any change, then 💾 Save)
     const auto = autoOf(id, MS.act);
@@ -121,6 +122,57 @@ function draftOf(id){
   return MS.draft[k];
 }
 const valOf = (id) => MS.draft[dkey(id)] || null;
+/* ⏱ THE GRADING TIMER (the small "Grading time" section at the bottom of each scoresheet)
+   Automatic: it starts at the first score, remark or comment typed on the trainee's sheet (or ▶ Start), and finishes
+   when the sheet is 💾 Saved (or ⏹ Finish). Time started, Time finished and the Duration are saved with the score
+   (labreview:<id>.acts[act].timing). An optional time limit (the demo's ideal time by default: MedLOR 1 h 45, LV
+   45 min, from js/ft-demo-guides-data.js; a limit picked is remembered for that activity on this device) shows the
+   time left, turns amber in the last 20% and red once over, with a ⏰ alert. */
+const TM = {iv:null, told:{}};
+function defLimit(act){
+  try{ const v = Number(localStorage.getItem("fms-limit:" + act)); if(v > 0) return v; }catch(err){}
+  return window.FTDemoGuides && FTDemoGuides.minsFor ? FTDemoGuides.minsFor(act) : null;
+}
+const tLimit = t => t && Number(t.limit) > 0 ? Number(t.limit) : null;
+const tSpent = t => !t || !t.start ? 0 : Math.max(0, (t.end ? Date.parse(t.end) : Date.now()) - Date.parse(t.start));
+const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const tClock = iso => iso ? new Date(iso).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", second:"2-digit"}) : "—";
+function tLeft(t){
+  const lim = tLimit(t); if(!lim || !t.start) return {txt:lim ? `${lim} min timer` : "", cls:""};
+  const left = lim * 60000 - tSpent(t);
+  return left >= 0 ? {txt:`${hms(left)} left of ${lim} min`, cls:left <= lim * 60000 * 0.2 ? "warn" : ""} : {txt:`over by ${hms(-left)}`, cls:"over"};
+}
+function timeHtml(id, d){
+  const t = d.timing || {}, run = t.start && !t.end, lim = tLimit(t), L = tLeft(t);
+  const opts = [15, 20, 30, 45, 60, 90, 105, 120];
+  if(lim && !opts.includes(lim)) opts.push(lim);
+  return `<div class="fms-time${run ? " run" : ""}" data-timer="${e(id)}">
+    <span class="fms-time-h">⏱ Grading time</span>
+    <span>Time started <b data-t-start>${e(tClock(t.start))}</b></span>
+    <span>Time finished <b data-t-end>${e(tClock(t.end))}</b></span>
+    <span>Duration <b data-t-dur>${t.start ? hms(tSpent(t)) : "—"}</b></span>
+    <span class="fms-time-left ${L.cls}" data-t-left>${e(L.txt)}</span>
+    <label>Timer <select aria-label="Time limit" onchange="FTMockScores.limit('${e(id)}', this.value)"><option value="">No limit</option>${opts.sort((a, b) => a - b).map(n => `<option value="${n}" ${n === lim ? "selected" : ""}>${n >= 60 ? Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : "") : n + " min"}</option>`).join("")}</select></label>
+    <span class="fms-time-btns">${run ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','stop')">⏹ Finish</button>`
+      : `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','start')" title="${t.start ? "Start again from now" : "Start the clock now"}">▶ ${t.start ? "Restart" : "Start"}</button>`}${t.start ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','reset')" title="Clear the times">↺</button>` : ""}</span>
+    <small>Starts by itself at the first score you type; finishes when you 💾 Save.</small></div>`;
+}
+// (every second: the running clocks on the page, without drawing it again; ⏰ once when a timer runs out)
+function tick(){
+  if(TM.iv) return;
+  TM.iv = setInterval(() => {
+    const els = document.querySelectorAll(".fms-time[data-timer]");
+    if(!els.length){ clearInterval(TM.iv); TM.iv = null; return; }
+    els.forEach(el => { const d = valOf(el.getAttribute("data-timer")); if(!d || !d.timing || !d.timing.start) return; const t = d.timing;
+      const dur = el.querySelector("[data-t-dur]"); if(dur) dur.textContent = hms(tSpent(t));
+      const L = tLeft(t), lf = el.querySelector("[data-t-left]"); if(lf){ lf.textContent = L.txt; lf.className = "fms-time-left " + L.cls; }
+      const k = MS.act + "|" + el.getAttribute("data-timer") + "|" + t.start;
+      if(L.cls === "over" && !t.end && !TM.told[k]){ TM.told[k] = true; const r = registered(MS.batch).find(x => x.id === el.getAttribute("data-timer")) || {};
+        toast(`⏰ Time’s up: ${r.name || "the trainee"} has passed the ${tLimit(t)}-minute timer.`);
+        try{ const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + .35); }catch(err){} } });
+  }, 1000);
+}
 const curAct = () => scoredActs().find(a => a.id === MS.act) || null;
 const dirtyIds = () => Object.keys(MS.draft).filter(k => k.startsWith(MS.act + "|") && MS.draft[k].dirty).map(k => k.slice(MS.act.length + 1));
 
@@ -264,23 +316,27 @@ function renderMockScores(){
   const banner = typeof window.ftBanner === "function" ? ftBanner("Graders: Mock Calls &amp; Demos", MS.batch, ctl, {week: wk === "all" ? null : wk, cls: "fms-banner"})
     : `<div class="fms-banner">${ctl}</div>`;
   // (📘 the Demo Process Guides, read over the scoresheet: js/ft-demo-guides.js popup)
-  const head = window.FTDemoGuides && FTDemoGuides.popup ? `<div class="fms-guides"><button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.popup()" title="The steps to follow when you run a demo in Smart Advocate">📘 Demo Process Guides</button></div>` : "";
+  // (📘 the Demo Process Guide, beside the scoresheet: js/ft-demo-guides.js side(); the button shows or hides it)
+  const guideOn = !!(window.FTDemoGuides && FTDemoGuides.side && FTDemoGuides.sideOn());
+  const head = window.FTDemoGuides && FTDemoGuides.side ? `<div class="fms-guides"><button type="button" class="btn ${guideOn ? "btn-navy" : "btn-ghost"} btn-sm" onclick="FTDemoGuides.toggleSide()" title="${guideOn ? "Hide the guide beside the scoresheet" : "Show the steps of the demo beside the scoresheet"}">📘 Demo Process Guide${guideOn ? " ✓" : ""}</button></div>` : "";
   // 📊 the activity picked (or found with 🔎), every trainee of the batch at once: the result, the score, the date and who graded
   // it, from what is saved (and ● for a sheet typed here and not saved yet); a name opens that trainee's scoresheet
   const allTbl = () => !a || MS.loadedFor !== sig ? "" : `<details class="card fms-all" ${MS.allOpen ? "open" : ""} ontoggle="FTMockScores.allOpen(this.open)">
       <summary>📊 <b>${e(a.title)}</b> · every trainee in ${e(labelOf(MS.batch))} (${all.length})</summary>
-      <table class="fms-all-tbl"><thead><tr><th>Trainee</th><th>Result</th><th>Score</th><th>Date</th><th>Graded by</th></tr></thead><tbody>
+      <table class="fms-all-tbl"><thead><tr><th>Trainee</th><th>Result</th><th>Score</th><th>Date</th><th>Graded by</th><th title="Time started → finished">⏱ Time</th></tr></thead><tbody>
       ${all.map(x => { const c = cellOf(x.id, a.id), res = window.ftResult ? ftResult(c) : (c.status || "Not yet"), sc = tScore(c), dd = MS.draft[MS.act + "|" + x.id], au = autoOf(x.id, a.id);
         const src = c.source === "simulator" ? ` <small title="Filled from the ${e(c.simFrom || "simulator")}">🔁</small>` : "";
         return `<tr class="${x.id === MS.va ? "on" : ""}"><td><a href="#" onclick="event.preventDefault();FTMockScores.va('${e(x.id)}')">${e(x.name || x.id)}</a>${dd && dd.dirty ? " <small>● not saved</small>" : ""}</td>
           <td class="fms-r ${res === "Passed" ? "ok" : res === "Failed" ? "bad" : res === "Redo" ? "mid" : ""}">${e(res)}</td>
-          <td>${sc != null ? e(sc) + "%" + src : au && au.pct != null ? `<small>🤖 ${e(au.pct)}% to review</small>` : "—"}</td><td>${e(c.date || "")}</td><td>${e(c.facilitator || c.simBy || "")}</td></tr>`; }).join("")}
+          <td>${sc != null ? e(sc) + "%" + src : au && au.pct != null ? `<small>🤖 ${e(au.pct)}% to review</small>` : "—"}</td><td>${e(c.date || "")}</td><td>${e(c.facilitator || c.simBy || "")}</td><td>${c.timing && c.timing.start && c.timing.end ? `<span title="${e(tClock(c.timing.start))} → ${e(tClock(c.timing.end))}">${e(hms(tSpent(c.timing)))}</span>` : ""}</td></tr>`; }).join("")}
       </tbody></table></details>`;
-  const wrap = inner => `${banner}<div class="card fss-admin fms">${head}${inner}</div>${allTbl()}`;
+  const sheet = inner => `<div class="card fss-admin fms">${head}${inner}</div>`;
+  const wrap = inner => `${banner}${guideOn ? `<div class="fms-split">${sheet(inner)}${FTDemoGuides.side(a ? a.id : "")}</div>` : sheet(inner)}${allTbl()}`;
   if(!batches.length) return wrap(`<p class="fss-muted">No active batch: a batch shows here once its trainees are registered and approved.</p>`);
   if(!a) return wrap(`<p class="fss-muted">No Mock Call, Demo or Assessment in 🧑‍🏫 Trainer Inputs’ list of activities.</p>`);
   if(!r) return wrap(`<p class="fss-muted">No trainees registered in ${e(labelOf(MS.batch))} yet.</p>`);
   if(!ready) return wrap(`<p class="fss-muted">Loading ${e(labelOf(MS.batch))}’s scorecards…</p>`);
+  setTimeout(tick, 0);   // (⏱ the running clock)
   setTimeout(growAll, 0);   // (after the draw, the Remarks and Comment boxes take the height of what they hold)
   if(isAssess(a)) setTimeout(() => refOf(r, a), 0);
   const c = cellOf(r.id, a.id), id = e(r.id), auto = autoOf(r.id, a.id), isTr = /^transcription-[12]$/.test(a.id);
@@ -314,12 +370,16 @@ function renderMockScores(){
       <label class="fms-cmt">Comment <span>the trainee sees it</span><textarea rows="2" oninput="FTMockScores.field('${id}','comment',this.value)" placeholder="What went well, what to improve">${e(d.comment)}</textarea></label>
     </div>
     ${rb && rb.key === "calendar" ? `<div class="fms-why" data-why="${id}">${whyHtml(r.id)}</div>` : ""}
+    ${timeHtml(r.id, d)}
     <p class="fss-muted fms-note">Each criterion 0–5 (half points allowed). The weighted average becomes the score in % unless one is typed. Saved scores reach the trainee’s Practice Lab page, 🏅 My Performance, the Scorecards and the Main Portal.</p></div>`);
 }
 // the average and the score follow what was typed, without drawing the page again (the trainer may be mid-way through a row)
 function refreshCol(id){
   const d = valOf(id), rb = RUB().forAct(curAct()); if(!d) return;
   d.dirty = true;
+  // (⏱ the first thing typed on the sheet starts its clock)
+  if(d.timing && !d.timing.start){ d.timing.start = new Date().toISOString(); d.timing.end = ""; const el = document.querySelector(`.fms-time[data-timer="${CSS.escape(id)}"]`);
+    if(el){ el.outerHTML = timeHtml(id, d); } tick(); }
   if(!d.date) d.date = today();
   const box = document.querySelector(`.fms-sheet[data-va="${CSS.escape(id)}"]`);
   if(box){
@@ -408,6 +468,12 @@ window.FTMockScores = {
     render();
   },
   autoOf,
+  // ⏱ ▶ Start (again from now), ⏹ Finish, ↺ clear; and the time limit picked (remembered for the activity on this device)
+  timer(id, what){ const d = draftOf(id), t = d.timing = d.timing || {start:"", end:"", limit:defLimit(MS.act)};
+    if(what === "start"){ t.start = new Date().toISOString(); t.end = ""; } else if(what === "stop"){ if(t.start && !t.end) t.end = new Date().toISOString(); } else { t.start = ""; t.end = ""; }
+    d.dirty = true; if(!d.date) d.date = today(); render(); },
+  limit(id, v){ const d = draftOf(id), n = Number(v) > 0 ? Number(v) : null; d.timing = Object.assign(d.timing || {start:"", end:""}, {limit:n});
+    try{ localStorage.setItem("fms-limit:" + MS.act, n ? String(n) : "0"); }catch(err){} if(d.timing.start) d.dirty = true; render(); },
   step(n){ const all = registered(MS.batch), i = all.findIndex(r => r.id === MS.va), j = i + n; if(j >= 0 && j < all.length){ MS.va = all[j].id; render(); } },
   act(a){ MS.act = a; render(); },
   refresh(){ MS.loadedFor = ""; MS.simSynced = "";   // (↻ reads the simulators again too)
@@ -440,11 +506,14 @@ window.FTMockScores = {
         cur.acts = cur.acts || {};
         const avg = rb ? RUB().average(rb, d.scores) : null;
         autoStatus(d);
+        // (⏱ 💾 Save finishes a running clock; the times are kept with the score)
+        const t = d.timing || {}; if(t.start && !t.end) t.end = new Date().toISOString();
         // (merged into what is saved: anything another screen keeps on the activity stays — scoreEdited, from a score typed
         // in the 📋 Batch Sheet, kept while the score is the trainer's own)
         cur.acts[act] = Object.assign({}, cur.acts[act] || {}, {scoreEdited:!!d.scoreTyped && d.score !== ""}, {status:d.status || "Not yet", redo:!!d.redo, score:d.score === "" ? null : Math.round(Number(d.score)), date:d.date || today(),
           comment:String(d.comment || "").trim().slice(0, 4000), facilitator:String(d.facilitator || "").trim().slice(0, 120), at:new Date().toISOString()},
           d.autoFrom ? {source:"auto-reviewed", autoAt:d.autoFrom} : {source:undefined, autoAt:undefined},
+          t.start ? {timing:{start:t.start, end:t.end, limit:tLimit(t), mins:Math.round(tSpent(t) / 6000) / 10}} : {timing:undefined},
           // (☎ 🗂 the graded call on its Ring Channel line and the CMS record it was scored beside, js/ft-mockcall-links.js)
           window.FTMockLinks && FTMockLinks.sources(id, curAct()) ? {sources:FTMockLinks.sources(id, curAct())} : {},
           rb && d.scores.some(x => x != null) ? {rubric:{key:rb.key, scores:rb.criteria.map((k, i) => d.scores[i] == null ? null : d.scores[i]),
@@ -773,6 +842,11 @@ window.FTBatchAdmin = {archive:archiveDialog};
 .fms-foot input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;} .fms-foot input[type=number]{width:90px;}
 .fms-foot .fms-fac{width:220px;max-width:100%;} .fms-foot .fms-cmt{flex:1 1 320px;} .fms-foot textarea{font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;min-height:56px;}
 .fms-note{margin:10px 0 0;}
+.fms-time{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:12px 0 0;padding:8px 12px;border:1px solid #DCE1EC;border-radius:10px;background:#F6F8FC;font-size:13.5px;color:#2E3450;}
+.fms-time.run{border-color:#8FB3E8;background:#EEF4FD;} .fms-time-h{font-weight:800;color:#1E2340;} .fms-time b{font-variant-numeric:tabular-nums;color:#1E2340;}
+.fms-time label{display:flex;align-items:center;gap:6px;font-weight:600;} .fms-time select{padding:3px 6px;border:1px solid #AEB6C6;border-radius:6px;font-size:13px;}
+.fms-time-left{font-weight:700;font-variant-numeric:tabular-nums;} .fms-time-left.warn{color:#9A5B00;} .fms-time-left.over{color:#B3261E;}
+.fms-time-btns{display:flex;gap:6px;} .fms-time small{flex-basis:100%;color:#5A6080;font-size:12px;}
 .fms-why{margin:12px 0 4px;padding:12px 16px;border:1px solid #C9D9B8;border-radius:10px;background:#F7FAF2;font-size:15px;line-height:1.5;color:#1B1E2E;}
 .fms-why h4{margin:0 0 6px;font-size:16px;color:#2F4A14;} .fms-why p{margin:0 0 6px;} .fms-why ul{margin:0 0 8px;padding-left:20px;} .fms-why li{margin:2px 0;}
 .fms-why-ok{color:#1E6B3A;font-weight:700;} .fms-why-imp{color:#8A3B12;font-weight:700;} .fms-assist{margin-top:8px;}
