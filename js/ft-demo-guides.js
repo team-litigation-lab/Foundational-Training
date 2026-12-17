@@ -11,14 +11,31 @@
 "use strict";
 const KEY = "settings:demoguides";
 const DEFAULT_HTML = "<h1>Sending MEDLOR Demo</h1>\n<p>This comprehensive step-by-step guide outlines the standard operating procedure for navigating Smart Advocate (SA), identifying medical provider tasks, checking special instructions or lien holders, drafting the Medical Letter of Representation (MedLOR), updating HIPAA authorization forms, merging PDF packages, enforcing strict naming conventions, and performing accurate uploading, linking, and transmission operations.</p>\n<h2>Step 1: Check Tasks in Smart Advocate</h2>\n<ol>\n<li>Navigate to the <strong>Tasks</strong> tab on the left-hand menu within the active case.</li>\n<li>Locate the assigned task (e.g., <strong>BILLS &amp; RECORDS</strong>).</li>\n</ol>\n<p>Review task details, due date, status, and assigned personnel (e.g., <strong>BILLS &amp; RECORDS</strong>).</p>\n<p><img src=\"/img/demo-guide/image4.webp\" alt=\"Smart Advocate screenshot\"></p>\n<h2>Step 2: Verify Contact &amp; Case Information</h2>\n<ol start=\"3\">\n<li>Open the contact summary card to confirm the plaintiff/client details (e.g., John Test Doe).</li>\n</ol>\n<p>Verify primary contact address, phone number, email address, date of birth (DOB), Social Security Number (SSN), and Date of Loss (DOL).</p>\n<p><img src=\"/img/demo-guide/image8.webp\" alt=\"Smart Advocate screenshot\"></p>\n<p><img src=\"/img/demo-guide/image7.webp\" alt=\"Smart Advocate screenshot\"></p>\n<p>Same with Plaintiff</p>\n<h2>Step 3: Copy Task Details &amp; Identify Provider</h2>\n<ol start=\"4\">\n<li>Open the <strong>Edit Task</strong> modal to read the complete description.</li>\n</ol>\n<p>Copy the task instructions into Notepad to avoid revisiting the modal, noting the specific medical provider named (e.g., Nevada Personal Injury Management - Dr. Steven Olenchak).</p>\n<p><img src=\"/img/demo-guide/image1.webp\" alt=\"Smart Advocate screenshot\"></p>\n<h2>Step 4: Search Medical Provider Contact Card &amp; Check Lien Holder Instructions</h2>\n<ol start=\"5\">\n<li>Search for the provider in the Contacts section and open their Organization contact card.</li>\n<li>Review <strong>Contact Comments</strong> for special billing, disbursement, or mailing instructions (e.g., checks to MSO, specific lien handling).</li>\n</ol>\n<p>Verify primary office addresses, phone numbers, and request email/fax details.</p>\n<p><img src=\"/img/demo-guide/image2.webp\" alt=\"Smart Advocate screenshot\"></p>\n<h2>Step 5: Access Medical Providers &amp; Visits Tab</h2>\n<ol start=\"7\">\n<li>Navigate to the <strong>Meds</strong> section from the left menu.</li>\n</ol>\n<p>Locate the provider entry under <strong>Medical Providers</strong> (noting that the MEDS section is under <strong>GENERAL</strong>) and check existing visits and request log comments.</p>\n<p><img src=\"/img/demo-guide/image3.webp\" alt=\"Smart Advocate screenshot\"></p>\n<h2>Step 6: Review Medical Bills &amp; Lien Holder Details</h2>\n<ol start=\"8\">\n<li>Scroll to the <strong>Medical Bills</strong> section to view posted DOS, bill amounts, and balance amounts.</li>\n<li>Open the <strong>Add/Edit Bill</strong> window to inspect lien holder details, reduction request contacts, and doctor-specific fax numbers.</li>\n</ol>\n<p>Save updates once all bill request logs and provider information have been properly documented.</p>\n<p><img src=\"/img/demo-guide/image5.webp\" alt=\"Smart Advocate screenshot\"></p>\n<p><img src=\"/img/demo-guide/image6.webp\" alt=\"Smart Advocate screenshot\"></p>\n<h2>Step 7: Draft MedLOR &amp; Update HIPAA Authorization Form</h2>\n<ol start=\"10\">\n<li>Open the designated MedLOR template and update client demographic information, date of accident, and requested date ranges (e.g., DOL to present).</li>\n<li>Tick appropriate checkboxes for requested items (e.g., medical records, unsworn declaration of custodian of records, initial evaluations) while excluding itemized bills unless specifically requested.</li>\n<li>Fill in HIPAA form fields using standard text font (e.g., Arial MT 10pt), setting <strong>Relationship to Patient</strong> as <strong>Self</strong> and confirming signature authorization dates.</li>\n</ol>\n<h2>Step 8: Document Merging &amp; Naming Conventions</h2>\n<ol start=\"13\">\n<li>Use a PDF editor (e.g., Nitro Pro) to merge documents into a single file with MedLOR positioned on page 1, followed by the Unsworn COR and HIPAA form.</li>\n<li>Apply standard naming convention format: <strong>MED - Lien Holder(Medical Provider) - MedLOR with Unsworn COR and HIPAA mm.dd.yy (va’s first name)</strong>.</li>\n<li>For NPIM doctors, explicitly specify the doctor's name in the lien holder/provider parentheses.</li>\n</ol>\n<h2>Step 9: Smart Advocate Uploading, Linking &amp; Task Reporting</h2>\n<ol start=\"16\">\n<li>Upload the final combined PDF to the <strong>Documents</strong> tab, setting properties: Direction: <strong>Outgoing</strong>, Category/Subcategory: <strong>Medical/meds</strong>, Folder: <strong>Meds</strong>, From: <strong>OUR FIRM</strong>, To: <strong>Medical Provider</strong>.</li>\n<li>Copy internal link from <strong>Email/Share Link</strong>, add a copy of the document to the <strong>Meds</strong> tab, and post a report note in the <strong>Notes</strong> tab hyperlinking the document filename.</li>\n<li>Update the <strong>Tasks</strong> tab entry with standard proforma notes and attach the uploaded document copy.</li>\n</ol>\n<h2>Step 10: Request Transmission via Email/Fax</h2>\n<ol start=\"19\">\n<li>Format email subject line: <strong>[Client Name] - [Lien Holder(Medical Provider)] - Request for Medical Bills and Records</strong>.</li>\n</ol>\n<p>For fax transmission via MetroFax, format recipient as <strong>+1[10-digit number]@metrofax.com</strong> (removing dashes) and manually include VA signature block below closing.</p>\n";
-const DEFAULTS = [{id: "medlor", title: "Sending MEDLOR Demo", html: DEFAULT_HTML}];
-const G = {v: null, loaded: false, busy: false, cur: "", edit: false};
+// (📘 one guide per graded demo, js/ft-demo-guides-data.js; the MedLOR one is the training team's own document, with the
+// Day 14 deck's reminders added)
+const DATA = window.FT_DEMO_GUIDES || {list: [{id: "medlor", title: "Sending MEDLOR Demo", acts: ["medlor-demo", "medlor-recorded-demo"], mins: 105}]};
+const DEFAULTS = DATA.list.map(g => Object.assign({}, g, g.id === "medlor" ? {html: DEFAULT_HTML + (DATA.medlorAdd || "")} : {}));
+const G = {v: null, loaded: false, busy: false, cur: "", edit: false, side: "", sideAct: "", sideTop: 0};
 const e = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
 const isAdmin = () => typeof state === "object" && !!state.isAdmin && !state.adminPreview;
 const here = () => typeof state === "object" && state.view === "admin" && state.adminTab === "demoguides";
 const redraw = () => { if(here() && typeof render === "function") render(); };
 const say = m => { if(typeof toast === "function") toast(m); };
-const guides = () => (G.v && Array.isArray(G.v.guides) && G.v.guides.length ? G.v.guides : DEFAULTS);
+// the guides: each built-in one (its saved copy if a facilitator edited it, unless deleted), then the facilitators' own
+const guides = () => {
+  const saved = G.v && Array.isArray(G.v.guides) ? G.v.guides : [], gone = new Set(G.v && Array.isArray(G.v.removed) ? G.v.removed : []);
+  // (a saved copy that is only the original MedLOR document, as first saved, isn't an edit: the built-in one has more)
+  const base = DEFAULTS.filter(d => !gone.has(d.id)).map(d => { const s = saved.find(x => x.id === d.id && x.html !== DEFAULT_HTML); return s ? Object.assign({}, d, s) : d; });
+  const list = base.concat(saved.filter(x => !DEFAULTS.some(d => d.id === x.id)).map(x => Object.assign({group: "Other guides"}, x)));
+  return list.length ? list : DEFAULTS;
+};
+// (the guide for a Graders activity: the one listing it, else one whose title shares its subject)
+const guideFor = act => { if(!act) return null; const l = guides(); return l.find(g => (g.acts || []).includes(act)) || null; };
+// 📂 the dropdown, grouped by module
+function picker(cur, on, attrs){
+  const groups = []; guides().forEach(g => { const k = g.group || "Other guides"; let x = groups.find(y => y.k === k); if(!x) groups.push(x = {k, l: []}); x.l.push(g); });
+  return `<select class="fdg-pick" aria-label="Demo Process Guide" ${attrs || ""} onchange="${on}(this.value)">${groups.map(x => `<optgroup label="${e(x.k)}">${x.l.map(g => `<option value="${e(g.id)}" ${g.id === cur ? "selected" : ""}>📘 ${e(g.title)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+}
 const curGuide = () => guides().find(g => g.id === G.cur) || guides()[0];
 
 // (🧹 what a guide may hold: the formatting the editor makes — headings, paragraphs, lists, bold, links, tables and
@@ -44,13 +61,16 @@ function clean(html){
 }
 
 async function load(){
-  try{ const v = typeof sharedGet === "function" ? await sharedGet(KEY) : null; G.v = v && Array.isArray(v.guides) ? v : null; }catch(err){ G.v = null; }
+  try{ const v = typeof sharedGet === "function" ? await sharedGet(KEY) : null; G.v = v && (Array.isArray(v.guides) || Array.isArray(v.removed)) ? v : null; }catch(err){ G.v = null; }
   G.loaded = true; redraw();
 }
 async function save(list, msg){
   G.busy = true; redraw();
   const by = (typeof state === "object" && (state.adminName || state.adminEmail)) || "facilitator", at = new Date().toISOString();
-  const v = {guides: list, by, at};
+  // (kept: only what a facilitator changed or added, so a built-in guide left as it is follows this file; a built-in guide
+  // deleted is listed in `removed`)
+  const own = list.filter(g => { const d = DEFAULTS.find(x => x.id === g.id); return !d || d.html !== g.html || d.title !== g.title; }).map(g => ({id: g.id, title: g.title, html: g.html}));
+  const v = {guides: own, removed: DEFAULTS.filter(d => !list.some(g => g.id === d.id)).map(d => d.id), by, at};
   const ok = typeof sharedSet === "function" ? await sharedSet(KEY, v) : false;
   G.busy = false;
   if(ok === false){ say("Couldn’t save the guide. Check your connection and try again."); redraw(); return false; }
@@ -61,7 +81,7 @@ function html(){
   if(!isAdmin()) return `<div class="card" style="padding:24px;">📘 The Demo Process Guides are for facilitators only.</div>`;
   if(!G.loaded){ load(); return `<div class="card" style="padding:24px;">Loading the Demo Process Guides…</div>`; }
   const list = guides(), g = curGuide(); if(g && !G.cur) G.cur = g.id;
-  const tabs = list.map(x => `<button type="button" class="fdg-tab${x.id === g.id ? " on" : ""}" ${G.edit ? "disabled" : ""} onclick="FTDemoGuides.open('${e(x.id)}')">📘 ${e(x.title)}</button>`).join("");
+  const tabs = `<label class="fdg-pick-l">Guide ${picker(g.id, "FTDemoGuides.open", G.edit ? "disabled" : "")}</label>`;
   const tb = [["bold", "<b>B</b>", "Bold"], ["italic", "<i>I</i>", "Italic"], ["underline", "<u>U</u>", "Underline"], ["h2", "H2", "Step heading"], ["h3", "H3", "Sub-heading"], ["p", "¶", "Paragraph"],
     ["insertOrderedList", "1.", "Numbered list"], ["insertUnorderedList", "•", "Bullet list"], ["link", "🔗", "Link"], ["img", "🖼 Image", "Insert a screenshot"], ["removeFormat", "⌫ Format", "Clear formatting"]]
     .map(([c, l, t]) => `<button type="button" class="fdg-tb" title="${e(t)}" onmousedown="event.preventDefault()" onclick="FTDemoGuides.cmd('${c}')">${l}</button>`).join("");
@@ -75,7 +95,7 @@ function html(){
           <button type="button" class="btn btn-ghost" onclick="FTDemoGuides.add()">➕ New guide</button>
           <button type="button" class="btn btn-ghost" onclick="FTDemoGuides.word()">⬇ Word</button>
           <button type="button" class="btn btn-ghost" onclick="FTDemoGuides.print()">🖨 Print</button>`}</div></div>
-    <div class="fdg-tabs">${tabs}</div>
+    ${tabs}
     ${G.edit ? `<div class="fdg-edit-bar"><label>Title <input type="text" id="fdgTitle" maxlength="120" value="${e(g.title)}"></label>
       <div class="fdg-tbs">${tb}</div>
       <p class="fdg-hint">Type straight into the guide below. Paste a screenshot (Ctrl+V) or use 🖼 Image to add one. ${list.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm fdg-del" onclick="FTDemoGuides.remove()">🗑 Delete this guide</button>` : ""}${DEFAULTS.some(d => d.id === g.id) ? ` <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.reset()">↺ Back to the original</button>` : ""}</p></div>` : ""}
@@ -157,36 +177,46 @@ window.FTDemoGuides = {
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(g.title)}</title><style>body{font-family:Arial,sans-serif;max-width:900px;margin:24px auto;line-height:1.5;color:#1B1E2E;} img{max-width:100%;border:1px solid #ccd;border-radius:6px;} h2{margin-top:26px;}</style></head><body>${clean(g.html)}</body></html>`);
     w.document.close(); setTimeout(() => { try{ w.focus(); w.print(); }catch(err){} }, 600);
   },
-  // (📘 from 🧑‍🏫 Graders: the guides over the page, read-only, so the scoresheet stays as it is; ✏️ Edit opens them in
-  // 🛡 Admin Master Control → 📘 Demo Process Guides)
-  async popup(id){
-    if(!isAdmin()) return;
-    if(!G.loaded) await load();
-    const list = guides(), g = list.find(x => x.id === id) || list.find(x => x.id === G.cur) || list[0]; G.cur = g.id;
-    let m = document.getElementById("fdgPop");
-    if(!m){ m = document.createElement("div"); m.id = "fdgPop"; m.className = "fdg-pop"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Demo Process Guides");
-      m.addEventListener("click", ev => { if(ev.target === m) FTDemoGuides.closePop(); }); document.body.appendChild(m); }
-    m.innerHTML = `<div class="fdg-pop-box fdg"><div class="fdg-pop-head"><b>📘 Demo Process Guides</b>
-        <span class="fdg-act"><button type="button" class="btn btn-navy btn-sm" onclick="FTDemoGuides.editFromPop()">✏️ Edit</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.print()">🖨 Print</button>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.closePop()" aria-label="Close">✕ Close</button></span></div>
-      ${list.length > 1 ? `<div class="fdg-tabs">${list.map(x => `<button type="button" class="fdg-tab${x.id === g.id ? " on" : ""}" onclick="FTDemoGuides.popup('${e(x.id)}')">📘 ${e(x.title)}</button>`).join("")}</div>` : ""}
-      <article class="fdg-doc">${clean(g.html)}</article></div>`;
-    m.hidden = false; document.body.classList.add("fdg-pop-on");
-    const art = m.querySelector(".fdg-pop-box"); if(art) art.scrollTop = 0;
+  // 📘 from 🧑‍🏫 Graders: the guide BESIDE the scoresheet (not over it), so the facilitator reads the steps while grading.
+  // The dropdown picks the guide; it follows the activity picked in Graders (the guide listing it) until another is chosen.
+  // Shown or hidden with the 📘 button, remembered on this device (fdg-side). ✏️ Edit opens 🛡 Admin Master Control → 📘.
+  sideOn(){ try{ return localStorage.getItem("fdg-side") !== "off"; }catch(err){ return true; } },
+  toggleSide(){ const on = !FTDemoGuides.sideOn(); try{ localStorage.setItem("fdg-side", on ? "on" : "off"); }catch(err){}
+    if(typeof render === "function") render(); },
+  side(act){
+    if(!isAdmin() || !FTDemoGuides.sideOn()) return "";
+    if(!G.loaded){ load().then(() => { if(typeof render === "function") render(); }); return `<aside class="fdg-side fdg"><p class="fdg-meta">Loading the Demo Process Guides…</p></aside>`; }
+    // (a new activity picked in Graders brings its own guide; the one picked in the dropdown stays while the activity does)
+    if(act !== G.sideAct){ G.sideAct = act; const m = guideFor(act); if(m){ G.side = m.id; G.sideTop = 0; } }
+    const list = guides(), g = list.find(x => x.id === G.side) || list[0]; G.side = g.id;
+    const m = guideFor(act);
+    setTimeout(() => { const d = document.getElementById("fdgSideDoc"); if(d){ d.scrollTop = G.sideTop || 0; d.onscroll = () => { G.sideTop = d.scrollTop; }; } }, 0);
+    return `<aside class="fdg-side fdg" aria-label="Demo Process Guide">
+      <div class="fdg-side-head"><b>📘 Demo Process Guide</b>
+        <span class="fdg-act"><button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.editSide()" title="Edit this guide in Admin Master Control">✏️ Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.printSide()" title="Print this guide">🖨</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.toggleSide()" title="Hide the guide: the scoresheet takes the whole width" aria-label="Hide the guide">✕</button></span></div>
+      ${picker(g.id, "FTDemoGuides.pickSide")}
+      ${act && !m ? `<p class="fdg-side-note">No guide is made for this activity: pick one above.</p>` : ""}
+      <article class="fdg-doc fdg-side-doc" id="fdgSideDoc">${clean(g.html)}</article></aside>`;
   },
-  closePop(){ const m = document.getElementById("fdgPop"); if(m){ m.hidden = true; m.innerHTML = ""; } document.body.classList.remove("fdg-pop-on"); },
-  editFromPop(){ FTDemoGuides.closePop(); state.adminTab = "demoguides"; G.edit = true; if(typeof goto === "function") goto("admin"); else redraw(); },
+  pickSide(id){ G.side = id; G.sideTop = 0; if(typeof render === "function") render(); },
+  printSide(){ const keep0 = G.cur; G.cur = G.side; FTDemoGuides.print(); G.cur = keep0; },
+  editSide(){ G.cur = G.side; state.adminTab = "demoguides"; G.edit = true; if(typeof goto === "function") goto("admin"); else redraw(); },
+  // (the demo's ideal time, for the Graders timer: the guide's mins)
+  minsFor(act){ const g = guideFor(act); return g && Number(g.mins) > 0 ? Number(g.mins) : null; },
+  guideFor,
+  // (the old pop-up: now opens the guide beside the scoresheet)
+  popup(id){ if(id) G.side = id; try{ localStorage.setItem("fdg-side", "on"); }catch(err){} if(typeof render === "function") render(); },
   load, clean, DEFAULTS
 };
-document.addEventListener("keydown", ev => { if(ev.key === "Escape"){ const m = document.getElementById("fdgPop"); if(m && !m.hidden) FTDemoGuides.closePop(); } });
 if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo Process Guides", html);
 (function(){ const s = document.createElement("style"); s.id = "ft-demo-guides"; s.textContent = `
 .fdg h3{margin:0 0 4px;color:#1E2340;} .fdg-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;}
 .fdg-lead{margin:0;font-size:15px;color:#2E3450;} .fdg-meta{display:block;font-size:13px;color:#5A6080;margin-top:2px;}
-.fdg-act{display:flex;flex-wrap:wrap;gap:8px;} .fdg-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 10px;}
-.fdg-tab{border:1.5px solid #C9CFDD;background:#F6F8FC;color:#1E2340;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;cursor:pointer;}
-.fdg-tab.on{background:#343A5C;color:#fff;border-color:#343A5C;} .fdg-tab:disabled{opacity:.6;cursor:default;}
+.fdg-act{display:flex;flex-wrap:wrap;gap:8px;}
+
+
 .fdg-edit-bar{position:sticky;top:0;z-index:5;background:#fff;border:1px solid #E1E5EE;border-radius:10px;padding:10px 12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(20,24,50,.06);}
 .fdg-edit-bar label{display:flex;gap:8px;align-items:center;font-weight:700;color:#1E2340;font-size:14px;} .fdg-edit-bar input{flex:1;padding:6px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;}
 .fdg-tbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;} .fdg-tb{min-width:34px;padding:5px 9px;border:1px solid #C9CFDD;background:#F6F8FC;border-radius:7px;font-size:14px;cursor:pointer;color:#1E2340;}
@@ -196,9 +226,17 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo 
 .fdg-doc h3{font-size:17px;color:#343A5C;margin:18px 0 6px;} .fdg-doc img{display:block;max-width:100%;height:auto;margin:10px 0;border:1px solid #D5DAE6;border-radius:8px;box-shadow:0 2px 10px rgba(20,24,50,.08);}
 .fdg-doc ol,.fdg-doc ul{padding-left:26px;} .fdg-doc b,.fdg-doc strong{font-weight:700;} .fdg-doc h1,.fdg-doc h2,.fdg-doc h3{font-weight:700;} .fdg-doc li{margin:4px 0;} .fdg-doc table{border-collapse:collapse;} .fdg-doc td,.fdg-doc th{border:1px solid #D5DAE6;padding:6px 8px;}
 .fdg-editing{outline:2px dashed #E8A33D;outline-offset:4px;min-height:300px;} .fdg-editing:focus{outline-color:#343A5C;}
-.fdg-pop{position:fixed;inset:0;z-index:9000;background:rgba(15,18,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto;}
-.fdg-pop[hidden]{display:none;} .fdg-pop-box{background:#F6F8FC;border-radius:14px;width:min(1000px,100%);padding:14px 16px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3);}
-.fdg-pop-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:18px;color:#1E2340;}
-body.fdg-pop-on{overflow:hidden;} .fms-guides{display:flex;justify-content:flex-end;margin:0 0 8px;}
+.fdg-pick-l{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-weight:700;color:#1E2340;font-size:15px;}
+.fdg-pick{max-width:100%;padding:7px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;font-weight:600;color:#1E2340;background:#fff;}
+.fdg-pick-l .fdg-pick{flex:0 1 560px;}
+.fdg-side{position:sticky;top:88px;display:flex;flex-direction:column;gap:8px;background:#F6F8FC;border:1px solid #DCE1EC;border-radius:14px;padding:12px;max-height:calc(100vh - 100px);min-width:0;}
+.fdg-side-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#1E2340;font-size:16px;}
+.fdg-side .fdg-pick{width:100%;} .fdg-side-note{margin:0;font-size:13px;color:#8A5A12;}
+.fdg-side-doc{flex:1 1 auto;overflow:auto;max-width:none;margin:0;padding:16px 18px;font-size:15px;}
+.fdg-side-doc h1{font-size:21px;} .fdg-side-doc h2{font-size:17px;margin:18px 0 6px;padding-top:10px;}
+.fms-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);gap:14px;align-items:start;}
+.fms-split > .card{margin:0;min-width:0;}
+@media (max-width:1100px){ .fms-split{grid-template-columns:1fr;} .fdg-side{position:static;max-height:70vh;} }
+.fms-guides{display:flex;justify-content:flex-end;margin:0 0 8px;}
 @media (max-width:640px){ .fdg-doc{padding:16px;} }`; document.head.appendChild(s); })();
 })();
