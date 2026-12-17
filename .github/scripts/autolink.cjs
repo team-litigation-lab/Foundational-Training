@@ -135,10 +135,10 @@ const failures = []; const fail = (m) => failures.push(m);
       { const c5 = (cur.compliance['2026-11-05'] || {}).parts || null, d2 = cur.compliance['2026-11-02'] || {};
         const handed = !!(d2.links || d2.saved || (d2.submissions || []).length || (d2.graded || []).length);
         if (!c5 || c5.outputs !== null || (handed ? typeof c2.outputs !== 'number' : c2.outputs !== null)) fail(`the Day's outputs aren't left out on a day with nothing to hand in (11/05 ${c5 && c5.outputs}, 11/02 ${c2.outputs}, handed in ${handed})`); }
-      // (📅 Day 1's Task Tracker and Monitoring Sheet are checked like any day's, and the day counts)
-      if (typeof c1.tracker !== 'number' || c1.monitor !== 25 || c2.monitor !== 0) fail(`Day 1's sheets aren't checked, or the Monitoring Sheet part isn't each day's own entry (10/30 25, 11/02 0): ${c1.tracker} ${c1.monitor} / ${c2.monitor}`);
-      // (📅 each day by the entry dated that day: 11/03 has Day 2's entry, dated 11/03 — date and questions, 50%)
-      if (c3.monitor !== 50) fail(`the Monitoring Sheet entry dated 11/03 isn't 11/03's: ${c3.monitor}`);
+      // (📅 Day 1's Task Tracker is checked like any day's; the Monitoring Sheet is due only on a module's last day — Day 2,
+      //  11/02, the end of VA Essentials and Law Firm — so Day 1 and Day 3 (11/03) aren't dinged for it, and Day 2 is)
+      if (typeof c1.tracker !== 'number' || c1.monitor !== null || c2.monitor !== 0) fail(`Day 1's sheets aren't checked, or the Monitoring Sheet part isn't due only at a module's end (10/30 none, 11/02 0): ${c1.tracker} ${c1.monitor} / ${c2.monitor}`);
+      if (c3.monitor !== null) fail(`the Monitoring Sheet was expected on 11/03 (Day 3, not a module's last day): ${c3.monitor}`);
       // (📘 the TAM isn't a daily part: only graded when a trainer asks, for a shadowing activity)
       if (c1.tam != null || c2.tam != null || c3.tam != null || cur.tam) fail(`the TAM is still read or scored daily: ${JSON.stringify({ c1, tam: cur.tam })}`);
       const old = cur.compliance['2026-10-28'] || {};
