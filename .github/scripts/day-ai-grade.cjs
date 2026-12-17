@@ -19,14 +19,15 @@ const failures = []; const fail = (m) => failures.push(m);
     const r = TR.checkDay(t, '2026-11-03'), dn = r.rules.find(x => x.id === 'daily-notes'); if (!dn || dn.pct !== 100) fail(`a task entered for the day doesn't count as updating the tracker: ${JSON.stringify(r.rules)}`);
     if (!/Reception mock call prep/.test(TR.dayExcerpt(t, '2026-11-03')) || TR.dayExcerpt(t, '2026-11-04')) fail('the day\'s excerpt isn\'t only that day\'s rows'); }
 
-  const store = new Map(), id = 'dee-grade--b110226', D = '2026-11-04';
+  // (📅 Day 2, 11/03: the Monitoring Sheet is due only on a module's last day, and Day 2 ends VA Essentials and Law Firm)
+  const store = new Map(), id = 'dee-grade--b110226', D = '2026-11-03';
   const env = { MASTER_ADMIN_PASSWORD: 'ci-pass', SESSION_SECRET: 'ci-secret', PORTAL_ONLY: 'off',
     LSH_KV: { get: async (k) => store.has(k) ? store.get(k) : null, put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k),
       list: async ({ prefix = '' } = {}) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }) } };
   store.set('ft:trainee:' + id, JSON.stringify({ id, name: 'Dee Grade', batch: 'B110226', approved: true }));
   store.set('ft:drive:' + id, JSON.stringify({ tracker: 'https://docs.google.com/spreadsheets/d/' + 'a'.repeat(30) + '/edit', monitor: 'https://docs.google.com/document/d/' + 'b'.repeat(30) + '/edit', days: {} }));
   const excerpt = '- LSH-TRAINING | Reception Training Day 2 | status: Ongoing\n  Daily Note: Practiced the call flow with Mara; took 3 mock calls, missed the callback number once — will repeat the verification step tomorrow.';
-  const entry = { topic: 'Reception Training Day 2', date: D, pct: 75, takeaways: 5, questions: 1, text: 'Date: 11/04/2026\nTakeaways\n1. Verify the caller before giving any detail\n2. ...', checks: [{ label: 'Date', ok: true }, { label: '5 takeaways', ok: true }, { label: 'Questions', ok: true }, { label: 'Understanding rated', ok: false }] };
+  const entry = { topic: 'Reception Training Day 2', date: D, pct: 75, takeaways: 5, questions: 1, text: 'Date: 11/03/2026\nTakeaways\n1. Verify the caller before giving any detail\n2. ...', checks: [{ label: 'Date', ok: true }, { label: '5 takeaways', ok: true }, { label: 'Questions', ok: true }, { label: 'Understanding rated', ok: false }] };
   const rv = () => ({ days: { [D]: { date: D, pct: 50, rules: [{ id: 'daily-notes', label: 'Daily Notes filled in', pass: false, pct: 50, detail: '1 of 2' }], excerpt, source: 'drive' } },
     monitor: { entries: [entry, { topic: 'Reception Training Day 3', date: '2026-11-05', pct: 100, text: 'SHOULD NOT BE SENT', checks: [] }], checkedAt: D + 'T20:00:00Z' } });
   store.set('ft:trackerreview:' + id, JSON.stringify(rv()));
