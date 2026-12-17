@@ -45,6 +45,18 @@ const failures = []; const fail = m => failures.push(m);
     await page.evaluate(() => { window.prompt = () => 'Sending Insurance LOR Demo'; }); await page.evaluate(() => FTDemoGuides.add()); await page.waitForTimeout(1500);
     const n = await page.evaluate(async () => ((await sharedGet('settings:demoguides')) || {}).guides.map(x => x.title));
     if (n.length !== 2 || n[1] !== 'Sending Insurance LOR Demo') fail(`➕ New guide didn't add one: ${JSON.stringify(n)}`);
+    // 📘 on 🧑‍🏫 Graders: the button opens the guide over the page; ✏️ Edit opens it in Admin Master Control, editable
+    await page.evaluate(() => { window.confirm = () => true; if (document.getElementById('fdgTitle')) FTDemoGuides.cancel(); state.adminTab = 'graders'; goto('admin'); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.fms-guides button')].some(b => /Demo Process Guides/.test(b.textContent)), null, { timeout: 20000 }).catch(() => fail('no 📘 Demo Process Guides button on 🧑‍🏫 Graders'));
+    await page.evaluate(() => document.querySelector('.fms-guides button').click()); await page.waitForTimeout(800);
+    v = await page.evaluate(() => { const m = document.getElementById('fdgPop'); return { open: !!m && !m.hidden, t: m ? m.innerText : '', tabs: m ? m.querySelectorAll('.fdg-tab').length : 0, still: state.adminTab }; });
+    if (!v.open || !/Sending MEDLOR Demo \(v2\)/.test(v.t) || !/Step 1/.test(v.t) || v.tabs !== 2 || v.still !== 'graders') fail(`the Graders button doesn't show the guides over the page: ${JSON.stringify(v).slice(0, 200)}`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    if (await page.evaluate(() => { const m = document.getElementById('fdgPop'); return !!m && !m.hidden; })) fail('Escape doesn\'t close the guide');
+    await page.evaluate(() => document.querySelector('.fms-guides button').click()); await page.waitForTimeout(800);
+    await page.evaluate(() => FTDemoGuides.editFromPop()); await page.waitForTimeout(1200);
+    v = await page.evaluate(() => ({ tab: state.adminTab, edit: !!(document.getElementById('fdgDoc') || {}).isContentEditable, pop: !!document.querySelector('#fdgPop:not([hidden])') }));
+    if (v.tab !== 'demoguides' || !v.edit || v.pop) fail(`✏️ Edit from Graders doesn't open the editor: ${JSON.stringify(v)}`);
     // trainee view: no guide
     const tv = await page.evaluate(() => { FTDemoGuides.cancel && (window.confirm = () => true); FTDemoGuides.cancel(); state.adminPreview = true; render(); return !!document.getElementById('fdgDoc'); });
     if (tv) fail('the guide shows in 👁 trainee view');
