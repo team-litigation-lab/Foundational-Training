@@ -157,8 +157,29 @@ window.FTDemoGuides = {
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(g.title)}</title><style>body{font-family:Arial,sans-serif;max-width:900px;margin:24px auto;line-height:1.5;color:#1B1E2E;} img{max-width:100%;border:1px solid #ccd;border-radius:6px;} h2{margin-top:26px;}</style></head><body>${clean(g.html)}</body></html>`);
     w.document.close(); setTimeout(() => { try{ w.focus(); w.print(); }catch(err){} }, 600);
   },
+  // (📘 from 🧑‍🏫 Graders: the guides over the page, read-only, so the scoresheet stays as it is; ✏️ Edit opens them in
+  // 🛡 Admin Master Control → 📘 Demo Process Guides)
+  async popup(id){
+    if(!isAdmin()) return;
+    if(!G.loaded) await load();
+    const list = guides(), g = list.find(x => x.id === id) || list.find(x => x.id === G.cur) || list[0]; G.cur = g.id;
+    let m = document.getElementById("fdgPop");
+    if(!m){ m = document.createElement("div"); m.id = "fdgPop"; m.className = "fdg-pop"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Demo Process Guides");
+      m.addEventListener("click", ev => { if(ev.target === m) FTDemoGuides.closePop(); }); document.body.appendChild(m); }
+    m.innerHTML = `<div class="fdg-pop-box fdg"><div class="fdg-pop-head"><b>📘 Demo Process Guides</b>
+        <span class="fdg-act"><button type="button" class="btn btn-navy btn-sm" onclick="FTDemoGuides.editFromPop()">✏️ Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.print()">🖨 Print</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.closePop()" aria-label="Close">✕ Close</button></span></div>
+      ${list.length > 1 ? `<div class="fdg-tabs">${list.map(x => `<button type="button" class="fdg-tab${x.id === g.id ? " on" : ""}" onclick="FTDemoGuides.popup('${e(x.id)}')">📘 ${e(x.title)}</button>`).join("")}</div>` : ""}
+      <article class="fdg-doc">${clean(g.html)}</article></div>`;
+    m.hidden = false; document.body.classList.add("fdg-pop-on");
+    const art = m.querySelector(".fdg-pop-box"); if(art) art.scrollTop = 0;
+  },
+  closePop(){ const m = document.getElementById("fdgPop"); if(m){ m.hidden = true; m.innerHTML = ""; } document.body.classList.remove("fdg-pop-on"); },
+  editFromPop(){ FTDemoGuides.closePop(); state.adminTab = "demoguides"; G.edit = true; if(typeof goto === "function") goto("admin"); else redraw(); },
   load, clean, DEFAULTS
 };
+document.addEventListener("keydown", ev => { if(ev.key === "Escape"){ const m = document.getElementById("fdgPop"); if(m && !m.hidden) FTDemoGuides.closePop(); } });
 if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo Process Guides", html);
 (function(){ const s = document.createElement("style"); s.id = "ft-demo-guides"; s.textContent = `
 .fdg h3{margin:0 0 4px;color:#1E2340;} .fdg-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;}
@@ -170,10 +191,14 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo 
 .fdg-edit-bar label{display:flex;gap:8px;align-items:center;font-weight:700;color:#1E2340;font-size:14px;} .fdg-edit-bar input{flex:1;padding:6px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;}
 .fdg-tbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;} .fdg-tb{min-width:34px;padding:5px 9px;border:1px solid #C9CFDD;background:#F6F8FC;border-radius:7px;font-size:14px;cursor:pointer;color:#1E2340;}
 .fdg-tb:hover{background:#E8ECF6;} .fdg-hint{margin:4px 0 0;font-size:13px;color:#5A6080;} .fdg-del{margin-left:6px;}
-.fdg-doc{max-width:960px;margin:0 auto;font-size:16px;line-height:1.6;color:#1B1E2E;background:#fff;border:1px solid #E1E5EE;border-radius:12px;padding:22px 28px;}
+.fdg-doc{max-width:960px;margin:0 auto;font-size:16px;font-weight:400;line-height:1.6;color:#1B1E2E;background:#fff;border:1px solid #E1E5EE;border-radius:12px;padding:22px 28px;}
 .fdg-doc h1{font-size:26px;color:#1E2340;margin:0 0 10px;} .fdg-doc h2{font-size:20px;color:#343A5C;margin:26px 0 8px;padding-top:14px;border-top:1px solid #EEF0F5;}
 .fdg-doc h3{font-size:17px;color:#343A5C;margin:18px 0 6px;} .fdg-doc img{display:block;max-width:100%;height:auto;margin:10px 0;border:1px solid #D5DAE6;border-radius:8px;box-shadow:0 2px 10px rgba(20,24,50,.08);}
-.fdg-doc ol,.fdg-doc ul{padding-left:26px;} .fdg-doc li{margin:4px 0;} .fdg-doc table{border-collapse:collapse;} .fdg-doc td,.fdg-doc th{border:1px solid #D5DAE6;padding:6px 8px;}
+.fdg-doc ol,.fdg-doc ul{padding-left:26px;} .fdg-doc b,.fdg-doc strong{font-weight:700;} .fdg-doc h1,.fdg-doc h2,.fdg-doc h3{font-weight:700;} .fdg-doc li{margin:4px 0;} .fdg-doc table{border-collapse:collapse;} .fdg-doc td,.fdg-doc th{border:1px solid #D5DAE6;padding:6px 8px;}
 .fdg-editing{outline:2px dashed #E8A33D;outline-offset:4px;min-height:300px;} .fdg-editing:focus{outline-color:#343A5C;}
+.fdg-pop{position:fixed;inset:0;z-index:9000;background:rgba(15,18,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto;}
+.fdg-pop[hidden]{display:none;} .fdg-pop-box{background:#F6F8FC;border-radius:14px;width:min(1000px,100%);padding:14px 16px 20px;box-shadow:0 12px 40px rgba(0,0,0,.3);}
+.fdg-pop-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:18px;color:#1E2340;}
+body.fdg-pop-on{overflow:hidden;} .fms-guides{display:flex;justify-content:flex-end;margin:0 0 8px;}
 @media (max-width:640px){ .fdg-doc{padding:16px;} }`; document.head.appendChild(s); })();
 })();

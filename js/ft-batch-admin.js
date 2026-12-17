@@ -263,7 +263,8 @@ function renderMockScores(){
   // management in the Weekly Report)
   const banner = typeof window.ftBanner === "function" ? ftBanner("Graders: Mock Calls &amp; Demos", MS.batch, ctl, {week: wk === "all" ? null : wk, cls: "fms-banner"})
     : `<div class="fms-banner">${ctl}</div>`;
-  const head = "";
+  // (📘 the Demo Process Guides, read over the scoresheet: js/ft-demo-guides.js popup)
+  const head = window.FTDemoGuides && FTDemoGuides.popup ? `<div class="fms-guides"><button type="button" class="btn btn-ghost btn-sm" onclick="FTDemoGuides.popup()" title="The steps to follow when you run a demo in Smart Advocate">📘 Demo Process Guides</button></div>` : "";
   // 📊 the activity picked (or found with 🔎), every trainee of the batch at once: the result, the score, the date and who graded
   // it, from what is saved (and ● for a sheet typed here and not saved yet); a name opens that trainee's scoresheet
   const allTbl = () => !a || MS.loadedFor !== sig ? "" : `<details class="card fms-all" ${MS.allOpen ? "open" : ""} ontoggle="FTMockScores.allOpen(this.open)">
