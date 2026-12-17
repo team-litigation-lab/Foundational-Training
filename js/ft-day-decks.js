@@ -717,7 +717,7 @@ function agendaHtml(d, info){
         if(!ls.length) return "";
         const today = (info.items || []).some(x => x.at === "tool" && x.id === "process") || /ftdd-pq/.test(all);
         return `<p class="ftdd-ag-h">✍️ Process Questions</p><ul class="ftdd-ag-ls">${ls.map(l =>
-          `<li><a class="ftdd-link" onclick="FTDayDecks.toKC(${Number(l)})">${e(lessonTitle(l))} →</a>${root.FTKCGames ? ` · <a class="ftdd-link" onclick="FTKCGames.open(${Number(l)})">🎮 Knowledge Games</a>` : ""}</li>`).join("")}</ul>
+          `<li><a class="ftdd-link" onclick="FTDayDecks.toKC(${Number(l)})">${e(lessonTitle(l))} →</a></li>`).join("")}</ul>
           <p class="ftdd-ag-pq">${today ? "Answered today, after the activities." : "Answered on the day the guide sets them; the sheet stays open."}</p>`;
       })()}
     </div></div>`;

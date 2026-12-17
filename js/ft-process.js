@@ -572,7 +572,6 @@ function renderPage(){
   const assessBack = backBtn && back.assess ? `<div class="fp-assess-back">${backBtn}</div>` : "";
   // (opened from the deck, the way on is the classroom's next activity only: no ← Back to Process Questions beside it)
   if(lesson) return `<div class="fp-hero">${backBtn ? "" : `<button class="btn btn-ghost btn-sm" type="button" onclick="goto('process')">← Back to Process Questions</button>`}
-      ${window.FTKCGames ? `<button class="btn btn-navy btn-sm" type="button" onclick="FTKCGames.open(${Number(lesson)})">🎮 Review with the Knowledge Games</button>` : ""}
       <h1>✍️ ${e(ftName(lesson))}</h1>
       <p>Answer every question in complete sentences, then <b>📝 Submit for Grading</b>: each answer is scored in your facilitator's own feedback style, and your trainer adds their review. Your answers save as you type. Then <b>📄 Save PDF to my Folder</b> before the end of your shift: your answer sheet is saved as a PDF in your Assessment and Activities Folder, named by its convention. <span class="fp-save" id="fpSave"></span></p></div>
     ${state.isAdmin && !state.adminPreview && window.ftPq && (ftPq.of(lesson) || {}).breakout ? `<div class="card fp-set"><div class="fp-body">${FTPqGroup.adminHtml(lesson)}</div></div>` : ""}
