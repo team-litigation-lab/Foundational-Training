@@ -624,25 +624,21 @@
   // is done unless explicitly instructed on the deck" — so Days 7 and 10, mid-topic, ask for none)
   // (after: the day a training is done — Virtual Assistant Essentials on Day 2, Reception on 5, Calendar on 6, Intake on 9 … —
   // the only days a missing entry counts 0; a mid-training item day — 1, 3, 4, 8 — is a reminder until then, worker.js)
+  // 📒 (the trainers, Dec 2026: "These should be filled by the trainee every end of each module. Not on a daily basis … just on
+  // the days they need to input"): due only on the LAST day of each module — Virtual Assistant Essentials (Days 1–2), Reception
+  // (3–5), Calendar Management (6), Intake (7–9), Insurance Communication (10–12), Provider Communication (13–16) and, when the
+  // training hours permit, Lien Negotiator (17–18). Mid-module days (1, 3, 4, 7, 8, 10, 11, 13–15) ask for nothing: no reminder, no
+  // expected task, nothing counted — a score kept for one from before is taken out (worker.js dailyCompliance, index.html
+  // ftDay1.comp). The entry due is the module's last discussion (MONITOR_TOPICS); the deck's mid-module 📤 Submit cards (Day 2's
+  // items #5–9, Day 4's #10–11, js/ft-buffer.js) are activities of their own, not this check.
   const MONITOR_SCHEDULE = {
-    1: {topic: MONITOR_TOPICS[0], on: 1, items: [1, 2, 3, 4], what: "items #1–4",
-      where: "build/days/day01.js “monitoring” (upload the sheet, then update items #1-4; taught on the orientation's 📒 Monitoring Sheet slide, js/ft-rules.js) · js/ft-day-decks.js HANDOUTS[1] (“Update your Training Progress Monitoring Sheet”)"},
-    2: {topic: MONITOR_TOPICS[1], on: 2, items: [5, 6, 7, 8, 9], after: true, what: "items #5–7 and #8–9",
-      where: "js/ft-buffer.js ACTS[\"2:s2l\"] (#5–7, 📤 Submit) and ACTS[\"2:s4\"] (#8–9) · js/ft-day-decks.js LESSON_CARDS[2] (“Update items #5–7 on your Monitoring Sheet”) · build/days/day02.js (Task 3 lines) · HANDOUTS[2]"},
-    3: {topic: MONITOR_TOPICS[2], on: 3, items: [12], what: "item #12 (the CRM/CMS training videos)",
-      where: "js/ft-day-activities.js OFFLINE[3] (“The CRM/CMS training videos, then update item #12 on your Monitoring Sheet”) · build/days/day03.js homework"},
-    4: {topic: MONITOR_TOPICS[3], on: 4, items: [10, 11], what: "items #10–11 (Reception Training with Julio)",
-      where: "js/ft-buffer.js ACTS[\"4:s2b\"] (📤 Submit) · js/ft-day-activities.js OFFLINE[4] · js/ft-day-decks.js LESSON_CARDS[3] (Reception mock calls) · build/days/day04.js (Task 2)"},
-    8: {topic: MONITOR_TOPICS[7], on: 8, items: [15, 16], what: "items #15–16 (the Intake Process videos and Intake Documents)",
-      where: "build/days/day08.js s1 (“Update item #15”) and s1b (“Update #16 (Intake Documents)”) · js/ft-day-decks.js LESSON_CARDS[6] (“Intake Video … update your Monitoring Sheet”)"},
-    // 📚 and after each topic has been covered (the trainer: "and also every after the topic have been covered"): the topic's
-    // last training day (one discussion a day, MONITOR_TOPICS), its entry due that day
-    5: {topic: MONITOR_TOPICS[4], on: 5, items: [], after: true, what: "Reception Training, now covered (Days 3–5)", where: "the trainer's rule: an update after each topic is covered"},
-    6: {topic: MONITOR_TOPICS[5], on: 6, items: [], after: true, what: "Calendar Management Training, now covered", where: "the trainer's rule: an update after each topic is covered"},
-    9: {topic: MONITOR_TOPICS[8], on: 9, items: [], after: true, what: "Intake Training, now covered (Days 7–9)", where: "the trainer's rule: an update after each topic is covered"},
-    12: {topic: MONITOR_TOPICS[11], on: 12, items: [], after: true, what: "Insurance Communication Training, now covered (Days 10–12)", where: "the trainer's rule: an update after each topic is covered"},
-    16: {topic: MONITOR_TOPICS[15], on: 16, items: [], after: true, what: "Provider Communication Training, now covered (Days 13–16)", where: "the trainer's rule: an update after each topic is covered"},
-    18: {topic: MONITOR_TOPICS[17], on: 18, items: [], after: true, optional: true, what: "Lien Negotiator Training, now covered (when the training hours permit it)", where: "the trainer's rule: an update after each topic is covered"}
+    2: {topic: MONITOR_TOPICS[1], on: 2, items: [], after: true, what: "Virtual Assistant Essentials, now covered (Days 1–2)", where: "the trainers' rule: an update at the end of each module"},
+    5: {topic: MONITOR_TOPICS[4], on: 5, items: [], after: true, what: "Reception Training, now covered (Days 3–5)", where: "the trainers' rule: an update at the end of each module"},
+    6: {topic: MONITOR_TOPICS[5], on: 6, items: [], after: true, what: "Calendar Management Training, now covered", where: "the trainers' rule: an update at the end of each module"},
+    9: {topic: MONITOR_TOPICS[8], on: 9, items: [], after: true, what: "Intake Training, now covered (Days 7–9)", where: "the trainers' rule: an update at the end of each module"},
+    12: {topic: MONITOR_TOPICS[11], on: 12, items: [], after: true, what: "Insurance Communication Training, now covered (Days 10–12)", where: "the trainers' rule: an update at the end of each module"},
+    16: {topic: MONITOR_TOPICS[15], on: 16, items: [], after: true, what: "Provider Communication Training, now covered (Days 13–16)", where: "the trainers' rule: an update at the end of each module"},
+    18: {topic: MONITOR_TOPICS[17], on: 18, items: [], after: true, optional: true, what: "Lien Negotiator Training, now covered (when the training hours permit it)", where: "the trainers' rule: an update at the end of each module"}
   };
   // training day n's update, or null when the slides ask for none that day (or its topic isn't covered yet)
   const monitorDue = (n) => { const x = MONITOR_SCHEDULE[Number(n)]; return x && x.on <= Number(n) ? x : null; };
