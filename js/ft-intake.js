@@ -267,9 +267,6 @@ function sheetHtml(el){
   return `<div class="ftis-sh-act">${copy ? btn(copy, "✏️ Make my editable copy", "btn-navy") : ""}${folder}</div>
     <p class="ftis-pk-note">“Make my editable copy” saves your own copy of the worksheet in your Google Drive: answer it there, then move it into your Assessments/Activities folder.</p>`;
 }
-// 📤 the completed worksheet's link: the trainee copies it from Google Drive into the box and submits it (actsub:<id>, which
-// the trainee writes and worker.js merges); the trainer sees each trainee's link in Admin → 📦 Intake Packets
-const wsLink = u => /^https:\/\/(docs|drive)\.google\.com\//.test(String(u || "").trim());
 // 📝 the Worksheet for Intake Documents, on the platform: the guide's READ ME, then each intake document's name with a box to
 // describe its content and its purpose; 📤 Submit keeps the answers (actsub:<id>.items.intakews: {answers, answer, submittedAt})
 // for the trainer, who reads them on the trainee's 📋 Batch Sheet card and grades them there. A draft is kept on this device.
@@ -480,13 +477,6 @@ window.addEventListener("ft-roster-changed", () => { AD.rows = null; });
 // comment, kept with the other graded activities (trackerreview:<id>.assess.intakews), so it is on the trainee's 🏅 Score Card
 // (📄 Intake Worksheet, js/ft-drive.js), their Day 8 line and the 📝 Activities in detail
 const WS_HOW = "No answer sheet: grade the trainee’s understanding and critical thinking, according to the intake documents — does each answer say what the document contains and why the firm uses it?";
-// (the trainee's answers, each intake document with what they wrote, folded under the grade)
-function wsAnswersHtml(ws){
-  const a = ws.answers || [], n = a.filter(x => String(x || "").trim()).length;
-  const when = ws.submittedAt ? new Date(ws.submittedAt).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) : "";
-  return `<details class="ftis-wsa"><summary>Submitted ${e(when)} · ${n} of ${WS_ROWS.length} documents answered · <b>Read their answers</b></summary>
-    <table class="ftis-wsf-t"><thead><tr><th>Intake document</th><th>Their answer: its content and purpose</th></tr></thead><tbody>${WS_ROWS.map((t, i) => `<tr><td>INTAKE - ${e(t)}</td><td>${a[i] && String(a[i]).trim() ? e(a[i]).replace(/\n/g, "<br>") : "<i style=\"color:#8A90A6\">(unanswered)</i>"}</td></tr>`).join("")}</tbody></table></details>`;
-}
 function wsGradeHtml(id, g){
   return `<div class="ftis-wsg" data-wsg="${e(id)}"><label>Grade <input type="number" min="0" max="100" step="1" data-wss value="${g ? e(String(g.score)) : ""}" onchange="FTIntakeAdmin.gradeWs('${e(id)}', this)" style="width:64px"> / 100</label>
     <input type="text" data-wsc placeholder="Comment for the trainee" onchange="FTIntakeAdmin.gradeWs('${e(id)}', this)" value="${g ? e(g.comment || "") : ""}" style="min-width:220px">
@@ -870,7 +860,6 @@ main.main-ip{max-width:1500px;margin:0 auto;padding:18px 20px 48px;display:flex;
 .ftis-wsf-t th{background:#1E2340;color:#fff;text-align:left;padding:8px 10px;font:800 14px/1.3 'Inter',sans-serif;}
 .ftis-wsf-t td{border:1px solid #D7DBE6;padding:6px 8px;vertical-align:top;} .ftis-wsf-t td:first-child{width:38%;font-weight:700;color:#1E2340;}
 .ftis-wsf-t textarea{width:100%;box-sizing:border-box;min-height:44px;resize:vertical;font:inherit;padding:6px 8px;border:1.5px solid #C9CEE0;border-radius:8px;}
-.ftis-wsa{margin-top:6px;} .ftis-wsa > summary{cursor:pointer;font-weight:700;color:#1E2340;} .ftis-wsa > summary b{text-decoration:underline;}
 .ftis-wsub{margin:8px 0;padding:12px 14px;border:2px solid #343C66;border-left:6px solid #E8590C;border-radius:12px;background:#fff;text-align:left;}
 .ftis-ws-h{margin:0 0 8px;font-weight:800;color:#141A3C;} .ftis-ws-row{display:flex;gap:8px;align-items:center;}
 .ftis-ws-row input{flex:1;min-width:0;padding:9px 12px;border:1.5px solid #9AA0AB;border-radius:8px;font:600 15px/1.3 'Inter',sans-serif;color:#0B0D1A;}
