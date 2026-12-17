@@ -679,7 +679,9 @@
       const date = findDate(dl.replace(/^date\s*(of\s+(the\s+)?(discussion|session|entry))?\s*[:\-]?\s*/i, ""), ptDate().slice(0, 4));
       const checks = [["Date", seg.some((l) => isoDate(l.replace(/^date\s*[:\-]?\s*/i, ""), "2000") || /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/.test(l))],
         ["5 takeaways", take.length >= 5], ["Questions", qs.length >= 1], ["Understanding rated", rated]];
-      return {topic: x.t.title || x.t, date, text: seg.join("\n").slice(0, 3000), takeaways: take.length, questions: qs.length, checks: checks.map(([label, ok]) => ({label, ok})), pct: Math.round(100 * checks.filter((c) => c[1]).length / checks.length)};
+      // (❓ the questions themselves, numbering taken off: logged for the trainers to answer, worker.js logQuestions)
+      const qlist = qs.map((l) => l.replace(/^\s*(\d+[.)]|[-•*]|q\d*[.):]?)\s*/i, "").trim()).filter((l) => l.length >= 8 && !/^(n\/?a|none|no questions?( yet| for now)?\.?)$/i.test(l)).slice(0, 10);
+      return {topic: x.t.title || x.t, date, text: seg.join("\n").slice(0, 3000), takeaways: take.length, questions: qs.length, qlist, checks: checks.map(([label, ok]) => ({label, ok})), pct: Math.round(100 * checks.filter((c) => c[1]).length / checks.length)};
     });
     entries.forEach((x) => { if(optionalTopic(x.topic)) x.optional = true; });
     const pct = entries.length ? Math.round(entries.reduce((a, x) => a + x.pct, 0) / entries.length) : 0;
