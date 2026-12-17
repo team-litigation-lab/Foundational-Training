@@ -177,7 +177,7 @@ function renderMonitorPage(){
   if(!ready()) return `<div class="card fdr-card">Loading your Monitoring Sheet link…</div>`;
   const m = D.review.monitor;
   return `${previewNote()}<div class="fdr-hero"><p class="lp-eyebrow">📚 Dashboard · Monitoring Sheet</p><h1>📒 Training Progress Monitoring Sheet</h1>
-      <p>Fill in your Training Progress Monitoring Sheet in your main Google Drive when a slide tells you to update it, once its discussion or activity is done, following its specific instructions (it is for your training only): the date, 5 major takeaways in complete, specific sentences, 3 questions you still have, and your rating. It isn’t checked daily: only on the days the slides ask for an update, at the end of the shift; your trainer adds their score and comments.</p></div>
+      <p>Fill in your Training Progress Monitoring Sheet in your main Google Drive when a slide tells you to update it, once its discussion or activity is done, following its specific instructions (it is for your training only): the date, 5 major takeaways in complete, specific sentences, 3 questions you still have, and your rating. It isn’t checked daily: only on the last day of each module (Days 2, 5, 6, 9, 12 and 16), at the end of the shift; your trainer adds their score and comments.</p></div>
     ${linksCard()}
     <div class="card fdr-card"><div class="fdr-day"><h2>📊 The check</h2></div>
       ${!m ? `<p class="fdr-muted">Not checked yet.</p>` : m.error ? `<p class="fdr-err">⚠ ${e(m.error)}</p>` : `
