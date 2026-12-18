@@ -139,24 +139,23 @@ const hms = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 const tClock = iso => iso ? new Date(iso).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", second:"2-digit"}) : "—";
 function tLeft(t){
-  const lim = tLimit(t); if(!lim || !t.start) return {txt:lim ? `${lim} min timer` : "", cls:""};
+  const lim = tLimit(t); if(!lim || !t.start) return {txt:"", cls:""};
   const left = lim * 60000 - tSpent(t);
-  return left >= 0 ? {txt:`${hms(left)} left of ${lim} min`, cls:left <= lim * 60000 * 0.2 ? "warn" : ""} : {txt:`over by ${hms(-left)}`, cls:"over"};
+  return left >= 0 ? {txt:`${hms(left)} left`, cls:left <= lim * 60000 * 0.2 ? "warn" : ""} : {txt:`over by ${hms(-left)}`, cls:"over"};
 }
 function timeHtml(id, d){
+  // (one compact line over the metrics: the clock, the time left, started → finished, the limit and ▶ / ⏹ / ↺)
   const t = d.timing || {}, run = t.start && !t.end, lim = tLimit(t), L = tLeft(t);
   const opts = [15, 20, 30, 45, 60, 90, 105, 120];
   if(lim && !opts.includes(lim)) opts.push(lim);
-  return `<div class="fms-time${run ? " run" : ""}" data-timer="${e(id)}">
-    <span class="fms-time-h">⏱ Grading time</span>
-    <span>Time started <b data-t-start>${e(tClock(t.start))}</b></span>
-    <span>Time finished <b data-t-end>${e(tClock(t.end))}</b></span>
-    <span>Duration <b data-t-dur>${t.start ? hms(tSpent(t)) : "—"}</b></span>
+  const tip = "Starts by itself at the first score you type; finishes when you 💾 Save";
+  return `<div class="fms-time${run ? " run" : ""}" data-timer="${e(id)}" title="${tip}">
+    <span class="fms-time-h">⏱ <b data-t-dur>${t.start ? hms(tSpent(t)) : "0:00"}</b></span>
     <span class="fms-time-left ${L.cls}" data-t-left>${e(L.txt)}</span>
-    <label>Timer <select aria-label="Time limit" onchange="FTMockScores.limit('${e(id)}', this.value)"><option value="">No limit</option>${opts.sort((a, b) => a - b).map(n => `<option value="${n}" ${n === lim ? "selected" : ""}>${n >= 60 ? Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : "") : n + " min"}</option>`).join("")}</select></label>
-    <span class="fms-time-btns">${run ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','stop')">⏹ Finish</button>`
-      : `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','start')" title="${t.start ? "Start again from now" : "Start the clock now"}">▶ ${t.start ? "Restart" : "Start"}</button>`}${t.start ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTMockScores.timer('${e(id)}','reset')" title="Clear the times">↺</button>` : ""}</span>
-    <small>Starts by itself at the first score you type; finishes when you 💾 Save.</small></div>`;
+    <span class="fms-time-se" title="Time started → time finished"><b data-t-start>${e(tClock(t.start))}</b> → <b data-t-end>${e(tClock(t.end))}</b></span>
+    <select aria-label="Time limit" onchange="FTMockScores.limit('${e(id)}', this.value)"><option value="">No limit</option>${opts.sort((a, b) => a - b).map(n => `<option value="${n}" ${n === lim ? "selected" : ""}>${n >= 60 ? Math.floor(n / 60) + " h" + (n % 60 ? " " + n % 60 + " min" : "") : n + " min"}</option>`).join("")}</select>
+    ${run ? `<button type="button" class="fms-tbtn" onclick="FTMockScores.timer('${e(id)}','stop')" title="Finish" aria-label="Finish">⏹</button>`
+      : `<button type="button" class="fms-tbtn" onclick="FTMockScores.timer('${e(id)}','start')" title="${t.start ? "Start again from now" : "Start the clock now"}" aria-label="Start">▶</button>`}${t.start ? `<button type="button" class="fms-tbtn" onclick="FTMockScores.timer('${e(id)}','reset')" title="Clear the times" aria-label="Reset">↺</button>` : ""}</div>`;
 }
 // (every second: the running clocks on the page, without drawing it again; ⏰ once when a timer runs out)
 function tick(){
@@ -357,6 +356,7 @@ function renderMockScores(){
     ${a.id === "intake-packet-demo" ? `<div class="ftis-mcase" data-trainee="${id}"></div>` : ""}
     ${isAssess(a) ? `<div class="fms-auto" data-ms-ref="${id}">Loading what ${e(r.name || "the trainee")} submitted…</div>` : ""}
     ${typeof window.ftMockLinks === "function" ? window.ftMockLinks(r, a) : ""}
+    ${timeHtml(r.id, d)}
     <table class="ftms-tbl fms-tbl"><thead><tr><th>${e((rb ? rb.title : a.title).toUpperCase())}</th><th>Score</th><th>Remarks</th></tr></thead><tbody>
       ${crit}
       ${rb ? `<tr class="ftms-avg"><td>WEIGHTED AVERAGE</td><td data-avg>${avgTxt(RUB().average(rb, d.scores))}</td><td></td></tr>` : ""}
@@ -370,7 +370,6 @@ function renderMockScores(){
       <label class="fms-cmt">Comment <span>the trainee sees it</span><textarea rows="2" oninput="FTMockScores.field('${id}','comment',this.value)" placeholder="What went well, what to improve">${e(d.comment)}</textarea></label>
     </div>
     ${rb && rb.key === "calendar" ? `<div class="fms-why" data-why="${id}">${whyHtml(r.id)}</div>` : ""}
-    ${timeHtml(r.id, d)}
     <p class="fss-muted fms-note">Each criterion 0–5 (half points allowed). The weighted average becomes the score in % unless one is typed. Saved scores reach the trainee’s Practice Lab page, 🏅 My Performance, the Scorecards and the Main Portal.</p></div>`);
 }
 // the average and the score follow what was typed, without drawing the page again (the trainer may be mid-way through a row)
@@ -842,11 +841,11 @@ window.FTBatchAdmin = {archive:archiveDialog};
 .fms-foot input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;} .fms-foot input[type=number]{width:90px;}
 .fms-foot .fms-fac{width:220px;max-width:100%;} .fms-foot .fms-cmt{flex:1 1 320px;} .fms-foot textarea{font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;min-height:56px;}
 .fms-note{margin:10px 0 0;}
-.fms-time{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:12px 0 0;padding:8px 12px;border:1px solid #DCE1EC;border-radius:10px;background:#F6F8FC;font-size:13.5px;color:#2E3450;}
+.fms-time{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px;padding:4px 10px;border:1px solid #DCE1EC;border-radius:999px;background:#F6F8FC;font-size:13px;color:#2E3450;}
 .fms-time.run{border-color:#8FB3E8;background:#EEF4FD;} .fms-time-h{font-weight:800;color:#1E2340;} .fms-time b{font-variant-numeric:tabular-nums;color:#1E2340;}
-.fms-time label{display:flex;align-items:center;gap:6px;font-weight:600;} .fms-time select{padding:3px 6px;border:1px solid #AEB6C6;border-radius:6px;font-size:13px;}
+.fms-time-se{color:#5A6080;} .fms-time select{padding:2px 4px;border:1px solid #AEB6C6;border-radius:6px;font-size:12.5px;}
 .fms-time-left{font-weight:700;font-variant-numeric:tabular-nums;} .fms-time-left.warn{color:#9A5B00;} .fms-time-left.over{color:#B3261E;}
-.fms-time-btns{display:flex;gap:6px;} .fms-time small{flex-basis:100%;color:#5A6080;font-size:12px;}
+.fms-tbtn{border:1px solid #C9CFDD;background:#fff;border-radius:6px;padding:1px 7px;font-size:13px;line-height:1.5;cursor:pointer;color:#1E2340;} .fms-tbtn:hover{background:#E8ECF6;}
 .fms-why{margin:12px 0 4px;padding:12px 16px;border:1px solid #C9D9B8;border-radius:10px;background:#F7FAF2;font-size:15px;line-height:1.5;color:#1B1E2E;}
 .fms-why h4{margin:0 0 6px;font-size:16px;color:#2F4A14;} .fms-why p{margin:0 0 6px;} .fms-why ul{margin:0 0 8px;padding-left:20px;} .fms-why li{margin:2px 0;}
 .fms-why-ok{color:#1E6B3A;font-weight:700;} .fms-why-imp{color:#8A3B12;font-weight:700;} .fms-assist{margin-top:8px;}

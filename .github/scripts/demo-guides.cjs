@@ -74,11 +74,11 @@ const failures = []; const fail = m => failures.push(m);
     await page.selectOption('.fdg-side .fdg-pick', 'medlor'); await page.waitForTimeout(400);
     if (!/Sending MEDLOR Demo \(v2\)/.test(await page.evaluate(() => document.querySelector('.fdg-side').innerText))) fail('the side dropdown doesn\'t change the guide');
     // ⏱ the timer: the LV demo's 45 minutes by default; the first score typed starts it; 💾 Save finishes it and keeps the times
-    v = await page.evaluate(() => { const t = document.querySelector('.fms-time'); return { t: t ? t.innerText : '', lim: (t && t.querySelector('select') || {}).value, below: !!(t && t.compareDocumentPosition(document.querySelector('.fms-tbl')) & Node.DOCUMENT_POSITION_PRECEDING) }; });
-    if (!/Time started/.test(v.t) || !/Time finished/.test(v.t) || v.lim !== '45' || !v.below) fail(`no grading time section at the bottom with the LV's 45 minutes: ${JSON.stringify(v)}`);
+    v = await page.evaluate(() => { const t = document.querySelector('.fms-time'); return { t: t ? t.innerText : '', lim: (t && t.querySelector('select') || {}).value, above: !!(t && t.compareDocumentPosition(document.querySelector('.fms-tbl')) & Node.DOCUMENT_POSITION_FOLLOWING), small: !!(t && t.querySelector('small')) }; });
+    if (!/⏱/.test(v.t) || v.lim !== '45' || !v.above || v.small) fail(`no compact timer over the metrics with the LV's 45 minutes: ${JSON.stringify(v)}`);
     await page.fill('.fms-tbl tbody tr:nth-child(1) input[type=number]', '4'); await page.waitForTimeout(2300);
     v = await page.evaluate(() => ({ s: (document.querySelector('[data-t-start]') || {}).textContent, d: (document.querySelector('[data-t-dur]') || {}).textContent, left: (document.querySelector('[data-t-left]') || {}).textContent, run: !!document.querySelector('.fms-time.run') }));
-    if (v.s === '—' || !/^0:0[1-4]$/.test(v.d) || !/left of 45 min/.test(v.left) || !v.run) fail(`typing a score doesn't start the clock: ${JSON.stringify(v)}`);
+    if (v.s === '—' || !/^0:0[1-4]$/.test(v.d) || !/^44:5\d left$/.test(v.left) || !v.run) fail(`typing a score doesn't start the clock: ${JSON.stringify(v)}`);
     await page.evaluate(() => document.querySelector('[data-ms-save]').click()); await page.waitForTimeout(1500);
     const cell = await page.evaluate(async () => { const r = await sharedGet('labreview:gd-tester--b121726'); return r && r.acts && r.acts['lv-demo']; });
     if (!cell || !cell.timing || !cell.timing.start || !cell.timing.end || cell.timing.limit !== 45 || !(cell.timing.mins >= 0)) fail(`💾 Save doesn't keep the times: ${JSON.stringify(cell && cell.timing)}`);
@@ -87,7 +87,7 @@ const failures = []; const fail = m => failures.push(m);
     // (a 1-minute timer run out: red, "over by")
     await page.evaluate(() => FTMockScores.limit('gd-tester--b121726', '15')); await page.waitForTimeout(300);
     await page.evaluate(() => FTMockScores.timer('gd-tester--b121726', 'start')); await page.waitForTimeout(200);
-    if (await page.evaluate(() => !/left of 15 min/.test((document.querySelector('[data-t-left]') || {}).textContent || ''))) fail('the 15-minute timer picked isn\'t counting down');
+    if (await page.evaluate(() => !/^1[45]:\d\d left$/.test((document.querySelector('[data-t-left]') || {}).textContent || ''))) fail('the 15-minute timer picked isn\'t counting down');
     // 📘 hides and shows again; ✏️ Edit opens the editor in Admin Master Control
     await page.evaluate(() => document.querySelector('.fms-guides button').click()); await page.waitForTimeout(500);
     if (await page.evaluate(() => !!document.querySelector('.fdg-side'))) fail('📘 doesn\'t hide the guide');
@@ -105,5 +105,5 @@ const failures = []; const fail = m => failures.push(m);
   if (errs.length) fail('page errors: ' + errs.slice(0, 3).join(' | '));
   await browser.close();
   if (failures.length) { console.error('FAIL\n' + failures.map(f => ' - ' + f).join('\n')); process.exit(1); }
-  console.log('Demo Process Guides test passed (a 📘 tab of Admin Master Control with a guide per demo in a dropdown grouped by module, the MEDLOR guide in full with its screenshots and the deck\'s reminders; ✏️ Edit / 💾 Save kept for every facilitator, nothing that runs kept; ➕ New guide; on 🧑‍🏫 Graders the guide beside the scoresheet, following the activity, with its own dropdown, 📘 to hide and show it, ✏️ Edit; ⏱ the grading timer at the bottom: the demo\'s ideal time, started by the first score, finished and kept by 💾 Save; not in trainee view, not readable by a trainee).');
+  console.log('Demo Process Guides test passed (a 📘 tab of Admin Master Control with a guide per demo in a dropdown grouped by module, the MEDLOR guide in full with its screenshots and the deck\'s reminders; ✏️ Edit / 💾 Save kept for every facilitator, nothing that runs kept; ➕ New guide; on 🧑‍🏫 Graders the guide beside the scoresheet, following the activity, with its own dropdown, 📘 to hide and show it, ✏️ Edit; ⏱ the compact grading timer over the metrics: the demo\'s ideal time, started by the first score, finished and kept by 💾 Save; not in trainee view, not readable by a trainee).');
 })();
