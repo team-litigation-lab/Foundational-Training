@@ -68,6 +68,7 @@ window.LSH_PROGRAM = {
     // 🔗 Drive Links and 🧑‍🏫 Graders: Mock Calls & Demos, section buttons of their own beside 📊 Weekly Reports (adminSections)
     drivelinks: ["drivelinks"],
     graders: ["graders"],
+    debrief: ["debrief"],   // 🗣 Debrief Roundtable: the LEAP roundtable after every mock call and demo, as slides (js/ft-debrief.js)
     questions: ["questions"],   // ❓ Trainee Questions: the questions in the trainees' Monitoring Sheets, answered by the trainers (js/ft-questions.js)
     scorecard: ["batchsheet", "skilltests", "sendfeedback", "audit", "tfeedback"]   // (📊 Weekly Ranking: in 📋 Batch Sheet, under the Day 1–16 scores)
   },
@@ -85,10 +86,10 @@ window.LSH_PROGRAM = {
   // 📋 Batch Sheet (js/ft-batch-sheet.js) leads the 🏅 Scorecard section: its button opens on it
   // 📊 Weekly Reports: a section button of its own, beside 🏅 Scorecard (js/ft-batch-sheet.js, the weekly ranking report)
   // 📦 Intake Packets: a section button of its own too, beside 📊 Weekly Reports
-  adminSections: [{id: "weekly", label: "📊 Weekly Reports"}, {id: "drivelinks", label: "🔗 Drive Links"}, {id: "graders", label: "🧑‍🏫 Graders: Mock Calls & Demos"}, {id: "questions", label: "❓ Trainee Questions"}, {id: "intake", label: "📦 Intake Packets"}, {id: "lorassign", label: "📄 Assign LORs"}, {id: "announcements", label: "📢 Announcements"}, {id: "eodinbox", label: "📧 EOD Inbox"}],
+  adminSections: [{id: "weekly", label: "📊 Weekly Reports"}, {id: "drivelinks", label: "🔗 Drive Links"}, {id: "graders", label: "🧑‍🏫 Graders: Mock Calls & Demos"}, {id: "debrief", label: "🗣 Debrief Roundtable"}, {id: "questions", label: "❓ Trainee Questions"}, {id: "intake", label: "📦 Intake Packets"}, {id: "lorassign", label: "📄 Assign LORs"}, {id: "announcements", label: "📢 Announcements"}, {id: "eodinbox", label: "📧 EOD Inbox"}],
   adminLead: {scorecard: "batchsheet"},
   // the section buttons' order: 🏅 Scorecard, 📊 Weekly Reports, 🔗 Drive Links, 🧑‍🏫 Graders, 📦 Intake Packets, then 🛡 Admin Master Control, then 🔓 Open Lessons
-  adminOrder: ["scorecard", "weekly", "drivelinks", "graders", "questions", "intake", "lorassign", "announcements", "eodinbox", "admin", "modules", "lab"],
+  adminOrder: ["scorecard", "weekly", "drivelinks", "graders", "debrief", "questions", "intake", "lorassign", "announcements", "eodinbox", "admin", "modules", "lab"],
   // 🏅 Scorecards and 📈 Overall Performance are folded into the 📋 Batch Sheet (its 🏅 Scores and 📤 Daily outputs): no tabs of their own
   adminScorecardsTab: "batchsheet",
   sources: [

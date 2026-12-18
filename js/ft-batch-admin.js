@@ -515,6 +515,8 @@ window.FTMockScores = {
     render();
   },
   autoOf,
+  // (the activity picked here: 🗣 Debrief Roundtable opens on its debrief)
+  current(){ return MS.act; },
   // ⏱ ▶ Start (again from now), ⏹ Finish, ↺ clear; and the time limit picked (remembered for the activity on this device)
   timer(id, what){ const d = draftOf(id), t = d.timing = d.timing || {start:"", end:"", limit:defLimit(MS.act)};
     if(what === "start"){ t.start = new Date().toISOString(); t.end = ""; } else if(what === "stop"){ if(t.start && !t.end) t.end = new Date().toISOString(); } else { t.start = ""; t.end = ""; }
