@@ -108,23 +108,6 @@ const LV = `<h1>Sending a Lien Balance Verification (LV) Request (Demo)</h1>
 <li>By fax: <code>+1[10-digit number]@metrofax.com</code>, no dashes; add the VA's signature block below the closing.</li></ol>
 ${scored(["Task Preparation &amp; Familiarity", "Contact Card Navigation", "Document Drafting &amp; Editing", "Uploading Files to SA", "Task Reporting &amp; Notes Documentation", "Email Drafting", "Time Management &amp; Efficiency (ideal: 45 min)"])}`;
 
-const BILLS = `<h1>Saving Medical Bills &amp; Records (Demo)</h1>
-<p><b>Day 16–17 · Provider &amp; Lien Training.</b> The provider's reply has come in: the trainee extracts the bill, the records and the lien, names them, saves them in the case and reports them. (Recorded demos: Saving Medical Bills &amp; Records, Sample Demo; Sending MedLOR (Filevine), recordings 1 and 2.)</p>
-<h2>Step 1: Verify the case and the task</h2>
-<ol><li>Confirm the client and the matter (name, case number, DOL), open the task and copy its details into Notepad.</li></ol>
-<h2>Step 2: Review what came in</h2>
-<ol start="2"><li>Open the provider's response: the bill (HCFA/HICF), the records with the signed Custodian of Records (COR) and the lien. Note the provider, the date(s) of service and the billed amount.</li></ol>
-<h2>Step 3: Name the files</h2>
-<ul><li>The whole set: <code>MED - Provider - HCFA $0.00 &amp; Records DOS mm.dd.yy with Signed COR and Unsigned Lien (va's first name)</code> — e.g. MED - Tsao Consultants Dr. Tsao - HCFA $1015.00 &amp; Records DOS 06.15.21 with Signed COR and Unsigned Lien (Michelle). HCFA or HICF: either is right for the bill.</li>
-<li>Bill: <code>MED - Provider - HCFA $0.00 DOS mm.dd.yy (va's first name)</code></li>
-<li>Records: <code>MED - Provider - Records DOS mm.dd.yy with Signed COR (va's first name)</code></li>
-<li>Lien: <code>MED - Provider - Unsigned Lien (va's first name)</code></li></ul>
-<h2>Step 4: Save in the case</h2>
-<ol start="3"><li>Upload the files (incoming, from the medical provider) and save them in the <b>Meds</b> and <b>Docs</b> tabs; post the bill's DOS and amount on the provider's Medical Bills entry.</li></ol>
-<h2>Step 5: Report</h2>
-<ol start="4"><li><b>Notes tab:</b> <code>Received [filename w/o va's name]. Saved in Meds and Docs tab. Thank you. (va's first name)</code> — highlight the file name, right-click and paste the internal link.</li>
-<li><b>Tasks tab:</b> <code>mm.dd.yyyy Received bills &amp; records from lien holder (medical provider). Saved in Meds and Docs tab. Thank you. (va's first name)</code></li></ol>`;
-
 const SETTLE = `<h1>Reduction / Closing &amp; Settlement (Demo)</h1>
 <p><b>Day 18 · Lien Training.</b> The trainee works out the reductions, drafts the reduction request, the closing statement and the e-mail, and explains the process as they go.</p>
 <h2>Step 1: Prepare</h2>
@@ -150,7 +133,6 @@ window.FT_DEMO_GUIDES = {
     {id: "lor", title: "Saving & Sending the 1P & 3P LORs (Day 12)", group: "Insurance Training", acts: ["lor-demo"], html: LOR},
     {id: "medlor", title: "Sending MEDLOR Demo (Days 14–15)", group: "Provider Training", acts: ["medlor-demo", "medlor-recorded-demo"], mins: 105},
     {id: "lv", title: "Lien Balance Verification Request (Day 16)", group: "Provider Training", acts: ["lv-demo"], mins: 45, html: LV},
-    {id: "bills-records", title: "Saving Medical Bills & Records (Days 16–17)", group: "Lien Training", acts: [], html: BILLS},
     {id: "settlement", title: "Reduction / Closing & Settlement (Day 18)", group: "Lien Training", acts: ["settlement-demo"], html: SETTLE}
   ],
   medlorAdd: MEDLOR_ADD
