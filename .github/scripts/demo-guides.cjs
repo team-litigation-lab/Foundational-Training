@@ -74,8 +74,8 @@ const failures = []; const fail = m => failures.push(m);
     await page.selectOption('.fdg-side .fdg-pick', 'medlor'); await page.waitForTimeout(400);
     if (!/Sending MEDLOR Demo \(v2\)/.test(await page.evaluate(() => document.querySelector('.fdg-side').innerText))) fail('the side dropdown doesn\'t change the guide');
     // ⏱ the timer: the LV demo's 45 minutes by default; the first score typed starts it; 💾 Save finishes it and keeps the times
-    v = await page.evaluate(() => { const t = document.querySelector('.fms-time'); return { t: t ? t.innerText : '', lim: (t && t.querySelector('select') || {}).value, above: !!(t && t.compareDocumentPosition(document.querySelector('.fms-tbl')) & Node.DOCUMENT_POSITION_FOLLOWING), small: !!(t && t.querySelector('small')) }; });
-    if (!/⏱/.test(v.t) || v.lim !== '45' || !v.above || v.small) fail(`no compact timer over the metrics with the LV's 45 minutes: ${JSON.stringify(v)}`);
+    v = await page.evaluate(() => { const t = document.querySelector('.fms-time'); return { t: t ? t.innerText : '', lim: (t && t.querySelector('select') || {}).value, above: !!(t && t.compareDocumentPosition(document.querySelector('.fms-tbl')) & Node.DOCUMENT_POSITION_FOLLOWING), small: !!(t && t.querySelector('small')), line: (() => { const b = document.querySelector('.fms-guides > button'), r1 = t && t.getBoundingClientRect(), r2 = b && b.getBoundingClientRect(); return !!(r1 && r2 && t.parentElement === b.parentElement && Math.abs((r1.top + r1.bottom) / 2 - (r2.top + r2.bottom) / 2) < 6 && r1.right <= r2.left); })() }; });
+    if (!/⏱/.test(v.t) || v.lim !== '45' || !v.above || v.small || !v.line) fail(`no compact timer over the metrics, on 📘's line with the LV's 45 minutes: ${JSON.stringify(v)}`);
     await page.fill('.fms-tbl tbody tr:nth-child(1) input[type=number]', '4'); await page.waitForTimeout(2300);
     v = await page.evaluate(() => ({ s: (document.querySelector('[data-t-start]') || {}).textContent, d: (document.querySelector('[data-t-dur]') || {}).textContent, left: (document.querySelector('[data-t-left]') || {}).textContent, run: !!document.querySelector('.fms-time.run') }));
     if (v.s === '—' || !/^0:0[1-4]$/.test(v.d) || !/^44:5\d left$/.test(v.left) || !v.run) fail(`typing a score doesn't start the clock: ${JSON.stringify(v)}`);
@@ -89,9 +89,9 @@ const failures = []; const fail = m => failures.push(m);
     await page.evaluate(() => FTMockScores.timer('gd-tester--b121726', 'start')); await page.waitForTimeout(200);
     if (await page.evaluate(() => !/^1[45]:\d\d left$/.test((document.querySelector('[data-t-left]') || {}).textContent || ''))) fail('the 15-minute timer picked isn\'t counting down');
     // 📘 hides and shows again; ✏️ Edit opens the editor in Admin Master Control
-    await page.evaluate(() => document.querySelector('.fms-guides button').click()); await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector('.fms-guides > button').click()); await page.waitForTimeout(500);
     if (await page.evaluate(() => !!document.querySelector('.fdg-side'))) fail('📘 doesn\'t hide the guide');
-    await page.evaluate(() => document.querySelector('.fms-guides button').click()); await page.waitForTimeout(500);
+    await page.evaluate(() => document.querySelector('.fms-guides > button').click()); await page.waitForTimeout(500);
     if (!(await page.evaluate(() => !!document.querySelector('.fms-split .fdg-side')))) fail('📘 doesn\'t show the guide again');
     await page.evaluate(() => { FTMockScores.timer('gd-tester--b121726', 'reset'); }); 
     await page.evaluate(() => FTDemoGuides.editSide()); await page.waitForTimeout(1200);

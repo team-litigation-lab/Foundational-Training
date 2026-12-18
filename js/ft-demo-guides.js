@@ -237,6 +237,6 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo 
 .fms-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);gap:14px;align-items:start;}
 .fms-split > .card{margin:0;min-width:0;}
 @media (max-width:1100px){ .fms-split{grid-template-columns:1fr;} .fdg-side{position:static;max-height:70vh;} }
-.fms-guides{display:flex;justify-content:flex-end;margin:0 0 8px;}
+.fms-guides{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;} .fms-guides > button:only-child{margin-left:auto;}
 @media (max-width:640px){ .fdg-doc{padding:16px;} }`; document.head.appendChild(s); })();
 })();
