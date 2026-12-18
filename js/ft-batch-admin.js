@@ -122,6 +122,36 @@ function draftOf(id){
   return MS.draft[k];
 }
 const valOf = (id) => MS.draft[dkey(id)] || null;
+/* ✓ STILL SAVED WHEN NOTHING REALLY CHANGED. A sheet is "● not saved" only while what is on it differs from what is saved:
+   an accidental edit typed back (a score changed and put back, a remark typed and erased, Redo clicked twice), a clock
+   started by a stray keystroke, or a kept copy brought back that matches the saved one, leaves it saved. Compared: the
+   criteria scores and remarks, the score, Redo, the comment, and the date and facilitator where the saved sheet has one.
+   (The timer alone never makes a sheet unsaved.) ↩ Undo changes puts a sheet back to what is saved. */
+const nNum = v => v == null || v === "" || isNaN(Number(v)) ? null : Number(v);
+const nTxt = v => String(v == null ? "" : v).trim();
+function sameAsSaved(id, d, act){
+  act = act || MS.act; const c = cellOf(id, act);
+  if(!d || (d.autoFrom && d.accepted)) return false;   // (🤖 an automatic score ✓ Accepted is the trainer's to save)
+  const rb = RUB().forAct(scoredActs().find(a => a.id === act) || null), got = c.rubric && rb && c.rubric.key === rb.key ? c.rubric : {};
+  const n = Math.max((d.scores || []).length, (got.scores || []).length, (d.feedback || []).length, (got.feedback || []).length);
+  for(let i = 0; i < n; i++){
+    if(nNum((d.scores || [])[i]) !== nNum((got.scores || [])[i])) return false;
+    if(nTxt((d.feedback || [])[i]) !== nTxt((got.feedback || [])[i])) return false;
+  }
+  if(nNum(d.score) !== nNum(tScore(c))) return false;
+  if(!!d.redo !== (c.redo === true)) return false;
+  if(nTxt(d.comment) !== nTxt(c.comment)) return false;
+  if(c.date && nTxt(d.date) !== nTxt(c.date)) return false;
+  if(c.facilitator && nTxt(d.facilitator) !== nTxt(c.facilitator)) return false;
+  // (a sheet never scored: an auto-filled date or facilitator alone isn't a change)
+  return true;
+}
+// (the sheet's "not saved" follows what is on it; a draft back to what is saved is dropped, so the sheet shows the saved one)
+function syncDirty(id){
+  const k = dkey(id), d = MS.draft[k]; if(!d) return false;
+  d.dirty = !sameAsSaved(id, d);
+  return d.dirty;
+}
 /* ⏱ THE GRADING TIMER (the small "Grading time" section at the bottom of each scoresheet)
    Automatic: it starts at the first score, remark or comment typed on the trainee's sheet (or ▶ Start), and finishes
    when the sheet is 💾 Saved (or ⏹ Finish). Time started, Time finished and the Duration are saved with the score
@@ -189,6 +219,8 @@ async function msLoad(force){
     ids.forEach((id, i) => { MS.rv[id] = vals[i * 2] || {}; MS.tr[id] = vals[i * 2 + 1] || {}; });
     Object.keys(MS.draft).forEach(k => { if(!MS.draft[k].dirty) delete MS.draft[k]; });   // (what isn't being edited shows what is saved)
     restoreDrafts();   // (💾 scores typed before a refresh or a closed tab, not saved yet: back on their sheets)
+    // (✓ a draft that matches what is saved — saved meanwhile, or brought back unchanged — is saved, not "● not saved")
+    Object.keys(MS.draft).forEach(k => { const i = k.indexOf("|"), act = k.slice(0, i), id = k.slice(i + 1), d = MS.draft[k]; if(d && d.dirty && sameAsSaved(id, d, act)) delete MS.draft[k]; });
     MS.loadedFor = sig;
   }catch(err){ toast("Couldn’t load the scorecards. Check your connection."); }
   MS.loading = false;
@@ -297,16 +329,14 @@ function renderMockScores(){
   // (the Result follows the score: a scored sheet still on "Not yet" gets Passed or Redo, unless the trainer picked one)
   // (not an automatic score the trainer hasn't reviewed yet: that stays "Not yet" until they do)
   if(d && d.status === "Not yet" && !(d.autoFrom && !d.dirty)) autoStatus(d);
-  const saveBtn = `<button class="btn btn-navy btn-sm fms-savebtn" data-ms-save ${nDirty && !MS.saving ? "" : "disabled"} onclick="FTMockScores.save(this)" title="Only the trainees you changed are saved">💾 Save ${nDirty ? nDirty + " trainee" + (nDirty === 1 ? "’s" : "s’") + " scores" : "to the trainee’s scores"}</button>`;
+  const saveBtn = `<button class="btn btn-navy btn-sm fms-savebtn" data-ms-save ${nDirty && !MS.saving ? "" : "disabled"} onclick="FTMockScores.save(this)" title="Only the trainees you changed are saved">${nDirty ? `💾 Save ${nDirty} trainee${nDirty === 1 ? "’s" : "s’"} scores` : "✓ Saved"}</button>`;
   const hasDates = t0Of(MS.batch) != null;
   const ctl = `<div class="fms-pick">
       <label>Week <select aria-label="Week" class="fms-wk" onchange="FTMockScores.week(this.value)">${Array.from({length: WEEKS}, (x, i) => i + 1).map(n => `<option value="${n}" ${wk === n ? "selected" : ""}>Week ${n}${hasDates ? " · " + e(wkRange(MS.batch, n)) : ""}${n === nowWeek(MS.batch) && hasDates ? " (this week)" : ""}</option>`).join("")}<option value="all" ${wk === "all" ? "selected" : ""}>All weeks</option></select></label>
       <select aria-label="Batch" onchange="FTMockScores.batch(this.value)">${batches.length ? batches.map((b, i) => `<option value="${e(b)}" ${b === MS.batch ? "selected" : ""}>${e(labelOf(b))}${i === 0 ? " (current)" : ""}</option>`).join("") : `<option value="">No active batch</option>`}</select>
       <select aria-label="Activity" class="fms-act" onchange="FTMockScores.act(this.value)">${mocks.length ? `<optgroup label="📞 Mock calls">${mocks.map(opt).join("")}</optgroup>` : ""}${demos.length ? `<optgroup label="🖥 Demos">${demos.map(opt).join("")}</optgroup>` : ""}${assess.length ? `<optgroup label="📝 Assessments">${assess.map(opt).join("")}</optgroup>` : ""}</select>
       ${all.length ? `<div class="fms-step"><button class="btn btn-ghost btn-sm" ${at > 0 ? "" : "disabled"} onclick="FTMockScores.step(-1)" title="The previous trainee" aria-label="Previous trainee">‹</button>
-        <select aria-label="Trainee" class="fms-va" onchange="FTMockScores.va(this.value)">${all.map(x => { const dd = MS.draft[MS.act + "|" + x.id], c = a ? cellOf(x.id, a.id) : {};
-          const res = window.ftResult ? ftResult(c) : c.status, tag = dd && dd.dirty ? " · ● not saved" : res && res !== "Not yet" ? ` · ${res}${tScore(c) != null ? " " + tScore(c) + "%" : ""}` : a && autoOf(x.id, a.id) ? " · 🤖 auto-scored, to review" : "";
-          return `<option value="${e(x.id)}" ${x.id === MS.va ? "selected" : ""}>${e(x.name || x.id)}${tag}</option>`; }).join("")}</select>
+        <select aria-label="Trainee" class="fms-va" onchange="FTMockScores.va(this.value)">${all.map(x => `<option value="${e(x.id)}" ${x.id === MS.va ? "selected" : ""}>${e(vaLabel(x, a))}</option>`).join("")}</select>
         <button class="btn btn-ghost btn-sm" ${at >= 0 && at < all.length - 1 ? "" : "disabled"} onclick="FTMockScores.step(1)" title="The next trainee" aria-label="Next trainee">›</button><em>${at + 1} / ${all.length}</em></div>` : ""}
       </div>`;
   // (the pickers sit in the banner's corner: the week, the batch, the activity and the trainee; 💾 Save and ↻ under the
@@ -364,7 +394,7 @@ function renderMockScores(){
       ${rb ? `<tr class="ftms-avg"><td>WEIGHTED AVERAGE</td><td data-avg>${avgTxt(RUB().average(rb, d.scores))}</td><td></td></tr>` : ""}
     </tbody></table>
     <div class="fms-savebar"><span class="fms-result ${d.status === "Passed" ? "ok" : d.status === "Failed" ? "bad" : d.status === "Redo" ? "mid" : ""}">Result: <b data-ms-result>${e(d.status)}</b></span>
-      ${rb && window.ftSandwichBtn ? ftSandwichBtn(`FTMockScores.sandwich('${id}', this)`) : ""}<button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
+      ${rb && window.ftSandwichBtn ? ftSandwichBtn(`FTMockScores.sandwich('${id}', this)`) : ""}<button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button><button class="btn btn-ghost btn-sm" data-ms-undo ${d.dirty && hasSaved(r.id) ? "" : "hidden"} onclick="FTMockScores.undo('${id}')" title="Put this sheet back to what is saved">↩ Undo changes</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
     <div class="fms-foot">
       <label>Score (%) <input type="number" min="0" max="100" data-score value="${e(d.score)}" oninput="FTMockScores.score('${id}',this.value)"></label>
       <label>Facilitated by <select class="fms-fac" data-prev="${e(d.facilitator || "")}" onchange="if(ftFacOther(this)) FTMockScores.field('${id}','facilitator',this.value)">${ftFacOptions(facNames(), d.facilitator)}</select></label>
@@ -377,7 +407,6 @@ function renderMockScores(){
 // the average and the score follow what was typed, without drawing the page again (the trainer may be mid-way through a row)
 function refreshCol(id){
   const d = valOf(id), rb = RUB().forAct(curAct()); if(!d) return;
-  d.dirty = true;
   // (⏱ the first thing typed on the sheet starts its clock)
   if(d.timing && !d.timing.start){ d.timing.start = new Date().toISOString(); d.timing.end = ""; const el = document.querySelector(`.fms-time[data-timer="${CSS.escape(id)}"]`);
     if(el){ el.outerHTML = timeHtml(id, d); } tick(); }
@@ -389,13 +418,28 @@ function refreshCol(id){
     const s = box.querySelector("[data-score]"); if(s && !d.scoreTyped){ d.score = avg == null ? "" : String(Math.round(avg / 5 * 100)); s.value = d.score; }
     autoStatus(d);
     const dt = box.querySelector("[data-date]"); if(dt && !dt.value) dt.value = d.date;
-    const tag = box.querySelector(".fms-tag"); if(tag){ tag.className = "fms-tag dirty"; tag.textContent = "● not saved"; }
+  }
+  if(!box) autoStatus(d);
+  const was = d.dirty; syncDirty(id);
+  if(box){
+    const tag = box.querySelector(".fms-tag"); if(tag){ tag.className = "fms-tag" + (d.dirty ? " dirty" : ""); if(d.dirty) tag.textContent = "● not saved"; }
+    const un = box.querySelector("[data-ms-undo]"); if(un) un.hidden = !d.dirty || !hasSaved(id);
     if(document.activeElement && box.contains(document.activeElement)) grow(document.activeElement);
   }
   const w = document.querySelector(`.fms-why[data-why="${CSS.escape(id)}"]`); if(w) w.innerHTML = whyHtml(id);
   const n = dirtyIds().length, btn = document.querySelector("[data-ms-save]");
-  if(btn){ btn.disabled = !n || MS.saving; btn.textContent = `💾 Save ${n} trainee${n === 1 ? "’s" : "s’"} scores`; }
+  if(btn){ btn.disabled = !n || MS.saving; btn.textContent = n ? `💾 Save ${n} trainee${n === 1 ? "’s" : "s’"} scores` : "✓ Saved"; }
+  // (the trainee picker's "● not saved" follows too)
+  if(was !== d.dirty){ const o = document.querySelector(`.fms-va option[value="${CSS.escape(id)}"]`); if(o) o.textContent = vaLabel(registered(MS.batch).find(x => x.id === id) || {id}, curAct()); }
 }
+// (a trainee in the picker: the saved result and score, and "● edited, not saved" beside it while changes wait for 💾 Save)
+function vaLabel(x, a){
+  const dd = MS.draft[MS.act + "|" + x.id], c = a ? cellOf(x.id, a.id) : {};
+  const res = window.ftResult ? ftResult(c) : c.status, saved = res && res !== "Not yet" ? ` · ${res}${tScore(c) != null ? " " + tScore(c) + "%" : ""}` : "";
+  const tag = dd && dd.dirty ? (saved ? saved + " · ● edited, not saved" : " · ● not saved") : saved || (a && autoOf(x.id, a.id) ? " · 🤖 auto-scored, to review" : "");
+  return (x.name || x.id) + tag;
+}
+const hasSaved = id => { const c = cellOf(id, MS.act); return !!(c.status || tScore(c) != null || c.rubric || c.comment); };
 /* 💾 SCORES TYPED BUT NOT SAVED YET are never lost: kept on this device as they are typed (every 2 s), put back on their
    sheets when Graders opens the same batch again (a refresh, a closed tab, a crash), and leaving the page with any unsaved asks
    first. A sheet saved, or its scores reset, is dropped from the kept copy. (Two trainees' MedLOR Recorded Demonstration
@@ -446,7 +490,9 @@ window.FTMockScores = {
   // (the Result of the trainee on screen: it follows the score, with no picker of its own)
   status(){ const d = valOf(MS.va); return d ? d.status : ""; },
   // ↻ the trainer asks for a Redo (or takes it back): the Result is Redo, off the scorecards, until it is graded again
-  redo(id){ const d = draftOf(id); d.redo = !d.redo; d.dirty = true; if(!d.date) d.date = today(); autoStatus(d); render(); },
+  redo(id){ const d = draftOf(id); d.redo = !d.redo; if(!d.date) d.date = today(); autoStatus(d); syncDirty(id); render(); },
+  // ↩ Undo changes: the sheet back to what is saved (the unsaved edits dropped)
+  undo(id){ if(!confirm("Put this scoresheet back to what is saved? The changes not saved are dropped.")) return; delete MS.draft[dkey(id)]; keepDrafts(); render(); },
   // one VA at a time: unsaved scores stay in their draft while another VA is shown, and 💾 Save saves every VA changed
   va(id){ MS.va = id; render(); },
   // ⤓ from the booking rule check (js/ft-calrules.js FTCalRules.fill): {criterion index: score}, never over a typed score
@@ -457,7 +503,7 @@ window.FTMockScores = {
     render(); return n; },
   // 🎧 ✓ Accept the automatic score: the trainee's draft, as filled in from it, becomes the trainer's to save (the Result
   // follows its score, as when the trainer scores it)
-  accept(id){ const d = draftOf(id); d.dirty = true; if(!d.date) d.date = today(); autoStatus(d); render(); },
+  accept(id){ const d = draftOf(id); d.accepted = true; d.dirty = true; if(!d.date) d.date = today(); autoStatus(d); render(); },
   // 🔁 Grade now: the Worker scores the trainee's submitted minutes again (an admin's force), and the sheet shows it
   async regrade(id){
     const m = /^transcription-([12])$/.exec(MS.act); if(!m) return;
@@ -472,9 +518,9 @@ window.FTMockScores = {
   // ⏱ ▶ Start (again from now), ⏹ Finish, ↺ clear; and the time limit picked (remembered for the activity on this device)
   timer(id, what){ const d = draftOf(id), t = d.timing = d.timing || {start:"", end:"", limit:defLimit(MS.act)};
     if(what === "start"){ t.start = new Date().toISOString(); t.end = ""; } else if(what === "stop"){ if(t.start && !t.end) t.end = new Date().toISOString(); } else { t.start = ""; t.end = ""; }
-    d.dirty = true; if(!d.date) d.date = today(); render(); },
+    syncDirty(id); render(); },
   limit(id, v){ const d = draftOf(id), n = Number(v) > 0 ? Number(v) : null; d.timing = Object.assign(d.timing || {start:"", end:""}, {limit:n});
-    try{ localStorage.setItem("fms-limit:" + MS.act, n ? String(n) : "0"); }catch(err){} if(d.timing.start) d.dirty = true; render(); },
+    try{ localStorage.setItem("fms-limit:" + MS.act, n ? String(n) : "0"); }catch(err){} render(); },
   step(n){ const all = registered(MS.batch), i = all.findIndex(r => r.id === MS.va), j = i + n; if(j >= 0 && j < all.length){ MS.va = all[j].id; render(); } },
   act(a){ MS.act = a; render(); },
   refresh(){ MS.loadedFor = ""; MS.simSynced = "";   // (↻ reads the simulators again too)
