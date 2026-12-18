@@ -317,7 +317,9 @@ function renderMockScores(){
   // (📘 the Demo Process Guides, read over the scoresheet: js/ft-demo-guides.js popup)
   // (📘 the Demo Process Guide, beside the scoresheet: js/ft-demo-guides.js side(); the button shows or hides it)
   const guideOn = !!(window.FTDemoGuides && FTDemoGuides.side && FTDemoGuides.sideOn());
-  const head = window.FTDemoGuides && FTDemoGuides.side ? `<div class="fms-guides"><button type="button" class="btn ${guideOn ? "btn-navy" : "btn-ghost"} btn-sm" onclick="FTDemoGuides.toggleSide()" title="${guideOn ? "Hide the guide beside the scoresheet" : "Show the steps of the demo beside the scoresheet"}">📘 Demo Process Guide${guideOn ? " ✓" : ""}</button></div>` : "";
+  // (⏱ the grading timer, once a trainee's sheet is drawn, on the same line as 📘, on its left)
+  let tbar = "";
+  const head = () => `<div class="fms-guides">${tbar}${window.FTDemoGuides && FTDemoGuides.side ? `<button type="button" class="btn ${guideOn ? "btn-navy" : "btn-ghost"} btn-sm" onclick="FTDemoGuides.toggleSide()" title="${guideOn ? "Hide the guide beside the scoresheet" : "Show the steps of the demo beside the scoresheet"}">📘 Demo Process Guide${guideOn ? " ✓" : ""}</button>` : ""}</div>`;
   // 📊 the activity picked (or found with 🔎), every trainee of the batch at once: the result, the score, the date and who graded
   // it, from what is saved (and ● for a sheet typed here and not saved yet); a name opens that trainee's scoresheet
   const allTbl = () => !a || MS.loadedFor !== sig ? "" : `<details class="card fms-all" ${MS.allOpen ? "open" : ""} ontoggle="FTMockScores.allOpen(this.open)">
@@ -329,7 +331,7 @@ function renderMockScores(){
           <td class="fms-r ${res === "Passed" ? "ok" : res === "Failed" ? "bad" : res === "Redo" ? "mid" : ""}">${e(res)}</td>
           <td>${sc != null ? e(sc) + "%" + src : au && au.pct != null ? `<small>🤖 ${e(au.pct)}% to review</small>` : "—"}</td><td>${e(c.date || "")}</td><td>${e(c.facilitator || c.simBy || "")}</td><td>${c.timing && c.timing.start && c.timing.end ? `<span title="${e(tClock(c.timing.start))} → ${e(tClock(c.timing.end))}">${e(hms(tSpent(c.timing)))}</span>` : ""}</td></tr>`; }).join("")}
       </tbody></table></details>`;
-  const sheet = inner => `<div class="card fss-admin fms">${head}${inner}</div>`;
+  const sheet = inner => `<div class="card fss-admin fms">${head()}${inner}</div>`;
   const wrap = inner => `${banner}${guideOn ? `<div class="fms-split">${sheet(inner)}${FTDemoGuides.side(a ? a.id : "")}</div>` : sheet(inner)}${allTbl()}`;
   if(!batches.length) return wrap(`<p class="fss-muted">No active batch: a batch shows here once its trainees are registered and approved.</p>`);
   if(!a) return wrap(`<p class="fss-muted">No Mock Call, Demo or Assessment in 🧑‍🏫 Trainer Inputs’ list of activities.</p>`);
@@ -350,13 +352,13 @@ function renderMockScores(){
   const crit = rb ? rb.criteria.map((k, i) => `<tr${k.retired ? " hidden" : ""}><td>${e(k.n)}${k.w && k.w !== 1 ? ` <em>×${e(k.w)}</em>` : ""}</td>
       <td><input type="number" min="0" max="5" step="0.5" value="${e(d.scores[i] == null ? "" : d.scores[i])}"${d.autoFrom && d.scores[i] == null ? ` placeholder="you" title="The automatic check doesn’t score this one: you do"` : ""} aria-label="${e(k.n)} score" oninput="FTMockScores.crit('${id}',${i},this.value)"></td>
       <td><textarea rows="1" placeholder="Remarks" aria-label="${e(k.n)} remarks" oninput="FTMockScores.fb('${id}',${i},this.value)">${e(d.feedback[i] || "")}</textarea></td></tr>`).join("") : "";
+  tbar = timeHtml(r.id, d);
   return wrap(`<div class="fms-sheet" data-va="${id}">
     ${simBar}${autoBar}
     ${rb && (rb.key === "calendar" || rb.key === "transcription") && typeof window.ftRubricAssist === "function" ? `<div class="fms-assist">${window.ftRubricAssist(r, a)}</div>` : ""}
     ${a.id === "intake-packet-demo" ? `<div class="ftis-mcase" data-trainee="${id}"></div>` : ""}
     ${isAssess(a) ? `<div class="fms-auto" data-ms-ref="${id}">Loading what ${e(r.name || "the trainee")} submitted…</div>` : ""}
     ${typeof window.ftMockLinks === "function" ? window.ftMockLinks(r, a) : ""}
-    ${timeHtml(r.id, d)}
     <table class="ftms-tbl fms-tbl"><thead><tr><th>${e((rb ? rb.title : a.title).toUpperCase())}</th><th>Score</th><th>Remarks</th></tr></thead><tbody>
       ${crit}
       ${rb ? `<tr class="ftms-avg"><td>WEIGHTED AVERAGE</td><td data-avg>${avgTxt(RUB().average(rb, d.scores))}</td><td></td></tr>` : ""}
@@ -841,7 +843,7 @@ window.FTBatchAdmin = {archive:archiveDialog};
 .fms-foot input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;} .fms-foot input[type=number]{width:90px;}
 .fms-foot .fms-fac{width:220px;max-width:100%;} .fms-foot .fms-cmt{flex:1 1 320px;} .fms-foot textarea{font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;min-height:56px;}
 .fms-note{margin:10px 0 0;}
-.fms-time{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 8px;padding:4px 10px;border:1px solid #DCE1EC;border-radius:999px;background:#F6F8FC;font-size:13px;color:#2E3450;}
+.fms-time{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;padding:4px 10px;border:1px solid #DCE1EC;border-radius:999px;background:#F6F8FC;font-size:13px;color:#2E3450;}
 .fms-time.run{border-color:#8FB3E8;background:#EEF4FD;} .fms-time-h{font-weight:800;color:#1E2340;} .fms-time b{font-variant-numeric:tabular-nums;color:#1E2340;}
 .fms-time-se{color:#5A6080;} .fms-time select{padding:2px 4px;border:1px solid #AEB6C6;border-radius:6px;font-size:12.5px;}
 .fms-time-left{font-weight:700;font-variant-numeric:tabular-nums;} .fms-time-left.warn{color:#9A5B00;} .fms-time-left.over{color:#B3261E;}
