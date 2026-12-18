@@ -22,11 +22,13 @@ const here = () => typeof state === "object" && state.view === "admin" && state.
 const redraw = () => { if(here() && typeof render === "function") render(); };
 const say = m => { if(typeof toast === "function") toast(m); };
 // the guides: each built-in one (its saved copy if a facilitator edited it, unless deleted), then the facilitators' own
+// (guides taken out of the list: a facilitator's saved copy of one doesn't come back as an "Other guide")
+const RETIRED = ["bills-records"];
 const guides = () => {
   const saved = G.v && Array.isArray(G.v.guides) ? G.v.guides : [], gone = new Set(G.v && Array.isArray(G.v.removed) ? G.v.removed : []);
   // (a saved copy that is only the original MedLOR document, as first saved, isn't an edit: the built-in one has more)
   const base = DEFAULTS.filter(d => !gone.has(d.id)).map(d => { const s = saved.find(x => x.id === d.id && x.html !== DEFAULT_HTML); return s ? Object.assign({}, d, s) : d; });
-  const list = base.concat(saved.filter(x => !DEFAULTS.some(d => d.id === x.id)).map(x => Object.assign({group: "Other guides"}, x)));
+  const list = base.concat(saved.filter(x => !DEFAULTS.some(d => d.id === x.id) && !RETIRED.includes(x.id)).map(x => Object.assign({group: "Other guides"}, x)));
   return list.length ? list : DEFAULTS;
 };
 // (the guide for a Graders activity: the one listing it, else one whose title shares its subject)

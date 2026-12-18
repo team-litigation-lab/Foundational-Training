@@ -31,7 +31,7 @@ const failures = []; const fail = m => failures.push(m);
       h1: (document.querySelector('#fdgDoc h1') || {}).textContent || '', steps: [...document.querySelectorAll('#fdgDoc h2')].filter(h => /^Step \d+/.test(h.textContent)).length,
       imgs: [...document.querySelectorAll('#fdgDoc img')].map(i => i.complete && i.naturalWidth > 0).filter(Boolean).length }));
     if (!v.tab) fail('no 📘 Demo Process Guides button in Admin Master Control');
-    if (JSON.stringify(v.opts) !== JSON.stringify(['intake-packet', 'lor', 'medlor', 'lv', 'bills-records', 'settlement'])) fail(`the dropdown doesn't list a guide per demo: ${JSON.stringify(v.opts)}`);
+    if (JSON.stringify(v.opts) !== JSON.stringify(['intake-packet', 'lor', 'medlor', 'lv', 'settlement'])) fail(`the dropdown doesn't list a guide per demo: ${JSON.stringify(v.opts)}`);
     if (v.groups.join('|') !== 'Intake Training|Insurance Training|Provider Training|Lien Training') fail(`the dropdown isn't grouped by module: ${v.groups}`);
     if (!/Saving the Intake Packet/.test(v.h1)) fail(`the first guide isn't the Intake Packet's: ${v.h1}`);
     await page.selectOption('.fdg-pick', 'medlor'); await page.waitForTimeout(400);
