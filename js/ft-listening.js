@@ -456,7 +456,9 @@ function adminLogs(r, s){
       ${fieldsOf(s).map(f => has(g[f[0]]) ? `<p><em>${e(f[1])}:</em> ${e(g[f[0]])}</p>` : "").join("")}</div>`; }).join("") || `<p class="fss-muted">Nothing logged in this set yet.</p>`}</div>`;
 }
 function adminHtml(){
-  if(!AD.rows || !X.data){ if(!AD.loading) loadAdmin(); loadSets(); return `<div class="card" style="padding:24px;">Loading…</div>`; }
+  // (each loaded only while it is missing: the roster loaded and the sets still coming must not read the roster again, which,
+  // with the roster cached and no trainee to read, re-rendered without end and froze the page)
+  if(!AD.rows || !X.data){ if(!AD.rows && !AD.loading) loadAdmin(); if(!X.data) loadSets(); return `<div class="card" style="padding:24px;">Loading…</div>`; }
   const batches = [...new Set(AD.rows.map(r => r.batch).filter(Boolean))].sort(), rows = AD.rows.filter(r => !AD.batch || r.batch === AD.batch);
   const s = setLive(AD.set), own = (X.data.sets || {})[AD.set] || {};
   return `<div class="card ln-admin"><div class="ff-bar"><div><h3>🎧 Call Listening</h3><p class="fss-muted">What each trainee heard on the Call Listening recordings, in their own words. The log is checked for completeness only — you read it. Change a set’s recordings below; trainees see it within two minutes.</p></div>
