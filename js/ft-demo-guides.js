@@ -239,6 +239,8 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo 
 .fdg-sw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #AEB6C6;cursor:pointer;padding:0;} .fdg-sw:hover{box-shadow:0 0 0 2px #1E2340;}
 .fdg-sw-any{position:relative;display:inline-grid;place-items:center;background:conic-gradient(#C62828,#DB8437,#F2C94C,#2E7D32,#1565C0,#6A1B9A,#C62828);color:#fff;font-weight:900;font-size:13px;text-shadow:0 0 2px #000;overflow:hidden;}
 .fdg-sw-any input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0;} .fdg-hint{margin:4px 0 0;font-size:13px;color:#5A6080;} .fdg-del{margin-left:6px;}
+/* full width: the 📘 page uses the whole screen (not the admin pages' 1880px column, not a 960px text column) */
+main:has(.card.fdg), main.ft-admin-main:has(.card.fdg){max-width:none;padding-left:10px;padding-right:10px;} .ft-admin-screen:has(.card.fdg){padding-left:10px;padding-right:10px;max-width:none;} .card.fdg{max-width:none;padding-left:14px!important;padding-right:14px!important;} .card.fdg .fdg-doc{max-width:none;}
 .fdg-doc{max-width:960px;margin:0 auto;font-size:16px;font-weight:400;line-height:1.6;color:#1B1E2E;background:#fff;border:1px solid #E1E5EE;border-radius:12px;padding:22px 28px;}
 .fdg-doc h1{font-size:26px;color:#1E2340;margin:0 0 10px;} .fdg-doc h2{font-size:20px;color:#343A5C;margin:26px 0 8px;padding-top:14px;border-top:1px solid #EEF0F5;}
 .fdg-doc h3{font-size:17px;color:#343A5C;margin:18px 0 6px;} .fdg-doc img{display:block;max-width:100%;height:auto;margin:10px 0;border:1px solid #D5DAE6;border-radius:8px;box-shadow:0 2px 10px rgba(20,24,50,.08);}
