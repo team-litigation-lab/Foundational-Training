@@ -1,4 +1,4 @@
-// ✓ Demo Process Guide editor (js/ft-demo-guides.js): 🎨 Font color — swatches (LSH navy, orange, red, green, blue…) and
+// ✓ Demo Process Guide page (js/ft-demo-guides.js) is full width, and its editor: 🎨 Font color — swatches (LSH navy, orange, red, green, blue…) and
 // a picker for any color color the selected text; 💾 Save keeps the color and it shows after a reload, and
 // nothing but a plain color survives (a pasted style, a url() or a script in a style is dropped).
 // Usage: NODE_PATH=…/node_modules node .github/scripts/guide-colors.cjs http://localhost:8787/
@@ -13,6 +13,9 @@ const failures = []; const fail = m => failures.push(m);
     await page.goto(BASE, { waitUntil: 'load' }); await page.waitForTimeout(1000);
     await page.evaluate(async () => { await sharedSet('settings:demoguides', null); });
     await page.evaluate(() => { state.isAdmin = true; state.adminPreview = false; state.adminTab = 'demoguides'; goto('admin'); }); await page.waitForTimeout(1500);
+    // (the 📘 page is full width: the guide spans the screen, not a 960px column)
+    const wide = await page.evaluate(() => Math.round(document.querySelector('.card.fdg .fdg-doc').getBoundingClientRect().width / window.innerWidth * 100));
+    if (wide < 90) fail(`the Demo Process Guide page isn't full width (${wide}% of the window)`);
     await page.selectOption('.fdg .fdg-pick', 'lv'); await page.waitForTimeout(300);
     await page.evaluate(() => FTDemoGuides.edit()); await page.waitForTimeout(300);
     const sw = await page.$$eval('.fdg-colors .fdg-sw[data-color]', b => b.map(x => x.title));
