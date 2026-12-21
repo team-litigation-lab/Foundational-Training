@@ -101,7 +101,9 @@ function html(){
   if(!isAdmin()) return `<div class="card" style="padding:24px;">🗣 The Debrief Roundtable is for facilitators only.</div>`;
   const list = LIST(); if(!list.length) return `<div class="card" style="padding:24px;">No debriefs found.</div>`;
   if(!D.cur){ const a = window.FTMockScores && FTMockScores.current ? FTMockScores.current() : ""; const m = list.find(x => x.acts.includes(a)); D.cur = (m || list[0]).id; }
-  fitSoon(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
+  // (fitted as soon as the page is drawn, before the screen shows it: a slide drawn at its full 16:9 height first put
+  // ‹ Previous / Next › off the screen until the timer came, and the page's own scaling, js/ft-screen-fit.js, measured that)
+  queueMicrotask(fit); fitSoon(); if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
   const d = cur(), S = slides(d); D.slide = Math.max(0, Math.min(S.length - 1, D.slide)); const s = S[D.slide];
   const grp = k => list.filter(x => x.kind === k).map(x => `<option value="${e(x.id)}" ${x.id === d.id ? "selected" : ""}>${e(x.title)} · ${e(x.day)}</option>`).join("");
   return `<div class="card fdb" style="padding:18px 22px;">
