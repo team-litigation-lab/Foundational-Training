@@ -72,7 +72,7 @@ function html(){
   const d = cur(), S = slides(d); D.slide = Math.max(0, Math.min(S.length - 1, D.slide)); const s = S[D.slide];
   const grp = k => list.filter(x => x.kind === k).map(x => `<option value="${e(x.id)}" ${x.id === d.id ? "selected" : ""}>${e(x.title)} · ${e(x.day)}</option>`).join("");
   return `<div class="card fdb" style="padding:18px 22px;">
-    <div class="fdb-head"><div><h3>🗣 Debrief Roundtable</h3><p class="fdb-about">After every mock call and demo: a roundtable using the LEAP approach, so the trainees realize why mastery of the role matters and what it takes. Present it from here.</p></div>
+    <div class="fdb-head"><div><h3>🗣 Debrief Roundtable</h3></div>
       <label class="fdb-pick">Activity <select aria-label="Debrief activity" onchange="FTDebrief.pick(this.value)"><optgroup label="📞 Mock Calls">${grp("Mock Call")}</optgroup><optgroup label="🖥 Demos">${grp("Demo")}</optgroup></select></label></div>
     <div class="fdb-stage" id="fdbStage"><div class="fdb-slide ${s.cls || ""}">${s.h ? `<h3 class="fdb-h">${s.h}</h3>` : ""}<div class="fdb-body">${s.body}</div>
       <span class="fdb-n">${D.slide + 1} / ${S.length}</span></div></div>
@@ -117,8 +117,8 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("debrief", "🗣 Debrief 
 (function(){ const s = document.createElement("style"); s.id = "ft-debrief"; s.textContent = `
 /* full width: the roundtable uses the whole screen, not the admin pages' 1880px column */
 main:has(.fdb), main.ft-admin-main:has(.fdb){max-width:none;padding-left:10px;padding-right:10px;} .ft-admin-screen:has(.fdb){padding-left:10px;padding-right:10px;max-width:none;} .card.fdb{max-width:none;padding-left:14px!important;padding-right:14px!important;}
-.fdb h3{margin:0 0 4px;color:#1E2340;} .fdb-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:12px;}
-.fdb-about{margin:0;font-size:16px;font-weight:600;color:#2E3450;max-width:720px;} .fdb-pick{display:flex;align-items:center;gap:8px;font-weight:700;color:#1E2340;}
+.fdb h3{margin:0 0 4px;color:#1E2340;} .fdb-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.fdb-pick{display:flex;align-items:center;gap:8px;font-weight:700;color:#1E2340;}
 .fdb-pick select{padding:7px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;font-weight:600;max-width:440px;}
 .fdb-stage{background:linear-gradient(135deg,#262B45,#343A5C);border-radius:16px;padding:14px;container-type:inline-size;}
 .fdb-stage:fullscreen{display:flex;align-items:center;justify-content:center;padding:3vw;} .fdb-stage:fullscreen .fdb-slide{width:min(1500px,94vw);max-height:94vh;overflow:auto;}
