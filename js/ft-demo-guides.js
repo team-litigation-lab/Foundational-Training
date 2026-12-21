@@ -38,6 +38,8 @@ function picker(cur, on, attrs){
   const groups = []; guides().forEach(g => { const k = g.group || "Other guides"; let x = groups.find(y => y.k === k); if(!x) groups.push(x = {k, l: []}); x.l.push(g); });
   return `<select class="fdg-pick" aria-label="Demo Process Guide" ${attrs || ""} onchange="${on}(this.value)">${groups.map(x => `<optgroup label="${e(x.k)}">${x.l.map(g => `<option value="${e(g.id)}" ${g.id === cur ? "selected" : ""}>📘 ${e(g.title)}</option>`).join("")}</optgroup>`).join("")}</select>`;
 }
+// (🎨 the font colors offered in the editor: LSH navy and orange first; ⌫ Format takes a color off again)
+const COLORS = [["#1B1E2E", "Black"], ["#1E2340", "LSH navy"], ["#DB8437", "LSH orange"], ["#C62828", "Red"], ["#2E7D32", "Green"], ["#1565C0", "Blue"], ["#6A1B9A", "Purple"], ["#5A6080", "Gray"]];
 const curGuide = () => guides().find(g => g.id === G.cur) || guides()[0];
 
 // (🧹 what a guide may hold: the formatting the editor makes — headings, paragraphs, lists, bold, links, tables and
@@ -45,18 +47,23 @@ const curGuide = () => guides().find(g => g.id === G.cur) || guides()[0];
 const OK_TAGS = new Set(["H1", "H2", "H3", "H4", "P", "BR", "HR", "UL", "OL", "LI", "B", "STRONG", "I", "EM", "U", "S", "A", "IMG", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD", "BLOCKQUOTE", "CODE", "PRE", "SPAN", "DIV", "SUB", "SUP", "MARK"]);
 const DROP = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "LINK", "META", "FORM", "INPUT", "BUTTON", "TEXTAREA", "SELECT", "SVG", "MATH", "TEMPLATE", "NOSCRIPT"]);
 const okUrl = (u, img) => { u = String(u || "").trim(); return /^(https?:|mailto:|\/(?!\/)|#)/i.test(u) || (img && /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(u)); };
+// (🎨 the one style a guide keeps: a text color on a <span>, a plain hex, rgb() or color name; anything else is dropped)
+const okColor = v => { v = String(v || "").trim(); return /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+\s*)?\)|[a-z]{3,20})$/i.test(v) && !/^(inherit|initial|unset|revert|currentcolor|transparent)$/i.test(v) ? v : ""; };
+const colorOnly = el => { const col = okColor(el.style && el.style.color); el.removeAttribute("style"); if(col) el.style.color = col; else if(!el.attributes.length) el.replaceWith(...el.childNodes); };
 function clean(html){
   const box = document.createElement("div"); box.innerHTML = String(html || "");
   const walk = n => { [...n.childNodes].forEach(c => {
     if(c.nodeType === 8){ c.remove(); return; }
     if(c.nodeType !== 1) return;
     if(DROP.has(c.tagName)){ c.remove(); return; }
+    if(c.tagName === "FONT"){ const sp = document.createElement("span"), col = okColor(c.getAttribute("color") || (c.style && c.style.color)); if(col) sp.style.color = col; sp.append(...c.childNodes); c.replaceWith(sp); walk(sp); colorOnly(sp); return; }
     walk(c);
     if(!OK_TAGS.has(c.tagName)){ c.replaceWith(...c.childNodes); return; }
     [...c.attributes].forEach(a => { const n_ = a.name.toLowerCase();
       const keep = (c.tagName === "A" && n_ === "href" && okUrl(a.value)) || (c.tagName === "IMG" && n_ === "src" && okUrl(a.value, true)) || (c.tagName === "IMG" && n_ === "alt")
         || (c.tagName === "OL" && n_ === "start" && /^\d{1,3}$/.test(a.value)) || ((c.tagName === "TD" || c.tagName === "TH") && /^(colspan|rowspan)$/.test(n_) && /^\d{1,2}$/.test(a.value));
-      if(!keep) c.removeAttribute(a.name); });
+      if(!keep && !(n_ === "style" && c.tagName === "SPAN")) c.removeAttribute(a.name); });
+    if(c.tagName === "SPAN") colorOnly(c);
     if(c.tagName === "A"){ c.setAttribute("target", "_blank"); c.setAttribute("rel", "noopener"); }
     if(c.tagName === "IMG" && !c.getAttribute("src")) c.remove(); }); };
   walk(box); return box.innerHTML;
@@ -85,8 +92,10 @@ function html(){
   const list = guides(), g = curGuide(); if(g && !G.cur) G.cur = g.id;
   const tabs = `<label class="fdg-pick-l">Guide ${picker(g.id, "FTDemoGuides.open", G.edit ? "disabled" : "")}</label>`;
   const tb = [["bold", "<b>B</b>", "Bold"], ["italic", "<i>I</i>", "Italic"], ["underline", "<u>U</u>", "Underline"], ["h2", "H2", "Step heading"], ["h3", "H3", "Sub-heading"], ["p", "¶", "Paragraph"],
-    ["insertOrderedList", "1.", "Numbered list"], ["insertUnorderedList", "•", "Bullet list"], ["link", "🔗", "Link"], ["img", "🖼 Image", "Insert a screenshot"], ["removeFormat", "⌫ Format", "Clear formatting"]]
-    .map(([c, l, t]) => `<button type="button" class="fdg-tb" title="${e(t)}" onmousedown="event.preventDefault()" onclick="FTDemoGuides.cmd('${c}')">${l}</button>`).join("");
+    ["insertOrderedList", "1.", "Numbered list"], ["insertUnorderedList", "•", "Bullet list"], ["link", "🔗", "Link"], ["img", "🖼 Image", "Insert a screenshot"], ["removeFormat", "⌫ Format", "Clear formatting (font colors too)"]]
+    .map(([c, l, t]) => `<button type="button" class="fdg-tb" title="${e(t)}" onmousedown="event.preventDefault()" onclick="FTDemoGuides.cmd('${c}')">${l}</button>`).join("")
+    + `<span class="fdg-colors" role="group" aria-label="Font color"><span class="fdg-colors-l">🎨 Font color</span>${COLORS.map(([c, n]) => `<button type="button" class="fdg-sw" style="background:${c}" title="${e(n)}" aria-label="Font color: ${e(n)}" data-color="${c}" onmousedown="event.preventDefault()" onclick="FTDemoGuides.color('${c}')"></button>`).join("")}
+      <label class="fdg-sw fdg-sw-any" title="Any color"><input type="color" value="#1E2340" aria-label="Pick any font color" onmousedown="FTDemoGuides.keepSel()" onchange="FTDemoGuides.color(this.value)">＋</label></span>`;
   const meta = G.v && G.v.at ? `Last saved ${e(new Date(G.v.at).toLocaleString("en-US", {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"}))}${G.v.by ? " by " + e(G.v.by) : ""}` : "The training team’s Smart Advocate Demo Process Guide";
   return `<div class="card fdg" style="padding:20px 24px;">
     <div class="fdg-head"><div><h3>📘 Demo Process Guides</h3>
@@ -140,6 +149,9 @@ window.FTDemoGuides = {
     if(c === "img"){ keep(); const f = document.getElementById("fdgImg"); if(f){ f.value = ""; f.click(); } return; }
     document.execCommand(c, false, null);
   },
+  // (🎨 colors the selected text; with nothing selected, what is typed next)
+  color(c){ const col = okColor(c); if(!col) return; restore(); try{ document.execCommand("styleWithCSS", false, true); }catch(err){} document.execCommand("foreColor", false, col); keep(); },
+  keepSel(){ keep(); },
   pickImg(inp){ insertImg(inp.files && inp.files[0]); },
   async save(){
     const d = document.getElementById("fdgDoc"), t = String((document.getElementById("fdgTitle") || {}).value || "").trim().slice(0, 120);
@@ -222,7 +234,11 @@ if(typeof window.ftAdminTab === "function") ftAdminTab("demoguides", "📘 Demo 
 .fdg-edit-bar{position:sticky;top:0;z-index:5;background:#fff;border:1px solid #E1E5EE;border-radius:10px;padding:10px 12px;margin-bottom:10px;box-shadow:0 2px 8px rgba(20,24,50,.06);}
 .fdg-edit-bar label{display:flex;gap:8px;align-items:center;font-weight:700;color:#1E2340;font-size:14px;} .fdg-edit-bar input{flex:1;padding:6px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;}
 .fdg-tbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;} .fdg-tb{min-width:34px;padding:5px 9px;border:1px solid #C9CFDD;background:#F6F8FC;border-radius:7px;font-size:14px;cursor:pointer;color:#1E2340;}
-.fdg-tb:hover{background:#E8ECF6;} .fdg-hint{margin:4px 0 0;font-size:13px;color:#5A6080;} .fdg-del{margin-left:6px;}
+.fdg-tb:hover{background:#E8ECF6;}
+.fdg-colors{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #C9CFDD;border-radius:7px;background:#F6F8FC;} .fdg-colors-l{font-size:13px;font-weight:700;color:#2E3450;margin-right:2px;}
+.fdg-sw{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #AEB6C6;cursor:pointer;padding:0;} .fdg-sw:hover{box-shadow:0 0 0 2px #1E2340;}
+.fdg-sw-any{position:relative;display:inline-grid;place-items:center;background:conic-gradient(#C62828,#DB8437,#F2C94C,#2E7D32,#1565C0,#6A1B9A,#C62828);color:#fff;font-weight:900;font-size:13px;text-shadow:0 0 2px #000;overflow:hidden;}
+.fdg-sw-any input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0;} .fdg-hint{margin:4px 0 0;font-size:13px;color:#5A6080;} .fdg-del{margin-left:6px;}
 .fdg-doc{max-width:960px;margin:0 auto;font-size:16px;font-weight:400;line-height:1.6;color:#1B1E2E;background:#fff;border:1px solid #E1E5EE;border-radius:12px;padding:22px 28px;}
 .fdg-doc h1{font-size:26px;color:#1E2340;margin:0 0 10px;} .fdg-doc h2{font-size:20px;color:#343A5C;margin:26px 0 8px;padding-top:14px;border-top:1px solid #EEF0F5;}
 .fdg-doc h3{font-size:17px;color:#343A5C;margin:18px 0 6px;} .fdg-doc img{display:block;max-width:100%;height:auto;margin:10px 0;border:1px solid #D5DAE6;border-radius:8px;box-shadow:0 2px 10px rgba(20,24,50,.08);}
