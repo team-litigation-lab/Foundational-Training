@@ -115,6 +115,8 @@ document.addEventListener("keydown", ev => {
 });
 if(typeof window.ftAdminTab === "function") ftAdminTab("debrief", "🗣 Debrief Roundtable", html);
 (function(){ const s = document.createElement("style"); s.id = "ft-debrief"; s.textContent = `
+/* full width: the roundtable uses the whole screen, not the admin pages' 1880px column */
+main:has(.fdb), main.ft-admin-main:has(.fdb){max-width:none;padding-left:10px;padding-right:10px;} .ft-admin-screen:has(.fdb){padding-left:10px;padding-right:10px;max-width:none;} .card.fdb{max-width:none;padding-left:14px!important;padding-right:14px!important;}
 .fdb h3{margin:0 0 4px;color:#1E2340;} .fdb-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-end;margin-bottom:12px;}
 .fdb-about{margin:0;font-size:16px;font-weight:600;color:#2E3450;max-width:720px;} .fdb-pick{display:flex;align-items:center;gap:8px;font-weight:700;color:#1E2340;}
 .fdb-pick select{padding:7px 10px;border:1.5px solid #AEB6C6;border-radius:8px;font-size:15px;font-weight:600;max-width:440px;}

@@ -30,6 +30,9 @@ const failures = []; const fail = m => failures.push(m);
     const sel = await page.$eval('.fdb-pick select', s => ({ v: s.value, groups: [...s.querySelectorAll('optgroup')].map(g => g.label + ':' + g.children.length) }));
     if (sel.v !== 'lv') fail(`it doesn't open on the activity open in Graders (LV demo): ${sel.v}`);
     if (sel.groups.length !== 2 || !/Mock Calls:3/.test(sel.groups[0]) || !/Demos:5/.test(sel.groups[1])) fail(`activities aren't grouped as mock calls and demos: ${JSON.stringify(sel.groups)}`);
+    // full width: the roundtable spans the screen (not the admin pages' 1880px column)
+    const wide = await page.evaluate(() => Math.round(document.querySelector('.fdb').getBoundingClientRect().width / window.innerWidth * 100));
+    if (wide < 95) fail(`the Debrief Roundtable isn't full width (${wide}% of the window)`);
     // 9 slides: LEAP steps, the competencies, the Q&A
     const all = await page.evaluate(() => FTDebrief.slides(window.FT_DEBRIEFS.find(d => d.id === 'lv')).map(s => s.h || ''));
     if (all.length !== 9) fail(`expected 9 slides, got ${all.length}`);
@@ -65,5 +68,5 @@ const failures = []; const fail = m => failures.push(m);
   } catch (e) { fail('crashed: ' + e.message); }
   await browser.close();
   if (failures.length) { console.log('✗ Debrief Roundtable\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ Debrief Roundtable: 8 debriefs in slides, LEAP, competencies, Q&A, opens on the graded activity, admin only');
+  console.log('✓ Debrief Roundtable: 8 debriefs in slides, LEAP, competencies, Q&A, opens on the graded activity, admin only, full width');
 })();
