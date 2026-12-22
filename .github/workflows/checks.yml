@@ -123,6 +123,8 @@ jobs:
         run: node .github/scripts/kc-once.cjs
       - name: Process Questions as a group (a facilitator sets the groups; a member writes only their group's one sheet; graded once, the grade every member's own)
         run: node .github/scripts/pq-groups.cjs
+      - name: A trainer's rewording of a Process Question reaches the trainees (they read it; only a trainer writes it)
+        run: node .github/scripts/processq-overrides.cjs
       - name: Trainee questions (each Monitoring Sheet question logged once for the trainers; the half-hourly scan; status and notes kept; trainees kept out)
         run: node .github/scripts/trainee-questions.cjs
       - name: The six Drive links are the trainee's own, named by their rules (the template, another batch's or trainee's, the same file twice are caught)

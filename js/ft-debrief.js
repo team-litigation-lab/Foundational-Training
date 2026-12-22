@@ -92,9 +92,11 @@ function fit(){
   let lo = 0.4, hi = 1; for(let i = 0; i < 7; i++){ const m = (lo + hi) / 2; if(fits(m)) lo = m; else hi = m; }
   f.style.zoom = String(lo);
 }
-let fitT = 0; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fit, 30); };
+let fitT = 0; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(() => { fitT = 0; fit(); }, 30); };
 window.addEventListener("resize", fitSoon);
 document.addEventListener("fullscreenchange", fitSoon);
+// (a font the slide starts loading after it is drawn changes its height: fitted again once it has loaded)
+if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitSoon);
 document.addEventListener("toggle", ev => { if(ev.target && ev.target.closest && ev.target.closest(".fdb-slide")) fitSoon(); }, true);
 
 function html(){
@@ -124,6 +126,9 @@ function html(){
 window.FTDebrief = {
   pick(id){ D.cur = id; D.slide = 0; redraw(); },
   go(n){ D.slide += n; redraw(); },
+  // (true while the slide is still being fitted: a fit waiting on its timer, or the page's fonts still loading, after which
+  // it is fitted again. The browser test waits for it to be false before it measures a slide)
+  fitting(){ return !!fitT || !!(document.fonts && document.fonts.status === "loading"); },
   to(i){ D.slide = i; redraw(); },
   notes(){ D.notes = !D.notes; redraw(); },
   answer(i){ const k = cur().id + ":" + i; D.shown[k] = !D.shown[k]; redraw(); },
