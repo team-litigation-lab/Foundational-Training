@@ -421,7 +421,8 @@ async function fillFromPortal(quiet){
             // (an item renamed since the column was made — ✍️ a Knowledge Check, now named by its breakout's topics — by its old name)
             || graded.find(x => String(x.alt || "").toLowerCase() === w || String(x.alt || "").toLowerCase().includes(w));
           pct = it ? gp(it) : null; mark5 = it && typeof it.mark5 === "number" ? it.mark5 : null;
-          if(it) whyIt = `${it.name}: ${gp(it)}%${it.note ? " (" + it.note + ")" : ""}${it.at ? ", " + String(it.at).slice(0, 10) : ""}`;
+          // (📅 the Attorney Calendar Management Activity: all or nothing per item, its items right out of 19 — ftTrainerItems' of19)
+          if(it) whyIt = `${it.name}: ${it.of19 != null ? `${it.of19}/19 = ${fmt(mark5 != null ? mark5 : it.of19 / 19 * 5)}/5 (${gp(it)}%)` : gp(it) + "%"}${it.note ? " (" + it.note + ")" : ""}${it.at ? ", " + String(it.at).slice(0, 10) : ""}`;
         }
         if(pct == null){ clear(row, c, cur); return; }
         const max = num(c.max) || 5;

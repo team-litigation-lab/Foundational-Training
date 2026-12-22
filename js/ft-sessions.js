@@ -950,7 +950,7 @@ window.ftTrainerItems = ctx => {
     // (📅 the Attorney Calendaring Activity, scored all or nothing per item out of 19: its whole % — 47 for 9/19 — read back as the
     // items right, so its mark out of 5 is n/19 × 5 (2.37), not the whole % × 5 (2.35); a % no n/19 rounds to stays as it is)
     const cal = !avg && t != null && a.id === "atty-calendar-activity" ? of19(t) : null;
-    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : cal ? cal.of5 : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (cal ? ` · ${cal.n}/19 items right (${cal.of5.toFixed(2)}/5)` : "") + (r.date ? " · " + r.date : "")}; });
+    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : cal ? cal.of5 : null, of19:cal ? cal.n : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (cal ? ` · ${cal.n}/19 items right (${cal.of5.toFixed(2)}/5)` : "") + (r.date ? " · " + r.date : "")}; });
 };
 
 (function(){ const s = document.createElement("style"); s.id = "ft-sessions"; s.textContent = `
