@@ -109,6 +109,15 @@ window.LSH_PROGRAM = {
         const kr = ((((ctx.rec["process:"] || {}).kc) || {})[d.id]) || null;
         const sc0 = p.trainerScore != null && "gradedScore" in p ? p.gradedScore : p.score, sc = typeof sc0 === "number" ? sc0 : kr && kr.attempts && typeof kr.best === "number" ? kr.best : sc0;
         if(typeof sc !== "number") return {name:nm, alt, ref:"kc:" + d.id, pct:null, note:"Not taken yet"};
+        // (🗣 a breakout's Process Questions — or Day 3's Classroom Discussion's — as correct answers over items, an answer graded
+        // 7/10 or more correct, as 📋 Batch Sheet shows them: the share correct is the score)
+        if(pq && pq.day && kr && kr.last && Array.isArray(kr.last.items)){
+          const qs = window.ftKcQuestions(d.id), sets = [...new Set(qs.map(x => x.set))], rs = sets.length > 1 ? sets.find(st => st.open) : null;
+          const own = qs.filter(x => x.set !== rs), ids = new Set(own.map(x => x.set.id + "|" + x.i));
+          const graded = kr.last.items.filter(y => y && typeof y.score === "number" && ids.has(y.sid + "|" + y.i));
+          if(graded.length && own.length){ const right = graded.filter(y => Number(y.score) >= 7).length, v = Math.round(100 * right / own.length);
+            return {name:nm, alt, ref:"kc:" + d.id, pct:v, note:`${right}/${own.length} correct (graded 7/10 or more) · ${plural(p.kcAttempts || kr.attempts || 1, "attempt")}`, why:(rv && rv.comment) || ""}; }
+        }
         return {name:nm, alt, ref:"kc:" + d.id, pct:sc, note:`${sc >= 70 ? "Passed" : "Not yet · 70% passes"} · ${plural(p.kcAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""};
       }).flatMap((it, k, arr) => {
         // 📖 a lesson's Reading Task (Day 1's PI Overview), scored on its own (js/ft-process.js): its own line after the lesson's
