@@ -508,15 +508,18 @@ function kdOneHtml(p, single){
       ${rep ? `<pre class="bs-kd-rep">✍️ ${e(rep)}</pre>` : ""}
       ${rows.filter(r => !bo(r.k)).map(kcRow).join("")}
       ${kdAssess(p)}
-      ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k)}), g: r.g})).join("") : ""; })()}</div>`; };
+      ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k), bo: true}), g: r.g})).join("") : ""; })()}</div>`; };
   // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
   // (and Day 3's Reception Process Questions — its classroom discussions, no breakout — in the same list, on its day, so the
   // list doesn't jump from Day 2 to Intake)
   const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
   const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} ${q.breakout ? "Breakout Session" : "Classroom Discussion"}: ${q.topics.join(" · ")}`; };
   const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
+        // (🗣 a Breakout Session's Process Questions read as correct answers over items: an answer graded 7/10 or more is correct)
+        const right = sc.filter(it => Number(it.score) >= 7).length, nOf = k.bo && sc.length ? `${right}/${its.length}` : null;
+        const nTip = nOf ? ` title="${right} of ${its.length} answers correct (graded 7/10 or more)"` : "";
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
-        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill" title="Not scored or counted">📎${g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(g.pct)}">${g.pct != null ? g.pct + "%" : e(g.how)}</span>
+        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill"${nTip || ` title="Not scored or counted"`}>📎${nOf ? " " + nOf : g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(nOf ? 100 * right / its.length : g.pct)}"${nTip}>${nOf || (g.pct != null ? g.pct + "%" : e(g.how))}</span>
             ${g.pct != null ? `<small>${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}`}</summary>
           ${last && last.summary ? `<div class="bs-ctx bs-why"><b>🧾 Graded${last.at ? " " + e(when(last.at)) : ""}</b><p>${e(last.summary)}</p></div>` : ""}
           ${rv.comment ? `<div class="bs-ctx bs-best"><b>🧑‍🏫 Trainer’s overall comment</b><p>${e(rv.comment)}</p></div>` : ""}

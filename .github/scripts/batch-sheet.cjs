@@ -385,6 +385,11 @@ const failures = []; const fail = m => failures.push(m);
         || !/Auto Liability Insurance – Assessment/.test(kd) || !/The policy limit/.test(kd) || !/✓ 1 pt\s*Right: the policy limit/.test(kd) || !/✗ 0 pts\s*Nevada requires 25\/50\/20/.test(kd)
         || !/Clear on the intake steps/.test(kd) || !/Answer 1 from Ada|Answer \d+ from Ada/.test(kd) || !/Process Questions Responses/.test(kd) || (qs[1] && !/💬\s*Missed the conflict check/.test(kd)))
         fail(`✍️ Knowledge Checks in detail doesn't break the grading down: ${kd.slice(0, 600)}`);
+      // (🗣 a Breakout Session's Process Questions read as correct answers over items, an answer graded 7/10 or more correct: Ada's 9 and 5 → 1/N)
+      { const bo = await page.evaluate(() => { const h = document.querySelector('#bs-scorecard .bs-kd-sub-bo'); if (!h) return null; const out = []; let x = h.nextElementSibling;
+          while (x && x.matches('details.bs-kd')) { const p = x.querySelector('.bs-kd-pill'); out.push({ t: x.querySelector('summary b').textContent, pill: p ? p.textContent.trim() : '' }); x = x.nextElementSibling; } return out; });
+        const first = bo && bo.find(r => /Day 1\b/.test(r.t));
+        if (!first || !/^📎?\s*1\/\d+$/.test(first.pill)) fail(`the Day 1 Breakout Session's Process Questions don't read correct/items (1/N): ${JSON.stringify(bo)}`); }
       // (no Breakout Session worksheet among the 📄 Assessments: off the training; a row with nothing in it says so when opened)
       if (/Breakout Session Worksheet/.test(kd)) fail('a Breakout Session worksheet is still among the Assessments');
       { const empty = await page.evaluate(async () => { const ds = [...document.querySelectorAll('#bs-scorecard details.bs-kd')];
