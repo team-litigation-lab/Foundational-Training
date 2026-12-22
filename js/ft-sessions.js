@@ -157,11 +157,17 @@ const S = {id:null, data:null, loading:null, saving:null, review:null, rvAt:0, c
 function load(force){
   if(!isTrainee() || S.loading) return S.loading;
   if(!force && S.id === state.traineeId) return null;
+  // (🛡 sharedGetMany answers null when the server can't: a null is checked with a strict read, which throws then, so a failed read
+  // keeps the runs read before (or none, read again in a few seconds) instead of an empty record the next start or answer saves
+  // over every run already handed in)
+  if(!force && S.id !== state.traineeId && Date.now() - (S.failAt || 0) < 8000) return null;
   const id = state.traineeId;
-  S.loading = sharedGetMany(["sessions:" + id, "labreview:" + id, "settings:trainer-acts"]).then(v => {
+  S.loading = sharedGetMany(["sessions:" + id, "labreview:" + id, "settings:trainer-acts"]).then(async v => {
+    if(!v[0]) v[0] = await sharedGetStrict("sessions:" + id);
     S.id = id; S.data = v[0] && typeof v[0] === "object" ? v[0] : {v:1, runs:{}}; if(!S.data.runs) S.data.runs = {};
     S.review = v[1] && typeof v[1] === "object" ? v[1] : {}; S.rvAt = Date.now(); T.acts = (v[2] && v[2].acts) || null;
-  }).catch(() => {}).then(() => { S.loading = null; if(["simulators", "session", "firm"].includes(state.view)) render(); });
+  }).catch(() => { S.failAt = Date.now(); if(S.id !== id) setTimeout(() => { if(["simulators", "session", "firm"].includes(state.view)) render(); }, 8500); })
+    .then(() => { S.loading = null; if(["simulators", "session", "firm"].includes(state.view)) render(); });
   return S.loading;
 }
 window.addEventListener("focus", () => { if(isTrainee() && S.id && Date.now() - S.rvAt > 120000 && ["simulators", "session"].includes(state.view)) load(true); });

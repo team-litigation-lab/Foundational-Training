@@ -7,7 +7,8 @@
 //   (js/ft-transcribe.js): its minutes aren't shown blank, to be saved over the ones already written; and for the 🎧 Call
 //   Listening log (js/ft-listening.js): a recording's log saved after a failed read doesn't drop every other log; and for the
 //   📄 assessments answered on the platform (js/ft-assess.js): the form waits for the answers, so one typed can't be saved over
-//   the other assessments' answers.
+//   the other assessments' answers; and for the 🟢 Practice Sessions (js/ft-sessions.js): a session started after a failed read
+//   doesn't write over the runs already saved.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -112,7 +113,19 @@ const failures = []; const fail = m => failures.push(m);
   await page.waitForTimeout(9000); await drawA(); await page.waitForTimeout(2000); await drawA();
   if (!(await page.$(aSel))) fail('the assessment didn\'t load once the server answered');
 
+  // 🟢 Practice Sessions: a run already handed in, and the read fails as the trainee opens a session
+  await put('sessions:' + id, { v: 1, runs: { 'calendaring|-': { answers: { notes: 'KEEP-RUN: booked for Tuesday' }, attempts: 1, startedAt: '2025-02-04T10:00:00Z', submittedAt: '2025-02-04T10:40:00Z' } } });
+  const hitS = route => (route.request().postData() || '').includes('sessions:' + id);
+  const downS = route => hitS(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downS); await page.route('**/api/storage/get', downS);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.evaluate(() => FTSessions.open('intake')); await page.waitForTimeout(2000);
+  await page.evaluate(() => FTSessions.start('intake')); await page.waitForTimeout(1500);
+  await page.unroute('**/api/storage/get-many', downS); await page.unroute('**/api/storage/get', downS);
+  const ses = JSON.stringify(await get('sessions:' + id) || {});
+  if (!ses.includes('KEEP-RUN')) fail('a Practice Session started after a failed read wrote over the runs already saved: ' + ses.slice(0, 200));
+
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets, the transcription, the listening log or the assessments writes nothing over them');
+  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets, the transcription, the listening log, the assessments or the Practice Sessions writes nothing over them');
 })().catch(e => { console.log('✗ threw: ' + (e && e.stack || e)); process.exit(1); });
