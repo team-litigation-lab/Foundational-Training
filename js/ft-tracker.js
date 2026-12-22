@@ -80,7 +80,7 @@ function queueSave(data){
   data = data || FTT.data; if(!data) return;
   data.updatedAt = new Date().toISOString();
   clearTimeout(FTT.saveTimer); FTT.saving = true; paintSave();
-  FTT.saveTimer = setTimeout(async ()=>{
+  FTT.saveTimer = ftSaveLater(async ()=>{
     const ok = await sharedSet("tracker:"+FTT.id, data);
     FTT.saving = false; FTT.savedAt = ok ? new Date() : null; paintSave(ok);
   }, 1200);

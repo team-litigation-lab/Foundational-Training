@@ -61,7 +61,7 @@ function save(){
   if(!saves()) return;
   T.rec.updatedAt = new Date().toISOString();
   clearTimeout(T.saving); paintSave("Saving…");
-  T.saving = setTimeout(async () => { const ok = await sharedSet("transcribe:" + T.id, T.rec); T.savedOk = ok !== false; paintSave(T.savedOk ? "All changes saved" : "⚠ Not saved. Check your connection."); }, 900);
+  T.saving = ftSaveLater(async () => { const ok = await sharedSet("transcribe:" + T.id, T.rec); T.savedOk = ok !== false; paintSave(T.savedOk ? "All changes saved" : "⚠ Not saved. Check your connection."); }, 900);
 }
 function paintSave(t){ const el = document.getElementById("trSave"); if(el) el.textContent = saves() ? t : "Test copy — nothing here is saved."; }
 

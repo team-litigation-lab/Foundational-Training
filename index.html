@@ -5000,7 +5000,7 @@ function scheduleCloudSave(){
   if(!state.traineeId || state.cloudRestoring || state.isAdmin && !state.traineeId) return;
   clearTimeout(cloudSaveTimer);
   setSaveStatus("saving");
-  cloudSaveTimer = setTimeout(()=>{ cloudSaveNow(); }, 4000);
+  cloudSaveTimer = ftSaveLater(()=>{ cloudSaveNow(); }, 4000);
 }
 async function cloudSaveNow(){
   clearTimeout(cloudSaveTimer); cloudSaveTimer = null;
@@ -5070,8 +5070,32 @@ function saveStatusText(){
   const t = state.lastCloudSave ? new Date(state.lastCloudSave).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
   return t ? `☁ Progress saved to your account · ${t}` : "☁ Progress saves to your account automatically";
 }
-window.addEventListener("beforeunload", ()=>{ if(cloudSaveTimer){ cloudSaveNow(); } });
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && cloudSaveTimer) cloudSaveNow(); });
+/* 💾 a change made just before the tab closes isn't lost: every save that waits a moment for the typing to stop (the Process
+   Questions, the Tracker, the Monitoring Sheet, the Calendar, the notes, the Practice Lab drafts …) is started with
+   ftSaveLater, a setTimeout that is remembered; when the page is hidden or closed (visibilitychange → hidden, pagehide), the
+   ones still waiting run at once, and while the page is leaving (window.ftLeaving) authFetch sends its requests with
+   keepalive, so the browser finishes them after the page is gone. A save a module calls off (clearTimeout) is forgotten. */
+const FT_PENDING_SAVES = new Map();
+function ftSaveLater(fn, ms){
+  const id = setTimeout(()=>{ FT_PENDING_SAVES.delete(id); fn(); }, ms);
+  FT_PENDING_SAVES.set(id, fn); return id;
+}
+{ const clear = window.clearTimeout.bind(window);
+  window.clearTimeout = (id)=>{ FT_PENDING_SAVES.delete(id); return clear(id); };
+  // (a save that runs may queue the next one — a Lab draft saved here starts the account's save — so it runs until none wait)
+  window.ftFlushSaves = function(){
+    window.ftLeaving = true;
+    for(let round = 0; FT_PENDING_SAVES.size && round < 5; round++){
+      for(const [id, fn] of [...FT_PENDING_SAVES]){ FT_PENDING_SAVES.delete(id); clear(id); try{ fn(); }catch(e){ console.warn("save on leaving failed", e); } }
+    }
+  };
+}
+window.ftSaveLater = ftSaveLater;
+// (the account's own save, cloudSaveTimer, is one of them: scheduleCloudSave)
+window.addEventListener("beforeunload", ()=>ftFlushSaves());
+window.addEventListener("pagehide", ()=>ftFlushSaves());
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") ftFlushSaves(); else window.ftLeaving = false; });
+window.addEventListener("pageshow", ()=>{ window.ftLeaving = false; });
 
 /* ============================================================
    SECURE MODE — every storage/AI request carries a signed session
@@ -5140,7 +5164,9 @@ async function reauthTrainee(){
   try{ const j = await traineeAuth(state.traineeName, state.traineeBatch, state.traineeId); return !!(j && j.token); }catch(e){ return false; }
 }
 async function authFetch(url, payload){
-  const doFetch = ()=>fetch(url, {method:"POST", headers:authHeaders(), body: JSON.stringify(payload)});
+  // (while the page is leaving, a request small enough for the browser's keepalive allowance (64 KB) outlives the page: ftFlushSaves)
+  const body = JSON.stringify(payload), keepalive = !!window.ftLeaving && new Blob([body]).size < 60000;
+  const doFetch = ()=>fetch(url, {method:"POST", headers:authHeaders(), body, keepalive});
   let res = await doFetch();
   if(res.status===401 && !state.isAdmin && await reauthTrainee()) res = await doFetch();
   if(res.status===401 && state.isAdmin && await adminTokenDead()){ signOutWhy("the server refused the admin sign-in (" + url + ")"); setAdminToken(""); state.isAdmin = false; toast("Your admin session expired — click 🛡 Admin and sign in again."); }
@@ -5243,6 +5269,9 @@ async function sharedSetNow(key,val){
   // actual shared ledger the Admin dashboard and other trainees/devices
   // read from. window.storage (when present, e.g. previewing in Claude.ai)
   // is a separate store and must never be treated as a substitute for it.
+  // (a trainee's save sent as the page closes is also kept to send again, until the server confirms it: a request the browser
+  //  drops with the page — too big for keepalive — reaches the server on the next visit, resendUnsent)
+  if(window.ftLeaving && state.traineeId && !state.isAdmin) keepUnsent(key, val, at);
   try{
     const value = JSON.stringify(val), guarded = GUARDED_KEY.test(key) && SHARED_BASE.has(key);
     const response = await authFetch("/api/storage/set", guarded ? { key, value, base: SHARED_BASE.get(key) } : { key, value });
@@ -7605,7 +7634,7 @@ function captureLabField(el){
   bucket[k] = (el.type==="checkbox" || el.type==="radio") ? {c:el.checked} : el.value;
   setLabSaveStatus("Saving…");
   clearTimeout(labSaveTimer);
-  labSaveTimer = setTimeout(()=>{ storeSet("lab-drafts", state.labDrafts); setLabSaveStatus("💾 All changes saved"); }, 700);
+  labSaveTimer = ftSaveLater(()=>{ storeSet("lab-drafts", state.labDrafts); setLabSaveStatus("💾 All changes saved"); }, 700);
 }
 function setLabSaveStatus(t){ const el = document.getElementById("labSaveStatus"); if(el) el.textContent = t; }
 function restoreLabFields(root){
@@ -12082,7 +12111,7 @@ function onNoteChange(id, field, value){
   const savedEl = document.getElementById(`saved_${id}`);
   if(savedEl) savedEl.textContent = "Saving…";
   clearTimeout(noteDebounceTimers[id]);
-  noteDebounceTimers[id] = setTimeout(async ()=>{
+  noteDebounceTimers[id] = ftSaveLater(async ()=>{
     n.updatedAt = new Date().toISOString();
     const ok = await storeSet("notes", state.notes);
     const el = document.getElementById(`saved_${id}`);

@@ -240,7 +240,7 @@ root.FTAssess = {
     A.rec = A.rec || {v: 1, docs: {}}; A.rec.docs = A.rec.docs || {};
     const d = A.rec.docs[doc] = A.rec.docs[doc] || {answers: {}};
     d.answers[id] = String(v).slice(0, 4000); d.updatedAt = new Date().toISOString();
-    clearTimeout(A.t); A.t = setTimeout(() => { sharedSet(mineKey(), A.rec); }, 800);
+    clearTimeout(A.t); A.t = ftSaveLater(() => { sharedSet(mineKey(), A.rec); }, 800);
   },
   async submit(doc){
     if(!FORMS[doc] || A.sending) return;
