@@ -734,12 +734,30 @@ async function traineeWrite(env, tok, key, value) {
     const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
     // (a count is a whole number from 1: a stored record of any other shape still counts as taken, and none is accepted)
     const n = (r) => { const v = r && r.attempts; return typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : 0; };
+    // 🔒 a new attempt's score is the Worker's sum of its graded answers, not the figure the page sent: last.items (each answer's
+    // 0–10, as js/ft-process.js kcResult keeps them) must each name an answer this record holds, not blank, and no answer twice;
+    // last.pct is worked out again from them, best is the higher of it and the attempt before. An attempt without them isn't kept.
+    const sets = obj(incoming.sets);
+    const graded = (v, w) => {
+      const last = obj(v.last), items = Array.isArray(last.items) ? last.items : null;
+      if (!items || !items.length || items.length > 60) return null;
+      const seen = new Set(), clean = [];
+      for (const it of items) {
+        const x = obj(it), sid = String(x.sid || ""), i = typeof x.i === "number" ? x.i : -1, a = (Array.isArray(obj(sets[sid]).answers) ? sets[sid].answers : [])[i];
+        if (!sid || !Number.isInteger(i) || i < 0 || seen.has(sid + "|" + i) || typeof a !== "string" || !a.trim()) return null;
+        seen.add(sid + "|" + i);
+        clean.push(Object.assign({}, x, { score: Math.max(0, Math.min(10, Math.round(Number(x.score) || 0))) }));
+      }
+      const pct = Math.round(clean.reduce((a, x) => a + x.score, 0) / (10 * clean.length) * 100);
+      const before = w && typeof w.best === "number" && isFinite(w.best) ? Math.max(0, Math.min(100, w.best)) : null;
+      return Object.assign({}, v, { best: before == null ? pct : Math.max(before, pct), last: Object.assign({}, last, { pct, items: clean }) });
+    };
     for (const slot of ["kc", "kcRead"]) {
       const was = obj(existing && existing[slot]), now = obj(incoming[slot]), out = {};
       for (const l of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const w = was[l], v = now[l];
-        if (w) out[l] = v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) ? v : w;   // a new attempt, if one is left
-        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) out[l] = v;   // the first attempt
+        if (w) out[l] = (v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) && graded(v, w)) || w;   // a new attempt, if one is left
+        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) { const g = graded(v, null); if (g) out[l] = g; }   // the first attempt
       }
       if (Object.keys(out).length || slot in incoming || (existing && slot in existing)) incoming[slot] = out;
     }
@@ -3136,6 +3154,26 @@ async function docFromR2(env, request, path) {
   }
 }
 
+// 🔒 Is this a trainer-only path (a /trainer/ folder anywhere in it)? Read from the path as the asset server would find the
+// file — percent-decoded (more than once: %252F), "\\" as "/", runs of "/" as one, "." and ".." resolved, each folder name
+// without trailing dots or spaces, any case — so "/%74rainer/", "//trainer/", "/Trainer/", "/trainer./", "/trainer%2Fx" or
+// "/ft/../trainer/" can't reach the facilitator's notes signed out.
+function trainerOnlyPath(path) {
+  let p = String(path || "");
+  for (let i = 0; i < 4; i++) {
+    let d; try { d = decodeURIComponent(p); } catch (e) { break; }   // (a "%" that is just a "%": as far as it decodes)
+    if (d === p) break; p = d;
+  }
+  const out = [];
+  for (const raw of p.replace(/\\/g, "/").split("/")) {
+    const seg = raw.replace(/[.\s]+$/, "").toLowerCase();
+    if (raw === "." || raw === "" || (seg === "" && /^\.+$/.test(raw) && raw !== "..")) continue;
+    if (raw === "..") { out.pop(); continue; }
+    out.push(seg);
+  }
+  return out.includes("trainer");
+}
+
 export default {
   // 📧 an EOD sent to the platform's EOD address (Cloudflare Email Routing → this Worker): receiveEod
   async email(message, env, ctx) {
@@ -3174,7 +3212,7 @@ export default {
         const info = await env.ASSETS.fetch(new Request(new URL("/deploy.json", request.url))).then((r) => r.ok ? r.json() : null).catch(() => null);
         return new Response(`Portal build deployed: ${m ? m[1] : "unknown (old index.html — no build tag)"}\nCommit: ${(info && info.commit) || "unknown (built before deploy.json)"}${info && info.builtAt ? " (built " + info.builtAt + ")" : ""}\nDeployment: ${deployment}\nWorker: secure-mode worker.js\nSecure mode: ${adminPass(env) ? "ON" : "OFF"}\nAdmin password: ${adminPassStatus(env)}\nAI provider: ${gatewayOn(env) ? "the Portal's shared AI gateway (Claude first when ANTHROPIC_API_KEY is set there)" : claudeOn(env) ? "Claude (chat " + claudeModel(env, "chat") + ", grading and trainer tools " + claudeModel(env, "grading") + "), Gemini as the fallback" : hasGemini(env) ? "Google Gemini (chat starts on " + geminiModels(env, "chat")[0] + ", grading and trainer tools on " + geminiModels(env, "grading")[0] + ")" : "none — add GEMINI_API_KEY5"}\nAI key pool: ${[...GEMINI_POOL, ...GEMINI_SPARE].map((n) => `${n} ${env[n] ? (geminiKeyNames(env).includes(n) ? "set" : "set (same key as another)") : "not set"}${resting(n, "*") ? " (resting)" : ""}`).join(", ")}\n`, { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
       }
-      if (path.includes("/trainer/")) {
+      if (trainerOnlyPath(path)) {
         // Trainer-only files (facilitator's notes): served only with an admin token in secure mode.
         let who = secure ? await readToken(env, request) : { role: "a" };
         if (secure && !who) {
@@ -3220,7 +3258,7 @@ export default {
       if (path === "/api/auth/status") return json({ secure, portalOnly: portalOnly(env), portalSecret: !!portalSecret(env) });
       if (path === "/api/auth/admin") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { passphrase } = await request.json();
+        const { passphrase } = await request.json().catch(() => ({}));
         await new Promise((r) => setTimeout(r, 400)); // slow down guessing
         const given = normPass(passphrase), want = normPass(adminPass(env));
         if (!given || !want || !safeEqual(given, want)) return json({ error: "Incorrect password" }, 401);
@@ -3260,7 +3298,7 @@ export default {
       };
       if (path === "/api/auth/trainee") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { name, batch, id } = await request.json();
+        const { name, batch, id } = await request.json().catch(() => ({}));
         if (!name || !batch) return json({ error: "Name and batch are required" }, 400);
         const { newId, rawId, legacyId } = candidateIds(name, batch);
         if (portalOnly(env)) {
@@ -3276,7 +3314,7 @@ export default {
           const known = (await Promise.all([newId, rawId, legacyId].map(k => kv.get(`trainee:${k}`)))).some(Boolean);
           if (!known) return json({ error: "batch-format" }, 400);
         }
-        return traineeSession(name, batch, id);
+        return await traineeSession(name, batch, id);   // (awaited: a failure inside is caught below, not thrown past the Worker)
       }
       if (path === "/api/auth/portal") {
         // The Main Portal's sign-in: a signed ticket carries who the trainee is (their name and batch as registered there).
@@ -4318,7 +4356,10 @@ export default {
       }
       return json({ error: "Unknown endpoint" }, 404);
     } catch (e) {
-      return json({ error: "Unhandled Worker exception.", detail: String((e && e.stack) || e) }, 500);
+      // (the detail is for the Worker's own log — wrangler tail, Workers Logs — never the browser: a stack trace or an internal
+      // message tells a caller how the Worker is built and what it read)
+      console.error("Unhandled Worker exception", request.method, new URL(request.url).pathname, (e && e.stack) || e);
+      return json({ error: "Something went wrong on the server. Please try again." }, 500);
     }
   }
 };

@@ -85,7 +85,7 @@ function saveNow(){
   if(!saves()) return;
   if(r.html.length > MAX){ paintSave("⚠ Too large to save: use fewer or smaller screenshots."); return; }
   clearTimeout(G.timer); paintSave("Saving…");
-  G.timer = setTimeout(() => sharedSet(keyOf(gid), r).then(ok => paintSave(ok === false ? "⚠ Not saved. Check your connection." : "All changes saved")), 1200);
+  G.timer = ftSaveLater(() => sharedSet(keyOf(gid), r).then(ok => paintSave(ok === false ? "⚠ Not saved. Check your connection." : "All changes saved")), 1200);
 }
 
 /* ---------- what a usable process guide has ---------- */

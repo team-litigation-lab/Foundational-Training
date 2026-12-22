@@ -329,7 +329,7 @@ function queueSave(){
   if(!state.traineeId) return;   // 👁 Trainee view: a preview with no trainee to save to
   FP.data.updatedAt = new Date().toISOString();
   clearTimeout(FP.timer); FP.saving = true; paintSave();
-  FP.timer = setTimeout(async ()=>{ const ok = await sharedSet("process:"+FP.id, FP.data); FP.saving = false; FP.savedAt = ok === false ? null : new Date(); paintSave(ok); }, 1000);
+  FP.timer = ftSaveLater(async ()=>{ const ok = await sharedSet("process:"+FP.id, FP.data); FP.saving = false; FP.savedAt = ok === false ? null : new Date(); paintSave(ok); }, 1000);
 }
 // a graded attempt is written at once (not on the 1-second timer): a reload straight after it can't lose it
 async function saveNow(){
@@ -1344,7 +1344,7 @@ window.FTPqGroup = {
     PG.edits[`${lesson}|${sid}|${i}`] = v;
     const g = (PG.mine || {})[String(lesson)]; if(g){ g.sheet = g.sheet || {answers: {}}; g.sheet.answers = g.sheet.answers || {}; const a = g.sheet.answers[sid] = g.sheet.answers[sid] || []; a[i] = v; }
     const el = document.getElementById("fpPqgSave"); if(el) el.textContent = "Saving…";
-    clearTimeout(PG.timer); PG.timer = setTimeout(pgFlush, 800);
+    clearTimeout(PG.timer); PG.timer = ftSaveLater(pgFlush, 800);
   },
   async refresh(){ if(Object.keys(PG.edits).length) await pgFlush(); await loadPG(true); render(); },
   async submit(lesson){

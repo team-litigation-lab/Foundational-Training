@@ -295,7 +295,7 @@ function knownSrc(c){
 function save(){
   if(!R.data) return; R.saved = false; R.data.updatedAt = new Date().toISOString();
   clearTimeout(R.saveT); const key = R.key, data = R.data;
-  R.saveT = setTimeout(async () => { const ok = await sharedSet(key, data); R.saved = ok !== false; if(ok === false) toast("Couldn’t save the report. Check your connection."); paintSaved(); }, 700);
+  R.saveT = ftSaveLater(async () => { const ok = await sharedSet(key, data); R.saved = ok !== false; if(ok === false) toast("Couldn’t save the report. Check your connection."); paintSaved(); }, 700);
   paintSaved();
 }
 function paintSaved(){ const el = document.getElementById("rkSaved"); if(el) el.textContent = R.saved ? "✓ Saved" : "Saving…"; }

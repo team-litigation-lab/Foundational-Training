@@ -148,7 +148,7 @@ function queueSave(){
   if(!isTrainee() || !S.data) return;
   S.data.updatedAt = new Date().toISOString();
   clearTimeout(S.timer); S.saved = "saving"; paintSave();
-  S.timer = setTimeout(async () => { const ok = await saveRec(); S.saved = ok === "big" ? "big" : ok === false ? "fail" : "ok"; paintSave(); }, 800);
+  S.timer = ftSaveLater(async () => { const ok = await saveRec(); S.saved = ok === "big" ? "big" : ok === false ? "fail" : "ok"; paintSave(); }, 800);
 }
 // The Worker refuses a record over 450 KB: say so plainly instead of failing as "not saved".
 const LIMIT = 440000, ACT_SUBS = 8;

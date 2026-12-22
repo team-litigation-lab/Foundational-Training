@@ -116,7 +116,8 @@ window.FTQuestions = {
     const j = await call("/api/questions/scan", {}); Q.busy = false;
     if(j.error) say(j.error); else say(`✓ ${j.scanned} Monitoring Sheet${j.scanned === 1 ? "" : "s"} read · ${j.added} new question${j.added === 1 ? "" : "s"}.`);
     await load(true); },
-  csv(){ const list = rows(), q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text: a trainee's question can't run in Excel or Sheets)
+  csv(){ const list = rows(), q = v => { const t = String(v == null ? "" : v); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
     const out = [["Found", "Trainee", "Batch", "Discussion", "Entry date", "Question", "Status", "Notes", "Updated by", "Updated"].map(q).join(",")]
       .concat(list.map(x => [when(x.found), x.name, x.batch, x.topic, x.date, x.q, (ST.find(s => s[0] === x.status) || [, x.status])[1], x.notes, x.by, when(x.at)].map(q).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + out.join("\r\n")], {type: "text/csv"})); a.download = `Trainee Questions ${new Date().toISOString().slice(0, 10)}.csv`;

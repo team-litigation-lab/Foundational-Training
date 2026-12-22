@@ -41,6 +41,8 @@ jobs:
         run: node .github/scripts/batch-id.cjs
       - name: Single sign-on (the Portal is the only way a trainee gets in; a missing PORTAL_SSO_SECRET says so)
         run: node .github/scripts/sso.cjs
+      - name: A server error answers a plain message, never a stack trace or internal message (worker.js fetch's catch; the sign-in endpoints read a body that isn't JSON as an empty form)
+        run: node .github/scripts/error-detail.cjs
       - name: The certificate's name takes the middle name and suffix from the full registered name, matching names as whole words (index.html formatCertName)
         run: node .github/scripts/cert-name.cjs
       - name: The Gemini key pool (a key out of credits, with billing off, rejected or busy hands over to the next key)
@@ -49,6 +51,8 @@ jobs:
         run: node .github/scripts/claude-primary.mjs
       - name: Documents served from R2 (ranges, 304s, static assets as the fallback)
         run: node .github/scripts/r2-docs.mjs
+      - name: The facilitator's notes (/trainer/) only for a signed-in trainer, whatever form the path takes (encoded, doubled slashes, case, trailing dots, dot segments; worker.js trainerOnlyPath)
+        run: node .github/scripts/trainer-gate.cjs
       - name: The tracker and the Monitoring Sheet in Google Drive (read, checked, the trainer's input kept)
         run: node .github/scripts/drive.cjs
       - name: A batch's Drive files linked by their naming convention, and each trainee backtracked from Day 1 (worker.js autoLinkBatch, backtrack)
@@ -95,6 +99,8 @@ jobs:
         run: node .github/scripts/tracker-dates.cjs
       - name: What a trainee may write (certificates, size limits)
         run: node .github/scripts/storage-guards.cjs
+      - name: No CSV the course writes can carry a formula (a cell starting with = + - @ tab or CR gets a ' in front, in every .csv download)
+        run: node .github/scripts/csv-cells.cjs
       - name: The Task Tracker checked as the trainer's sample evaluation does it, and the weekly Task Tracker Evaluation on its seven metrics (js/ft-tracker-rules.js RULES, weekEval; worker.js trackerWeekEval)
         run: node .github/scripts/tracker-eval.cjs
       - name: A Monitoring Sheet kept as a Word file (.docx) in Drive read and checked
@@ -121,6 +127,8 @@ jobs:
         run: node .github/scripts/batch-purge.cjs
       - name: A Knowledge Check is taken once (a second attempt isn't saved; a trainer's retry lets one more through)
         run: node .github/scripts/kc-once.cjs
+      - name: A Knowledge Check's score is the Worker's sum of its graded answers, each tied to an answer in the record, never the figure the page sent (worker.js traineeWrite process:<id>)
+        run: node .github/scripts/kc-score.cjs
       - name: Process Questions as a group (a facilitator sets the groups; a member writes only their group's one sheet; graded once, the grade every member's own)
         run: node .github/scripts/pq-groups.cjs
       - name: A trainer's rewording of a Process Question reaches the trainees (they read it; only a trainer writes it)

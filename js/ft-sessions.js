@@ -214,8 +214,8 @@ window.FTSessions = {
     if(/^https:\/\/(drive|docs)\.google\.com\//.test(t[1]) && typeof window.lvOpen === "function"){ lvOpen({kind: /video|tutorial/i.test(t[0]) ? "video" : "doc", title: t[0].replace(/^\S+\s/, ""), url: t[1]}); return; }
     if(window.ftsShowTool) ftsShowTool(t[1], `${t[0].replace(/^\S+\s/, "")} · ${s.title}`); else window.open(t[1], "_blank");
   },
-  set(name, v){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; run.answers[name] = v; clearTimeout(S.saving); S.saving = setTimeout(save, 1200); },
-  toggle(name, opt, on){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; const l = new Set(run.answers[name] || []); on ? l.add(opt) : l.delete(opt); run.answers[name] = [...l]; clearTimeout(S.saving); S.saving = setTimeout(save, 1200); },
+  set(name, v){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; run.answers[name] = v; clearTimeout(S.saving); S.saving = ftSaveLater(save, 1200); },
+  toggle(name, opt, on){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; const l = new Set(run.answers[name] || []); on ? l.add(opt) : l.delete(opt); run.answers[name] = [...l]; clearTimeout(S.saving); S.saving = ftSaveLater(save, 1200); },
   async submit(){
     if(S.busy) return;
     const s = sessionById(S.cur), c = caseFor(s), f = FF().myFirm(), run = runOf(s, c);
