@@ -3,7 +3,8 @@
 //   they submit next don't write an empty record over the six links and the earlier days they saved before. The page reads
 //   the record again once the server answers, and the save keeps everything. The same for ✍️ Process Questions
 //   (js/ft-process.js): with their answer sheets' read failed, the page says it couldn't load them, rather than showing
-//   empty sheets whose first answer typed would be saved over every other sheet.
+//   empty sheets whose first answer typed would be saved over every other sheet. And for the 🎧 Transcription Activity
+//   (js/ft-transcribe.js): its minutes aren't shown blank, to be saved over the ones already written.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -58,7 +59,21 @@ const failures = []; const fail = m => failures.push(m);
   const proc = JSON.stringify(await get('process:' + id) || {});
   if (!proc.includes('KEEP-ANSWER')) fail('an answer typed after a failed read wrote over the trainee\'s other answer sheets: ' + proc.slice(0, 200));
 
+  // 🎧 the Transcription Activity: the minutes of the second recording written, and the read fails as the trainee opens it
+  await put('transcribe:' + id, { v: 1, r: { 2: { f: {}, file: '', link: '', report: 'KEEP-MINUTES: Hi Atty. Magdalena, the second call', startedAt: '2025-02-04T10:00:00Z', updatedAt: '2025-02-04T10:30:00Z' } } });
+  const hitT = route => (route.request().postData() || '').includes('transcribe:' + id);
+  const downT = route => hitT(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downT); await page.route('**/api/storage/get', downT);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.evaluate(() => goto('transcribe')); await page.waitForTimeout(2000);
+  const field = await page.$('main textarea[oninput*="FTTranscribe"]:not([disabled]), main input[oninput*="FTTranscribe"]:not([disabled])');
+  if (field) { await field.fill('typed while the read had failed'); await page.waitForTimeout(1800); fail('with the read of the transcription failed, the page showed it blank to type in'); }
+  await page.unroute('**/api/storage/get-many', downT); await page.unroute('**/api/storage/get', downT);
+  const tr = JSON.stringify(await get('transcribe:' + id) || {});
+  if (!tr.includes('KEEP-MINUTES')) fail('typing after a failed read wrote over the trainee\'s transcription: ' + tr.slice(0, 200));
+  await page.waitForFunction(() => !!document.querySelector('main [oninput*="FTTranscribe"]'), null, { timeout: 30000 }).catch(() => fail('the Transcription Activity didn\'t load once the server answered'));
+
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets says so and writes nothing over them');
+  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets or the transcription writes nothing over them');
 })().catch(e => { console.log('✗ threw: ' + (e && e.stack || e)); process.exit(1); });
