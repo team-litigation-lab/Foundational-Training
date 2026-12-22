@@ -108,9 +108,14 @@ function load(force){
   // (a trainer, with no trainee of their own, sees the page as a trainee would: an empty log, not saved)
   const id = state.traineeId; if(!id){ if(R.recId){ R.rec = null; R.recId = null; } R.rec = R.rec || {logs: {}}; return Promise.resolve(); }
   if(!force && R.recId === id && R.rec) return Promise.resolve();
+  // (🛡 a failed read isn't "nothing logged yet": sharedGet answers null when the server can't, so a null is checked with a strict
+  // read, which throws then; the log stays unread (and unsaved) and is read again in a few seconds, rather than starting empty
+  // and the next log saved writing over every other one)
+  if(!force && R.recId === id && !R.rec && Date.now() - (R.failAt || 0) < 8000) return Promise.resolve();
   R.recId = id;
-  return sharedGet("listening:" + id).then(v => { R.rec = v && typeof v === "object" && v.logs ? v : {logs: {}};
-    if(state.view === "listening" || state.view === "daydeck") render(); }).catch(() => { R.rec = R.rec || {logs: {}}; });
+  const again = () => { if(state.view === "listening" || state.view === "daydeck") render(); };
+  return sharedGet("listening:" + id).then(v => v || sharedGetStrict("listening:" + id)).then(v => { R.rec = v && typeof v === "object" && v.logs ? v : {logs: {}}; R.recFor = id;
+    again(); }).catch(() => { if(R.recFor !== id) R.rec = null; R.failAt = Date.now(); setTimeout(again, 8500); });
 }
 const logOf = (sid, n) => ((R.rec || {logs: {}}).logs[sid] || {})[n] || {};
 const countDone = (rec, s) => { const l = ((rec || {logs: {}}).logs || {})[s.id] || {}; let k = 0;
@@ -123,6 +128,7 @@ function readRec(sid, n){
 async function saveRec(sid, n){
   const id = state.traineeId; if(!id){ toast("👁 Trainee view: the log isn’t saved."); return; }
   await load();
+  if(!R.rec){ toast("Couldn’t load your log just now. Check your connection and try again."); return; }
   const log = Object.assign(readRec(sid, n), {at: new Date().toISOString()});
   (R.rec.logs[sid] = R.rec.logs[sid] || {})[n] = log;
   fieldsOf(setOf(sid)).forEach(f => { delete R.draft[`ln_${sid}_${n}_${f[0]}`]; });
@@ -326,6 +332,7 @@ document.addEventListener("keydown", ev => {
   else if(ev.key === "ArrowLeft" || ev.key === "ArrowRight") ev.stopImmediatePropagation();
 }, true);
 async function saveAll(sid){
+  if(!R.rec) return false;   // (the log couldn't be read: nothing is written over it)
   const s = setLive(sid); R.rec.logs[sid] = R.rec.logs[sid] || {};
   s.recs.forEach(r => { const log = readRec(sid, r.n);
     if(Object.values(log).some(Boolean) || R.rec.logs[sid][r.n]) R.rec.logs[sid][r.n] = Object.assign(log, {at: new Date().toISOString()});

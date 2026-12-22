@@ -4,7 +4,8 @@
 //   the record again once the server answers, and the save keeps everything. The same for ✍️ Process Questions
 //   (js/ft-process.js): with their answer sheets' read failed, the page says it couldn't load them, rather than showing
 //   empty sheets whose first answer typed would be saved over every other sheet. And for the 🎧 Transcription Activity
-//   (js/ft-transcribe.js): its minutes aren't shown blank, to be saved over the ones already written.
+//   (js/ft-transcribe.js): its minutes aren't shown blank, to be saved over the ones already written; and for the 🎧 Call
+//   Listening log (js/ft-listening.js): a recording's log saved after a failed read doesn't drop every other log.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -73,7 +74,24 @@ const failures = []; const fail = m => failures.push(m);
   if (!tr.includes('KEEP-MINUTES')) fail('typing after a failed read wrote over the trainee\'s transcription: ' + tr.slice(0, 200));
   await page.waitForFunction(() => !!document.querySelector('main [oninput*="FTTranscribe"]'), null, { timeout: 30000 }).catch(() => fail('the Transcription Activity didn\'t load once the server answered'));
 
+  // 🎧 Call Listening: a recording already logged, and the read fails as the trainee opens the log
+  await put('listening:' + id, { logs: { intake: { 2: { who: 'Potential client', purpose: 'KEEP-LOG: a new dog bite case', handled: 'x'.repeat(70), phrase: 'Thank you for calling', better: 'y'.repeat(30), at: '2025-02-04T10:00:00Z' } } } });
+  const hitL = route => (route.request().postData() || '').includes('listening:' + id);
+  const downL = route => hitL(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downL); await page.route('**/api/storage/get', downL);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.evaluate(() => goto('listening')); await page.waitForTimeout(2000);
+  const lnSave = await page.$('main button[onclick*="FTListen.save("]');
+  if (lnSave) { await page.evaluate(() => { const i = document.querySelector('main [id^="ln_"]'); if (i && i.tagName !== 'SELECT') i.value = 'typed while the read had failed'; }); await lnSave.click(); await page.waitForTimeout(1500);
+    fail('with the read of the listening log failed, the page showed it empty to save'); }
+  // (a save started some other way, the Day 3 deck's pop-up, finds no record to write either)
+  await page.evaluate(() => FTListen.save('intake', 1).catch(() => {})); await page.waitForTimeout(1200);
+  await page.unroute('**/api/storage/get-many', downL); await page.unroute('**/api/storage/get', downL);
+  const ln = JSON.stringify(await get('listening:' + id) || {});
+  if (!ln.includes('KEEP-LOG')) fail('a log saved after a failed read wrote over the trainee\'s other logs: ' + ln.slice(0, 200));
+  await page.waitForFunction(() => !!document.querySelector('main button[onclick*="FTListen.save("]'), null, { timeout: 30000 }).catch(() => fail('the Call Listening log didn\'t load once the server answered'));
+
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets or the transcription writes nothing over them');
+  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets, the transcription or the listening log writes nothing over them');
 })().catch(e => { console.log('✗ threw: ' + (e && e.stack || e)); process.exit(1); });
