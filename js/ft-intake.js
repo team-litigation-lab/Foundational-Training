@@ -693,7 +693,9 @@ window.FTIntake = {
     if(u && !/^https:\/\/(drive|docs)\.google\.com\//.test(u)){ toast("Paste the Google Drive link of your packet: it starts with https://drive.google.com/ or https://docs.google.com/"); return; }
     if(f && !/^https:\/\/drive\.google\.com\/.*folders\//.test(f)){ toast("Paste your client subfolder’s link: it looks like https://drive.google.com/drive/folders/…"); return; }
     b.disabled = true; let ok = false;
-    try{ const cur = (await sharedGet("drive:" + state.traineeId)) || {days: {}}; cur.intakePacket = u; cur.intakeFolder = f; cur.updatedAt = new Date().toISOString();
+    // (🛡 read strictly when sharedGet has nothing: a failed read throws, and nothing is written, rather than an empty record
+    // with this link in it saved over the trainee's six Drive links and every day's outputs)
+    try{ const cur = (await sharedGet("drive:" + state.traineeId)) || (await sharedGetStrict("drive:" + state.traineeId)) || {days: {}}; cur.intakePacket = u; cur.intakeFolder = f; cur.updatedAt = new Date().toISOString();
       ok = await sharedSet("drive:" + state.traineeId, cur) !== false; }catch(err){}
     b.disabled = false;
     if(!ok){ toast("Couldn’t save. Check your connection and try again."); return; }
@@ -718,7 +720,7 @@ window.FTIntake = {
     if(v.some(u => u && !/^https:\/\/(drive|docs)\.google\.com\//.test(u))){ toast("Paste Google Drive links: they start with https://drive.google.com/ or https://docs.google.com/"); return; }
     b.disabled = true;
     let ok = false;
-    try{ const cur = (await sharedGet("drive:" + state.traineeId)) || {days: {}}; cur.intakeDocs = DOCS.map((t, i) => v[i] || ""); cur.updatedAt = new Date().toISOString();
+    try{ const cur = (await sharedGet("drive:" + state.traineeId)) || (await sharedGetStrict("drive:" + state.traineeId)) || {days: {}}; cur.intakeDocs = DOCS.map((t, i) => v[i] || ""); cur.updatedAt = new Date().toISOString();
       ok = await sharedSet("drive:" + state.traineeId, cur) !== false; }catch(err){}
     b.disabled = false;
     if(!ok){ toast("Couldn’t save. Check your connection and try again."); return; }

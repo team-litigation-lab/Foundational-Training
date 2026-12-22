@@ -8,7 +8,8 @@
 //   Listening log (js/ft-listening.js): a recording's log saved after a failed read doesn't drop every other log; and for the
 //   📄 assessments answered on the platform (js/ft-assess.js): the form waits for the answers, so one typed can't be saved over
 //   the other assessments' answers; and for the 🟢 Practice Sessions (js/ft-sessions.js): a session started after a failed read
-//   doesn't write over the runs already saved.
+//   doesn't write over the runs already saved. Day 8's 📦 Intake Packet link and document links (js/ft-intake.js), saved into
+//   the same drive:<id> record, aren't saved over it after a failed read either.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -124,6 +125,21 @@ const failures = []; const fail = m => failures.push(m);
   await page.unroute('**/api/storage/get-many', downS); await page.unroute('**/api/storage/get', downS);
   const ses = JSON.stringify(await get('sessions:' + id) || {});
   if (!ses.includes('KEEP-RUN')) fail('a Practice Session started after a failed read wrote over the runs already saved: ' + ses.slice(0, 200));
+
+  // 📦 Day 8's Intake Packet link, saved into drive:<id> while its read fails
+  const hitI = route => (route.request().postData() || '').includes('drive:' + id);
+  const downI = route => hitI(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downI); await page.route('**/api/storage/get', downI);
+  await page.evaluate(async () => { const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px';
+    box.innerHTML = '<input id="ftisPkLink" value="https://docs.google.com/document/d/PACKETLINK123/edit"><input id="ftisPkFolder" value=""><button id="ftisPkBtn"></button>';
+    document.body.appendChild(box); try { await FTIntake.savePacketLink(document.getElementById('ftisPkBtn')); } catch (e) {} box.remove(); });
+  await page.evaluate(async () => { const box = document.createElement('div'); box.className = 'ftis-dedit'; box.style.cssText = 'position:fixed;left:-9999px';
+    box.innerHTML = '<input data-doc="0" value="https://docs.google.com/document/d/DOCLINK123/edit"><button id="ftisDocBtn"></button>';
+    document.body.appendChild(box); try { await FTIntake.docsSave(document.getElementById('ftisDocBtn')); } catch (e) {} box.remove(); });
+  await page.waitForTimeout(800);
+  await page.unroute('**/api/storage/get-many', downI); await page.unroute('**/api/storage/get', downI);
+  const dv = JSON.stringify(await get('drive:' + id) || {});
+  if (!dv.includes('KEEPTRACKER123456')) fail('a Day 8 packet or document link saved after a failed read wrote over the trainee\'s Drive links: ' + dv.slice(0, 200));
 
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
