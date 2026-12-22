@@ -11608,7 +11608,8 @@ async function downloadHandoutXlsx(day){
 window.downloadHandoutXlsx = downloadHandoutXlsx;
 function downloadHandoutCsv(day){
   const h = handoutList().find(x=>x.day===day); if(!h) return;
-  const q = (v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text when the sheet opens in Excel or Sheets)
+  const q = (v)=>{ const t = String(v??""); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g,'""')}"`; };
   const out = [];
   (h.blocks||[]).filter(b=>b.type==="table").forEach(b=>{
     out.push(q(b.h)); out.push(b.headers.map(q).join(","));
@@ -12433,7 +12434,8 @@ async function tfbSetStatus(id, status){
 function tfbExportCsv(){
   const items = (state.tfbAdmin||{}).items||[];
   const head = ["Date","Name","Batch","Day",...TFB_AREAS.map(a=>a.label),"Worked well","Improve","For facilitator","Status"];
-  const q = (v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text: a trainee's feedback can't run in Excel or Sheets)
+  const q = (v)=>{ const t = String(v??""); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g,'""')}"`; };
   const rows = items.map(x=>[x.at, x.name, x.batch, x.dayId||"Overall", ...TFB_AREAS.map(a=>x.ratings&&x.ratings[a.id]||""), x.good, x.improve, x.facilitator, x.status].map(q).join(","));
   const blob = new Blob([[head.map(q).join(","), ...rows].join("\n")], {type:"text/csv"});
   saveBlob(blob, "LSH_trainee_feedback.csv");

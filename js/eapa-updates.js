@@ -989,7 +989,8 @@ function bfFileName(k, ext){ return `LSH_EAPA_${(k===NO_BATCH?"No_batch":"Batch_
 function bfExportCsv(k){
   const recs = bfAll(k).slice().sort((a,b)=>(cleanName(a.name)||"").localeCompare(cleanName(b.name)||""));
   if(!recs.length){ toast("No records in this batch."); return; }
-  const q = (v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text, so a trainee's name can't run in Excel or Sheets)
+  const q = (v)=>{ const t = String(v??""); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g,'""')}"`; };
   const head = ["Name","First name","Last name","Batch","Status","Approved","Registered","Last active","Archived on",
     "Days completed","Knowledge Check avg %", ...DAYS.map(d=>`${ftName(d.id)} KC %`), "Practice Lab runs","Practice Lab avg %","Submissions","Feedback sent"];
   const fbBy = {}; batchFeedback(k).forEach(x=>{ const n = (cleanName(x.name)||"").toLowerCase(); fbBy[n] = (fbBy[n]||0)+1; });

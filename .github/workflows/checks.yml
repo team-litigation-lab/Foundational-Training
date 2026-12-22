@@ -99,6 +99,8 @@ jobs:
         run: node .github/scripts/tracker-dates.cjs
       - name: What a trainee may write (certificates, size limits)
         run: node .github/scripts/storage-guards.cjs
+      - name: No CSV the course writes can carry a formula (a cell starting with = + - @ tab or CR gets a ' in front, in every .csv download)
+        run: node .github/scripts/csv-cells.cjs
       - name: The Task Tracker checked as the trainer's sample evaluation does it, and the weekly Task Tracker Evaluation on its seven metrics (js/ft-tracker-rules.js RULES, weekEval; worker.js trackerWeekEval)
         run: node .github/scripts/tracker-eval.cjs
       - name: A Monitoring Sheet kept as a Word file (.docx) in Drive read and checked
