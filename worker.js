@@ -3136,6 +3136,26 @@ async function docFromR2(env, request, path) {
   }
 }
 
+// 🔒 Is this a trainer-only path (a /trainer/ folder anywhere in it)? Read from the path as the asset server would find the
+// file — percent-decoded (more than once: %252F), "\\" as "/", runs of "/" as one, "." and ".." resolved, each folder name
+// without trailing dots or spaces, any case — so "/%74rainer/", "//trainer/", "/Trainer/", "/trainer./", "/trainer%2Fx" or
+// "/ft/../trainer/" can't reach the facilitator's notes signed out.
+function trainerOnlyPath(path) {
+  let p = String(path || "");
+  for (let i = 0; i < 4; i++) {
+    let d; try { d = decodeURIComponent(p); } catch (e) { break; }   // (a "%" that is just a "%": as far as it decodes)
+    if (d === p) break; p = d;
+  }
+  const out = [];
+  for (const raw of p.replace(/\\/g, "/").split("/")) {
+    const seg = raw.replace(/[.\s]+$/, "").toLowerCase();
+    if (raw === "." || raw === "" || (seg === "" && /^\.+$/.test(raw) && raw !== "..")) continue;
+    if (raw === "..") { out.pop(); continue; }
+    out.push(seg);
+  }
+  return out.includes("trainer");
+}
+
 export default {
   // 📧 an EOD sent to the platform's EOD address (Cloudflare Email Routing → this Worker): receiveEod
   async email(message, env, ctx) {
@@ -3174,7 +3194,7 @@ export default {
         const info = await env.ASSETS.fetch(new Request(new URL("/deploy.json", request.url))).then((r) => r.ok ? r.json() : null).catch(() => null);
         return new Response(`Portal build deployed: ${m ? m[1] : "unknown (old index.html — no build tag)"}\nCommit: ${(info && info.commit) || "unknown (built before deploy.json)"}${info && info.builtAt ? " (built " + info.builtAt + ")" : ""}\nDeployment: ${deployment}\nWorker: secure-mode worker.js\nSecure mode: ${adminPass(env) ? "ON" : "OFF"}\nAdmin password: ${adminPassStatus(env)}\nAI provider: ${gatewayOn(env) ? "the Portal's shared AI gateway (Claude first when ANTHROPIC_API_KEY is set there)" : claudeOn(env) ? "Claude (chat " + claudeModel(env, "chat") + ", grading and trainer tools " + claudeModel(env, "grading") + "), Gemini as the fallback" : hasGemini(env) ? "Google Gemini (chat starts on " + geminiModels(env, "chat")[0] + ", grading and trainer tools on " + geminiModels(env, "grading")[0] + ")" : "none — add GEMINI_API_KEY5"}\nAI key pool: ${[...GEMINI_POOL, ...GEMINI_SPARE].map((n) => `${n} ${env[n] ? (geminiKeyNames(env).includes(n) ? "set" : "set (same key as another)") : "not set"}${resting(n, "*") ? " (resting)" : ""}`).join(", ")}\n`, { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
       }
-      if (path.includes("/trainer/")) {
+      if (trainerOnlyPath(path)) {
         // Trainer-only files (facilitator's notes): served only with an admin token in secure mode.
         let who = secure ? await readToken(env, request) : { role: "a" };
         if (secure && !who) {

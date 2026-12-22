@@ -51,6 +51,8 @@ jobs:
         run: node .github/scripts/claude-primary.mjs
       - name: Documents served from R2 (ranges, 304s, static assets as the fallback)
         run: node .github/scripts/r2-docs.mjs
+      - name: The facilitator's notes (/trainer/) only for a signed-in trainer, whatever form the path takes (encoded, doubled slashes, case, trailing dots, dot segments; worker.js trainerOnlyPath)
+        run: node .github/scripts/trainer-gate.cjs
       - name: The tracker and the Monitoring Sheet in Google Drive (read, checked, the trainer's input kept)
         run: node .github/scripts/drive.cjs
       - name: A batch's Drive files linked by their naming convention, and each trainee backtracked from Day 1 (worker.js autoLinkBatch, backtrack)
