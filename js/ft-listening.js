@@ -108,9 +108,14 @@ function load(force){
   // (a trainer, with no trainee of their own, sees the page as a trainee would: an empty log, not saved)
   const id = state.traineeId; if(!id){ if(R.recId){ R.rec = null; R.recId = null; } R.rec = R.rec || {logs: {}}; return Promise.resolve(); }
   if(!force && R.recId === id && R.rec) return Promise.resolve();
+  // (🛡 a failed read isn't "nothing logged yet": sharedGet answers null when the server can't, so a null is checked with a strict
+  // read, which throws then; the log stays unread (and unsaved) and is read again in a few seconds, rather than starting empty
+  // and the next log saved writing over every other one)
+  if(!force && R.recId === id && !R.rec && Date.now() - (R.failAt || 0) < 8000) return Promise.resolve();
   R.recId = id;
-  return sharedGet("listening:" + id).then(v => { R.rec = v && typeof v === "object" && v.logs ? v : {logs: {}};
-    if(state.view === "listening" || state.view === "daydeck") render(); }).catch(() => { R.rec = R.rec || {logs: {}}; });
+  const again = () => { if(state.view === "listening" || state.view === "daydeck") render(); };
+  return sharedGet("listening:" + id).then(v => v || sharedGetStrict("listening:" + id)).then(v => { R.rec = v && typeof v === "object" && v.logs ? v : {logs: {}}; R.recFor = id;
+    again(); }).catch(() => { if(R.recFor !== id) R.rec = null; R.failAt = Date.now(); setTimeout(again, 8500); });
 }
 const logOf = (sid, n) => ((R.rec || {logs: {}}).logs[sid] || {})[n] || {};
 const countDone = (rec, s) => { const l = ((rec || {logs: {}}).logs || {})[s.id] || {}; let k = 0;
@@ -123,6 +128,7 @@ function readRec(sid, n){
 async function saveRec(sid, n){
   const id = state.traineeId; if(!id){ toast("👁 Trainee view: the log isn’t saved."); return; }
   await load();
+  if(!R.rec){ toast("Couldn’t load your log just now. Check your connection and try again."); return; }
   const log = Object.assign(readRec(sid, n), {at: new Date().toISOString()});
   (R.rec.logs[sid] = R.rec.logs[sid] || {})[n] = log;
   fieldsOf(setOf(sid)).forEach(f => { delete R.draft[`ln_${sid}_${n}_${f[0]}`]; });
@@ -326,6 +332,7 @@ document.addEventListener("keydown", ev => {
   else if(ev.key === "ArrowLeft" || ev.key === "ArrowRight") ev.stopImmediatePropagation();
 }, true);
 async function saveAll(sid){
+  if(!R.rec) return false;   // (the log couldn't be read: nothing is written over it)
   const s = setLive(sid); R.rec.logs[sid] = R.rec.logs[sid] || {};
   s.recs.forEach(r => { const log = readRec(sid, r.n);
     if(Object.values(log).some(Boolean) || R.rec.logs[sid][r.n]) R.rec.logs[sid][r.n] = Object.assign(log, {at: new Date().toISOString()});
@@ -456,7 +463,9 @@ function adminLogs(r, s){
       ${fieldsOf(s).map(f => has(g[f[0]]) ? `<p><em>${e(f[1])}:</em> ${e(g[f[0]])}</p>` : "").join("")}</div>`; }).join("") || `<p class="fss-muted">Nothing logged in this set yet.</p>`}</div>`;
 }
 function adminHtml(){
-  if(!AD.rows || !X.data){ if(!AD.loading) loadAdmin(); loadSets(); return `<div class="card" style="padding:24px;">Loading…</div>`; }
+  // (each loaded only while it is missing: the roster loaded and the sets still coming must not read the roster again, which,
+  // with the roster cached and no trainee to read, re-rendered without end and froze the page)
+  if(!AD.rows || !X.data){ if(!AD.rows && !AD.loading) loadAdmin(); if(!X.data) loadSets(); return `<div class="card" style="padding:24px;">Loading…</div>`; }
   const batches = [...new Set(AD.rows.map(r => r.batch).filter(Boolean))].sort(), rows = AD.rows.filter(r => !AD.batch || r.batch === AD.batch);
   const s = setLive(AD.set), own = (X.data.sets || {})[AD.set] || {};
   return `<div class="card ln-admin"><div class="ff-bar"><div><h3>🎧 Call Listening</h3><p class="fss-muted">What each trainee heard on the Call Listening recordings, in their own words. The log is checked for completeness only — you read it. Change a set’s recordings below; trainees see it within two minutes.</p></div>
