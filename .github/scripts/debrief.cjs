@@ -38,11 +38,21 @@ const failures = []; const fail = m => failures.push(m);
     if (all.length !== 9) fail(`expected 9 slides, got ${all.length}`);
     for (const re of [/structure/i, /LEAP/, /Look Back/, /Examine the Impact/, /Acknowledge the Competencies/, /Plan the Leap Forward/, /Q&amp;A/, /Close/])
       if (!all.some(h => re.test(h))) fail(`no slide for ${re}: ${JSON.stringify(all)}`);
+    // (a slide is measured once it is laid out: no fit waiting on its timer, the fonts loaded (they refit it), and two
+    // animation frames with nothing new to fit (the page's own scaling, js/ft-screen-fit.js, measures in a frame and may ask
+    // for one more fit). A fixed short wait measured a slide still at its full 16:9 height on a busy CI runner)
+    const settled = async () => {
+      for (let n = 0; n < 50; n++) {
+        await page.waitForFunction(() => !FTDebrief.fitting(), null, { timeout: 10000 });
+        if (await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(!FTDebrief.fitting())))))) return;
+      }
+      fail('a Debrief slide never finished being fitted');
+    };
     // one screen: every slide of every debrief, and ‹ Previous / Next › under it, seen without scrolling; type stays ≥ 16px
     for (const id of await page.evaluate(() => FT_DEBRIEFS.map(d => d.id))) {
-      await page.evaluate(id => FTDebrief.pick(id), id); await page.waitForTimeout(80);
+      await page.evaluate(id => FTDebrief.pick(id), id); await settled();
       for (let i = 0; i < 9; i++) {
-        await page.evaluate(i => FTDebrief.to(i), i); await page.waitForTimeout(90);
+        await page.evaluate(i => FTDebrief.to(i), i); await settled();
         const r = await page.evaluate(() => { const sl = document.querySelector('.fdb-slide'), f = sl.querySelector('.fdb-fit'), k = sl.getBoundingClientRect().width / sl.offsetWidth, cs = getComputedStyle(sl);
           const bottom = Math.min(innerHeight, document.querySelector('main').getBoundingClientRect().bottom);
           return { ctl: Math.round(document.querySelector('.fdb-ctl').getBoundingClientRect().bottom), bottom: Math.round(bottom), over: Math.round(f.getBoundingClientRect().height / k - (sl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom))), px: Math.round(27 * parseFloat(f.style.zoom || 1)) }; });
