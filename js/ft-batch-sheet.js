@@ -449,6 +449,18 @@ function sheetGrade(p, k){
   const how = t != null ? `the trainer's final score${g != null ? ` (graded best ${g}% of ${tries} attempt${tries === 1 ? "" : "s"})` : ""}` : g != null ? `the graded best of ${tries} attempt${tries === 1 ? "" : "s"}` : subm ? "submitted, not graded yet" : "not submitted yet";
   return {pct: pctv, trainer: t != null, how, tries, last, rv, items, subm};
 }
+// 🗣 a Breakout Session's (or Day 3's Classroom Discussion's) Process Questions: scored as correct answers over items, an
+// answer graded 7/10 or more correct; the same figure on the breakdown and, as a %, in the 🏅 Score Card's ✍️ Knowledge Checks
+const isBo = k => !!k && !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+function pqCount(k, g){
+  const its = (g && g.items) || [], sc = its.filter(it => typeof it.score === "number");
+  // (the trainer's final score, once given, is the score as it stands)
+  if(!isBo(k) || !sc.length || !its.length || (g && g.trainer)) return null;
+  const right = sc.filter(it => Number(it.score) >= 7).length;
+  return {right, n: its.length, pct: Math.round(100 * right / its.length)};
+}
+// (a sheet's score as counted: correct/items for a breakout's Process Questions, else its %)
+const kcPct = (k, g) => { const c = pqCount(k, g); return c ? c.pct : g ? g.pct : null; };
 const ALL = "*";
 /* a trainee's grades in detail (what 🏅 Scorecards showed on a click): each grading system and every item in it */
 function gradesHtml(){
@@ -512,20 +524,22 @@ function kdOneHtml(p, single){
   // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
   // (and Day 3's Reception Process Questions — its classroom discussions, no breakout — in the same list, on its day, so the
   // list doesn't jump from Day 2 to Intake)
-  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+  const bo = isBo;
   const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} ${q.breakout ? "Breakout Session" : "Classroom Discussion"}: ${q.topics.join(" · ")}`; };
   const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
         // (🗣 a Breakout Session's Process Questions read as correct answers over items: an answer graded 7/10 or more is correct)
-        const right = sc.filter(it => Number(it.score) >= 7).length, nOf = k.bo && sc.length ? `${right}/${its.length}` : null;
-        const nTip = nOf ? ` title="${right} of ${its.length} answers correct (graded 7/10 or more)"` : "";
+        const pc = pqCount(k, g), right = pc ? pc.right : 0, nOf = pc ? `${pc.right}/${pc.n}` : null;
+        const nTip = nOf ? ` title="${pc.right} of ${pc.n} answers correct (graded 7/10 or more) · counted in the 🏅 Score Card"` : "";
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
-        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill"${nTip || ` title="Not scored or counted"`}>📎${nOf ? " " + nOf : g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(nOf ? 100 * right / its.length : g.pct)}"${nTip}>${nOf || (g.pct != null ? g.pct + "%" : e(g.how))}</span>
-            ${g.pct != null ? `<small>${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}`}</summary>
+        // (✍️ counted in the 🏅 Score Card — the lesson's ✍️ Knowledge Checks — so scored here too, not 📎)
+        const v = pc ? pc.pct : g.pct;
+        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> <span class="bs-kd-pill ${tone(v)}"${nTip}>${nOf || (g.pct != null ? e(String(Math.round(g.pct))) + "%" : g.subm ? "submitted" : "not submitted yet")}</span>
+            ${g.pct != null || nOf ? `<small>${nOf ? `${pc.pct}% · ` : ""}${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}</summary>
           ${last && last.summary ? `<div class="bs-ctx bs-why"><b>🧾 Graded${last.at ? " " + e(when(last.at)) : ""}</b><p>${e(last.summary)}</p></div>` : ""}
           ${rv.comment ? `<div class="bs-ctx bs-best"><b>🧑‍🏫 Trainer’s overall comment</b><p>${e(rv.comment)}</p></div>` : ""}
           ${its.length ? `<ol class="bs-kd-q">${its.map(it => `<li><b>${e(it.q)}</b>
               <div class="bs-kd-a">${it.answer ? e(it.answer).replace(/\n/g, "<br>") : `<span class="bs-ctx-none">(unanswered)</span>`}</div>
-              ${typeof it.score === "number" ? `<div class="bs-kd-fb ${window.ftReference ? "" : fbTone(Number(it.score))}"><b>${window.ftReference ? "💬" : e(String(it.score)) + "/10"}</b> ${e(it.feedback || "")}</div>` : it.answer && g.subm ? `<div class="bs-kd-fb"><b>—</b> not graded yet</div>` : ""}
+              ${typeof it.score === "number" ? `<div class="bs-kd-fb ${fbTone(Number(it.score))}"><b>${e(String(it.score)) + "/10"}${Number(it.score) >= 7 ? " ✓" : " ✗"}</b> ${e(it.feedback || "")}</div>` : it.answer && g.subm ? `<div class="bs-kd-fb"><b>—</b> not graded yet</div>` : ""}
               ${it.note ? `<div class="bs-kd-note">🧑‍🏫 ${e(it.note)}</div>` : ""}</li>`).join("")}</ol>` : `<p class="bs-kd-none">Nothing answered yet: the trainee hasn’t submitted this Knowledge Check.</p>`}
         </details>`; };
   const kdAssess = p => { const as = assessRows(p); if(!as.length) return "";
@@ -850,8 +864,9 @@ function dayDate(n){
 function lessonScore(p, l){
   const R = B.data.rec[p.id] || {}, days = lessonDays()[l] || [];
   // ✍️ the lesson's answer sheets
-  const kcs = kcSheets().filter(k => Number(k.l) === Number(l)).map(k => ({k, g: sheetGrade(p, k)})).filter(x => x.g.pct != null);
-  const kc = avgOf(kcs.map(x => x.g.pct));
+  // (🗣 a breakout's Process Questions as correct answers over items, as their breakdown shows them: kcPct)
+  const kcs = kcSheets().filter(k => Number(k.l) === Number(l)).map(k => { const g = sheetGrade(p, k), c = pqCount(k, g); return {k, g, c, pct: kcPct(k, g)}; }).filter(x => x.pct != null);
+  const kc = avgOf(kcs.map(x => x.pct));
   // 🛠 the scored practice, mock calls and demos of its days (a deliverable on several days counted once)
   const seen = new Set(), prs = [];
   // (an answer sheet graded on the platform has no id, only its assess: Day 3's Reception Listening Activity)
@@ -862,8 +877,9 @@ function lessonScore(p, l){
   const comp = ((R.src || {})["trackerreview:"] || {}).compliance || {};
   const cds = days.map(d => ({n: d.day, date: dayDate(d.day)})).filter(x => x.date && comp[x.date] && typeof comp[x.date].pct === "number").map(x => ({n: x.n, date: x.date, pct: comp[x.date].pct}));
   const cl = avgOf(cds.map(x => x.pct));
-  // (📎 the Knowledge Checks and the end-of-shift check are Additional Reference: the lesson's average is its scored work only)
-  const avg = window.ftReference ? pr : avgOf([kc, pr, cl]);
+  // (✍️ the Knowledge Checks — each lesson's and breakout's Process Questions — count with the scored work; the end-of-shift
+  // check stays 📎 Additional Reference)
+  const avg = window.ftReference ? avgOf([kc, pr]) : avgOf([kc, pr, cl]);
   const fb = ((((R.feedback || {}).days) || {})[l]) || null, sent = fb && fb.status === "sent" ? fb : null;
   return {kc, kcs, pr, prs, cl, cds, avg, fb: sent};
 }
@@ -877,10 +893,10 @@ function scoreCardTable(){
       return [{v: p.name, f: p.name, cls: "gs-name"}, {v: pct(all), f: all == null ? "Nothing scored yet" : `Overall = the average of the lessons' averages (${S.map((x, i) => x.avg == null ? null : `${L[i].id}: ${Math.round(x.avg)}%`).filter(Boolean).join(", ")}) = ${Math.round(all)}%`, cls: "gs-num gs-calc gs-bold " + tone(all)}]
         .concat(...S.map((x, i) => { const nm = `${L[i].id}. ${lessonName(L[i].id)}`;
           return [
-            window.ftReference ? refCell({v: pct(x.kc)}, `${nm} · Knowledge Checks`) : {v: pct(x.kc), f: x.kc == null ? `${nm} · Knowledge Checks: not graded yet` : `${nm} · Knowledge Checks: ${x.kcs.map(y => `${y.k.title} ${y.g.pct}% (${y.g.how})`).join("; ")}`, cls: "gs-num " + tone(x.kc)},
+            {v: pct(x.kc), f: x.kc == null ? `${nm} · Knowledge Checks: not graded yet` : `${nm} · Knowledge Checks: ${x.kcs.map(y => `${y.k.title} ${y.c ? `${y.c.right}/${y.c.n} correct = ${y.c.pct}%` : `${y.pct}% (${y.g.how})`}`).join("; ")}`, cls: "gs-num " + tone(x.kc)},
             {v: pct(x.pr), f: x.pr == null ? `${nm} · Practice: nothing scored yet` : `${nm} · Practice: ${x.prs.map(y => `${y.t.replace(/\s*\(.*$/, "")} ${y.of19 ? `${y.of19} (${y.pct}%)` : y.pct + "%"}`).join("; ")}`, cls: "gs-num " + tone(x.pr)},
             window.ftReference ? refCell({v: pct(x.cl)}, `${nm} · Classroom & outputs (the end-of-shift check)`) : {v: pct(x.cl), f: x.cl == null ? `${nm} · Classroom & outputs: no checked day yet` : `${nm} · Classroom & outputs: ${x.cds.map(y => `Day ${y.n} (${y.date}) ${y.pct}%`).join("; ")} — the end-of-shift check`, cls: "gs-num " + tone(x.cl)},
-            {v: pct(x.avg), f: x.avg == null ? `${nm}: nothing to average yet` : `${nm} · Average = the average of ${[x.kc, x.pr, x.cl].filter(v => v != null).length} (${[x.kc, x.pr, x.cl].filter(v => v != null).map(v => Math.round(v) + "%").join(" + ")}) = ${Math.round(x.avg)}%`, cls: "gs-num gs-calc gs-bold " + tone(x.avg)},
+            {v: pct(x.avg), f: x.avg == null ? `${nm}: nothing to average yet` : `${nm} · Average = the average of ${(window.ftReference ? [x.kc, x.pr] : [x.kc, x.pr, x.cl]).filter(v => v != null).length} (${(window.ftReference ? [x.kc, x.pr] : [x.kc, x.pr, x.cl]).filter(v => v != null).map(v => Math.round(v) + "%").join(" + ")}) = ${Math.round(x.avg)}%`, cls: "gs-num gs-calc gs-bold " + tone(x.avg)},
             {v: x.fb ? (x.fb.rating || "Sent") : "", f: x.fb ? `${nm} · Trainer: ${x.fb.rating || ""}${x.fb.summary ? " — " + String(x.fb.summary).replace(/\s+/g, " ").slice(0, 400) : ""}` : `${nm}: no feedback sent yet`, cls: "gs-txt " + (x.fb ? ratingTone(x.fb.rating) : "")}]; }));
     })};
   return T;
