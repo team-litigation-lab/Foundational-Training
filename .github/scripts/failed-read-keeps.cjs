@@ -5,7 +5,9 @@
 //   (js/ft-process.js): with their answer sheets' read failed, the page says it couldn't load them, rather than showing
 //   empty sheets whose first answer typed would be saved over every other sheet. And for the 🎧 Transcription Activity
 //   (js/ft-transcribe.js): its minutes aren't shown blank, to be saved over the ones already written; and for the 🎧 Call
-//   Listening log (js/ft-listening.js): a recording's log saved after a failed read doesn't drop every other log.
+//   Listening log (js/ft-listening.js): a recording's log saved after a failed read doesn't drop every other log; and for the
+//   📄 assessments answered on the platform (js/ft-assess.js): the form waits for the answers, so one typed can't be saved over
+//   the other assessments' answers.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -91,7 +93,26 @@ const failures = []; const fail = m => failures.push(m);
   if (!ln.includes('KEEP-LOG')) fail('a log saved after a failed read wrote over the trainee\'s other logs: ' + ln.slice(0, 200));
   await page.waitForFunction(() => !!document.querySelector('main button[onclick*="FTListen.save("]'), null, { timeout: 30000 }).catch(() => fail('the Call Listening log didn\'t load once the server answered'));
 
+  // 📄 the assessments: one answered and graded, and the read fails as the trainee opens another
+  const AUTO = '11K7q6M8-mbtOU9OYA6wGe-vAKU6HKq6C', TERMS = '14sz5f3HTQKmryc7Upvlc6qua008rPnmw';
+  await put('assess:' + id, { v: 1, docs: { [AUTO]: { answers: { s1: 'KEEP-ASSESS: bodily injury liability' }, updatedAt: '2025-02-04T10:00:00Z' } } });
+  const hitA = route => (route.request().postData() || '').includes('assess:' + id);
+  const downA = route => hitA(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downA); await page.route('**/api/storage/get', downA);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+  const drawA = () => page.evaluate(doc => { const m = document.querySelector('main'); if (m) m.innerHTML = FTAssess.html(doc); }, TERMS);
+  await drawA(); await page.waitForTimeout(1500); await drawA();
+  const aSel = 'main input[oninput*="FTAssess.set"], main textarea[oninput*="FTAssess.set"]';
+  const aBox = await page.$(aSel);
+  if (aBox) { await aBox.fill('typed while the read had failed'); await page.waitForTimeout(1500); fail('with the read of the assessments failed, the form was shown blank to answer'); }
+  await page.evaluate(doc => FTAssess.set(doc, 'm1', 'set while the read had failed'), TERMS); await page.waitForTimeout(1500);
+  await page.unroute('**/api/storage/get-many', downA); await page.unroute('**/api/storage/get', downA);
+  const as = JSON.stringify(await get('assess:' + id) || {});
+  if (!as.includes('KEEP-ASSESS')) fail('an answer typed after a failed read wrote over the trainee\'s other assessments: ' + as.slice(0, 200));
+  await page.waitForTimeout(9000); await drawA(); await page.waitForTimeout(2000); await drawA();
+  if (!(await page.$(aSel))) fail('the assessment didn\'t load once the server answered');
+
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets, the transcription or the listening log writes nothing over them');
+  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets, the transcription, the listening log or the assessments writes nothing over them');
 })().catch(e => { console.log('✗ threw: ' + (e && e.stack || e)); process.exit(1); });

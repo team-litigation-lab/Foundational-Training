@@ -171,11 +171,17 @@ async function answersPdf(doc){
 // (the trainee's Assessment and Activities Folder, from 📁 My Drive links: opened when the PDF has to be dropped in by hand)
 async function folderUrl(){ try{ const d = await sharedGet("drive:" + state.traineeId); return (d && d.folder) || ""; }catch(err){ return ""; } }
 const mineKey = () => "assess:" + state.traineeId;
+// (🛡 a failed read isn't "nothing answered yet": sharedGet answers null when the server can't, so a null is checked with a strict
+// read, which throws then. Until the record is read the form waits (and nothing typed is saved), so an answer typed before it came
+// in, or after a failed read, can't be saved as the whole record over every other assessment's answers; it is read again in a few seconds)
 function load(){
   if(!state.traineeId || A.id === state.traineeId) return Promise.resolve();
   if(A.loading) return A.loading;
+  if(Date.now() - (A.failAt || 0) < 8000) return Promise.resolve();
   return A.loading = (async () => {
-    try{ A.rec = (await sharedGet(mineKey())) || {v: 1, docs: {}}; A.review = (await sharedGet("trackerreview:" + state.traineeId)) || {}; A.id = state.traineeId; }catch(err){}
+    try{ const rec = (await sharedGet(mineKey())) || (await sharedGetStrict(mineKey())) || {v: 1, docs: {}};
+      A.review = (await sharedGet("trackerreview:" + state.traineeId)) || {}; A.rec = rec; A.id = state.traineeId; A.failAt = 0; }
+    catch(err){ A.failAt = Date.now(); setTimeout(() => render(), 8500); }
     A.loading = null; render();
   })();
 }
@@ -220,6 +226,7 @@ root.FTAssess = {
   html(doc){
     const f = FORMS[doc]; if(!f) return "";
     if(!A.rec || A.id !== state.traineeId) load();
+    if(state.traineeId && A.id !== state.traineeId) return `<div class="card fp-set fa-form"><p class="fa-muted">${A.failAt ? "Couldn’t load your answers just now. Trying again…" : "Loading your answers…"}</p></div>`;
     const g = graded(doc);
     return `<div class="card fp-set fa-form">${f.intro ? `<section class="fa-part fa-intro">${f.intro}</section>` : ""}${f.parts.map(p => partHtml(doc, p)).join("")}
       <div class="fa-foot">${g ? `<p class="fa-done">✓ Graded ${e(g.when || "")}${g.pending ? " · your trainer grades the essays" : ""}. Your score is on 🏅 My Performance. You can correct your answers and submit again.</p>` : `<p class="fa-muted">Your answers save as you type.</p>`}
@@ -229,7 +236,7 @@ root.FTAssess = {
         <button class="btn btn-ghost btn-sm fa-dl" type="button" onclick="FTAssess.downloadPdf('${doc}')" title="The same PDF, downloaded to this computer: upload it to your Assessment and Activities Folder if saving to the folder doesn’t work">⬇ Download PDF</button></div></div>`;
   },
   set(doc, id, v){
-    if(!state.traineeId) return;
+    if(!state.traineeId || A.id !== state.traineeId) return;   // (not read yet: see load)
     A.rec = A.rec || {v: 1, docs: {}}; A.rec.docs = A.rec.docs || {};
     const d = A.rec.docs[doc] = A.rec.docs[doc] || {answers: {}};
     d.answers[id] = String(v).slice(0, 4000); d.updatedAt = new Date().toISOString();
