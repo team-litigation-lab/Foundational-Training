@@ -125,6 +125,8 @@ jobs:
         run: node .github/scripts/batch-purge.cjs
       - name: A Knowledge Check is taken once (a second attempt isn't saved; a trainer's retry lets one more through)
         run: node .github/scripts/kc-once.cjs
+      - name: A Knowledge Check's score is the Worker's sum of its graded answers, each tied to an answer in the record, never the figure the page sent (worker.js traineeWrite process:<id>)
+        run: node .github/scripts/kc-score.cjs
       - name: Process Questions as a group (a facilitator sets the groups; a member writes only their group's one sheet; graded once, the grade every member's own)
         run: node .github/scripts/pq-groups.cjs
       - name: A trainer's rewording of a Process Question reaches the trainees (they read it; only a trainer writes it)

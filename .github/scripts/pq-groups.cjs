@@ -50,7 +50,7 @@ const failures = []; const fail = (m) => failures.push(m);
   if ((await call('/api/storage/get', { key: 'pqgroup:b103026:7:0' }, d.token)).status !== 403) fail('a trainee read a group sheet through storage');
 
   // Dee was graded on their own before joining: they keep their own
-  await call('/api/storage/set', { key: 'process:' + d.id, value: JSON.stringify({ sets: {}, kc: { 7: { attempts: 1, best: 40, last: { pct: 40 } } } }) }, d.token);
+  await call('/api/storage/set', { key: 'process:' + d.id, value: JSON.stringify({ sets: { 'claims-specialist': { answers: ['Dee answers on their own.'] } }, kc: { 7: { attempts: 1, best: 40, last: { pct: 40, items: [{ sid: 'claims-specialist', i: 0, score: 4 }] } } } }) }, d.token);
   await call('/api/pqgroup/config', { batch: 'B103026', lesson: 7, mode: 'group', groups: [{ name: 'Team Rideshare', ids: [a.id, b.id, d.id] }, { name: 'Team LOR', ids: [c.id] }] }, admin);
 
   // graded once: the score is worked out from the items, and lands in every member's own record

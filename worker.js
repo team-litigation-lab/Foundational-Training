@@ -734,12 +734,30 @@ async function traineeWrite(env, tok, key, value) {
     const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
     // (a count is a whole number from 1: a stored record of any other shape still counts as taken, and none is accepted)
     const n = (r) => { const v = r && r.attempts; return typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : 0; };
+    // 🔒 a new attempt's score is the Worker's sum of its graded answers, not the figure the page sent: last.items (each answer's
+    // 0–10, as js/ft-process.js kcResult keeps them) must each name an answer this record holds, not blank, and no answer twice;
+    // last.pct is worked out again from them, best is the higher of it and the attempt before. An attempt without them isn't kept.
+    const sets = obj(incoming.sets);
+    const graded = (v, w) => {
+      const last = obj(v.last), items = Array.isArray(last.items) ? last.items : null;
+      if (!items || !items.length || items.length > 60) return null;
+      const seen = new Set(), clean = [];
+      for (const it of items) {
+        const x = obj(it), sid = String(x.sid || ""), i = typeof x.i === "number" ? x.i : -1, a = (Array.isArray(obj(sets[sid]).answers) ? sets[sid].answers : [])[i];
+        if (!sid || !Number.isInteger(i) || i < 0 || seen.has(sid + "|" + i) || typeof a !== "string" || !a.trim()) return null;
+        seen.add(sid + "|" + i);
+        clean.push(Object.assign({}, x, { score: Math.max(0, Math.min(10, Math.round(Number(x.score) || 0))) }));
+      }
+      const pct = Math.round(clean.reduce((a, x) => a + x.score, 0) / (10 * clean.length) * 100);
+      const before = w && typeof w.best === "number" && isFinite(w.best) ? Math.max(0, Math.min(100, w.best)) : null;
+      return Object.assign({}, v, { best: before == null ? pct : Math.max(before, pct), last: Object.assign({}, last, { pct, items: clean }) });
+    };
     for (const slot of ["kc", "kcRead"]) {
       const was = obj(existing && existing[slot]), now = obj(incoming[slot]), out = {};
       for (const l of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const w = was[l], v = now[l];
-        if (w) out[l] = v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) ? v : w;   // a new attempt, if one is left
-        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) out[l] = v;   // the first attempt
+        if (w) out[l] = (v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) && graded(v, w)) || w;   // a new attempt, if one is left
+        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) { const g = graded(v, null); if (g) out[l] = g; }   // the first attempt
       }
       if (Object.keys(out).length || slot in incoming || (existing && slot in existing)) incoming[slot] = out;
     }
