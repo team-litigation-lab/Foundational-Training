@@ -2925,6 +2925,11 @@ body.bs-wide main{max-width:none !important;padding-left:6px;padding-right:6px;}
 body.bs-wide .ft-admin-screen{padding-left:10px;padding-right:10px;}
 body.bs-wide .bs-card{padding-left:10px !important;padding-right:10px !important;}
 body.bs-wide .bs-pt-wrap{padding-left:4px;padding-right:4px;}
+/* (📋 My Progress is drawn in the Dashboard's <main class="main-dash">, a one-screen flex column on laptops and desktops
+   (js/eapa-updates.js): the card's overflow:hidden would let it shrink to a 12px strip, so nothing on this page shrinks; the
+   page scrolls instead. Two rules: a browser without :has() still keeps the card whole) */
+main.main-dash > .bs-mine{flex-shrink:0;}
+main.main-dash:has(> .bs-mine) > *{flex-shrink:0;}
 body.bs-wide .ftis-admin{padding-left:12px !important;padding-right:12px !important;}   /* (📦 Intake Packets, wide the same way) */
 .bs-readchk{margin-top:6px;}
 .bs-dnote{margin-top:10px;padding:10px 12px;border:1px solid #D7DEEA;border-radius:8px;background:#FBFCFE;}
