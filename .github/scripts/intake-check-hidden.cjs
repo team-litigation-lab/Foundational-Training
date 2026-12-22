@@ -26,7 +26,21 @@ const failures = []; const fail = (m) => failures.push(m);
   if (!v.docs || v.pct !== '75') fail(`once Day 10's lesson is open the trainee should see every point: ${JSON.stringify(v)}`);
   v = await view({ traineeId: '', isAdmin: true, adminPreview: false, adminUnlockedDays: [] });
   if (!v.docs || v.pct !== '75') fail(`the facilitator should always see every point: ${JSON.stringify(v)}`);
+  // ✍️ the facilitator's manual override: points set by hand (✓/✗ over the automatic), a % by hand, a note — seen by the trainee too
+  const ovView = (who, ov) => page.evaluate(({ ck, who, ov }) => { Object.assign(state, who); const h = FTIntake.checkView(ck, ov);
+    return { pct: (/ftis-ck-pct[^>]*>(\d+)%/.exec(h) || [])[1], manual: /set by the facilitator/.test(h), note: /Recheck the DMV/.test(h), tag: /ftis-ov-tag/.test(h) }; }, { ck, who, ov });
+  const admin = { traineeId: '', isAdmin: true, adminPreview: false, adminUnlockedDays: [] }, early = { traineeId: 'ina-take--b9', isAdmin: false, adminPreview: false, adminUnlockedDays: [], progress: {} };
+  v = await ovView(admin, { rules: { complete: true, identified: true }, note: 'Recheck the DMV form.' });
+  if (v.pct !== '100' || !v.manual || !v.note || !v.tag) fail(`points set by hand don't replace the automatic ones (100%, marked, with the note): ${JSON.stringify(v)}`);
+  v = await ovView(admin, { rules: { naming: false } });
+  if (v.pct !== '50') fail(`a point set to ✗ by hand isn't counted (2 of 4 met = 50%): ${JSON.stringify(v)}`);
+  v = await ovView(admin, { pct: 88 });
+  if (v.pct !== '88' || !v.tag) fail(`a % set by hand isn't the score: ${JSON.stringify(v)}`);
+  v = await ovView(early, { pct: 88, note: 'Recheck the DMV form.' });
+  if (v.pct !== '88' || !v.note) fail(`the trainee doesn't see the facilitator's score and note: ${JSON.stringify(v)}`);
+  v = await ovView(admin, null);
+  if (v.pct !== '75' || v.tag) fail(`no override should leave the automatic check as it is: ${JSON.stringify(v)}`);
   await b.close();
   if (failures.length) { console.error('✗ Intake check hidden test FAILED:\n- ' + failures.join('\n- ')); process.exit(1); }
-  console.log('✓ Intake Packet check: the document-by-document points hidden from the trainee until the Intake Training is over; the facilitator sees them');
+  console.log('✓ Intake Packet check: the document-by-document points hidden from the trainee until the Intake Training is over; the facilitator sees them, and can override any point or the score');
 })().catch((e) => { console.error('✗ Intake check hidden test FAILED:', e && e.stack || e); process.exit(1); });

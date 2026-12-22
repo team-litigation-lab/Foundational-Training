@@ -241,7 +241,7 @@ function packetHtml(){
       <button type="button" class="btn btn-navy btn-sm"${off} onclick="FTIntake.savePacketLink(this)">💾 ${K.packetLink ? "Save again" : "Save"}</button>
       ${K.packetLink ? `<button type="button" class="btn btn-ghost btn-sm" ${K.checking ? "disabled" : ""} onclick="FTIntake.checkPacket(this)">${K.checking ? "Checking… (about a minute)" : "🔎 Check my packet"}</button>` : ""}</div>
       ${K.packetLink ? `<p class="ftis-ws-ok">✓ Linked: <a href="${e(K.packetLink)}" target="_blank" rel="noopener noreferrer">your packet ↗</a>${K.packetFolder ? ` · <a href="${e(K.packetFolder)}" target="_blank" rel="noopener noreferrer">your subfolder ↗</a>` : ""}</p>` : ""}</div>
-    ${look ? "" : K.demoDone ? checkHtml(K.check) : K.check ? `<p class="ftis-ws-ok">✓ Checked. Your trainer reviews the result with you once the demos are done.</p>` : ""}`;
+    ${look ? "" : K.demoDone ? checkHtml(withOv(K.check, (K.mine || {}).override)) : K.check ? `<p class="ftis-ws-ok">✓ Checked. Your trainer reviews the result with you once the demos are done.</p>` : ""}`;
 }
 // 📦 the assigned client: the packet's (saved by the trainer), else the caller of the demo case paired with it
 function clientOf(n){
@@ -260,20 +260,45 @@ function intakeOver(){
     return !!(window.FTDecksDone && FTDecksDone().map(Number).includes(9));
   }catch(err){ return false; }
 }
+/* ✍️ THE FACILITATOR'S MANUAL OVERRIDE (intakeassign:<id>.override, the trainer's record; the trainee reads it):
+   {rules: {<rule id>: true | false}, pct: 0–100 | null, note, at}. A point set by hand replaces the automatic ✓/✗/⏳ and
+   the % is worked out again from the points; a % set by hand replaces that; the note is shown under the result. */
+function withOv(ck, ov){
+  ov = ov && typeof ov === "object" ? ov : null;
+  const set = ov && ov.rules && typeof ov.rules === "object" ? ov.rules : {}, manPct = ov && typeof ov.pct === "number" && isFinite(ov.pct) ? Math.max(0, Math.min(100, Math.round(ov.pct))) : null;
+  if(!ov || (!Object.keys(set).length && manPct == null && !ov.note)) return ck;
+  if(!ck && manPct == null) return null;
+  const base = ck || {at: ov.at, pct: 0, rules: [], docsRead: false};
+  const rules = base.rules.map(r => typeof set[r.id] === "boolean" ? Object.assign({}, r, {pass: set[r.id], auto: r.pass, manual: true}) : r);
+  const scored = rules.filter(r => r.pass !== null), calc = scored.length ? Math.round(100 * scored.filter(r => r.pass).length / scored.length) : base.pct;
+  return Object.assign({}, base, {rules, pct: manPct != null ? manPct : calc, manualPct: manPct != null, overridden: true, ovNote: String(ov.note || ""), ovAt: ov.at || "", noAuto: !ck});
+}
 function forTrainee(ck){
   if(!ck || !isTrainee() || intakeOver()) return ck;
   const rules = ck.rules.filter(r => !DOC_CHECKS.includes(r.id)), scored = rules.filter(r => r.pass !== null);
-  return Object.assign({}, ck, {rules, docsHidden: true, pct: scored.length ? Math.round(100 * scored.filter(r => r.pass).length / scored.length) : ck.pct});
+  return Object.assign({}, ck, {rules, docsHidden: true, pct: ck.manualPct ? ck.pct : scored.length ? Math.round(100 * scored.filter(r => r.pass).length / scored.length) : ck.pct});
 }
 // 🔎 the packet's check (worker.js checkIntakePacket, intakecheck:<id>): each point met or not, and the feedback
-function checkHtml(ck, mini){
+function checkHtml(ck, mini, edit){
   ck = forTrainee(ck);
   if(!ck) return "";
+  const ovSel = r => !edit ? "" : ` <select class="ftis-ov-r" aria-label="Override: ${e(r.label)}" onchange="FTIntakeAdmin.ovRule('${e(edit)}','${e(r.id)}',this.value)">
+      <option value="">${r.manual ? "↩ Automatic (" + (r.auto === null ? "⏳" : r.auto ? "✓" : "✗") + ")" : "Automatic"}</option><option value="1" ${r.manual && r.pass ? "selected" : ""}>✓ Met</option><option value="0" ${r.manual && r.pass === false ? "selected" : ""}>✗ Not met</option></select>`;
   const tone = ck.pct >= 100 ? "ok" : ck.pct >= 70 ? "mid" : "bad";
-  return `<div class="ftis-ck${mini ? " ftis-ck-mini" : ""}"><div class="ftis-ck-h"><span class="ftis-ck-pct ftis-${tone}">${ck.pct}%</span><b>Accuracy &amp; completeness</b>
-      <small>checked ${e(new Date(ck.at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}))}${ck.docsHidden ? "" : ck.docsRead && Array.isArray(ck.docs) ? ` · ${ck.docs.length} document${ck.docs.length === 1 ? "" : "s"} found in the packet` : " · the packet’s pages couldn’t be read"}</small></div>
-    <ul>${ck.rules.map(r => `<li class="${r.pass === null ? "pend" : r.pass ? "ok" : "miss"}">${r.pass === null ? "⏳" : r.pass ? "✓" : "✗"} <b>${e(r.label)}</b>${r.detail ? ` <span>${e(r.detail)}</span>` : ""}</li>`).join("")}</ul>
-    ${ck.feedback ? `<p class="ftis-ck-fb">🧑‍🏫 ${e(ck.feedback)}</p>` : ""}</div>`;
+  return `<div class="ftis-ck${mini ? " ftis-ck-mini" : ""}"><div class="ftis-ck-h"><span class="ftis-ck-pct ftis-${tone}">${ck.pct}%</span><b>Accuracy &amp; completeness</b>${ck.overridden ? ` <span class="ftis-ov-tag" title="Set by the facilitator">✍️ ${ck.manualPct ? "Score set by the facilitator" : "Adjusted by the facilitator"}</span>` : ""}
+      <small>${ck.noAuto ? "not checked automatically" : `checked ${e(new Date(ck.at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}))}`}${ck.noAuto ? "" : ck.docsHidden ? "" : ck.docsRead && Array.isArray(ck.docs) ? ` · ${ck.docs.length} document${ck.docs.length === 1 ? "" : "s"} found in the packet` : " · the packet’s pages couldn’t be read"}</small></div>
+    <ul>${ck.rules.map(r => `<li class="${r.pass === null ? "pend" : r.pass ? "ok" : "miss"}">${r.pass === null ? "⏳" : r.pass ? "✓" : "✗"} <b>${e(r.label)}</b>${r.manual ? ` <em class="ftis-ov-m">✍️ set by the facilitator</em>` : ""}${r.detail ? ` <span>${e(r.detail)}</span>` : ""}${ovSel(r)}</li>`).join("")}</ul>
+    ${ck.ovNote ? `<p class="ftis-ck-fb ftis-ov-note">✍️ <b>Facilitator:</b> ${e(ck.ovNote)}</p>` : ""}
+    ${ck.feedback ? `<p class="ftis-ck-fb">🧑‍🏫 ${e(ck.feedback)}</p>` : ""}${edit ? ovForm(edit, ck) : ""}</div>`;
+}
+// ✍️ the facilitator's override form: the overall % by hand (empty = worked out from the points) and a note to the trainee
+function ovForm(id, ck){
+  const ov = (((TC[id] || {}).a) || {}).override || {};
+  return `<div class="ftis-ov"><b>✍️ Manual override</b> <small>set a point above (✓ Met / ✗ Not met), or the score itself; the trainee sees the result</small>
+    <div class="ftis-ov-row"><label>Score <input type="number" min="0" max="100" step="1" class="ftis-ov-pct" id="ftisOvPct-${e(id)}" value="${typeof ov.pct === "number" ? ov.pct : ""}" placeholder="${ck.noAuto ? "—" : "auto"}" aria-label="Override score (%)">%</label>
+      <input type="text" class="ftis-ov-note-in" id="ftisOvNote-${e(id)}" value="${e(ov.note || "")}" placeholder="Note to the trainee (optional)" aria-label="Override note">
+      <button type="button" class="btn btn-navy btn-sm" onclick="FTIntakeAdmin.ovSave('${e(id)}')">💾 Save</button>
+      ${ck.overridden ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTIntakeAdmin.ovClear('${e(id)}')">↩ Back to automatic</button>` : ""}</div></div>`;
 }
 // 📝 the Intake Worksheet is answered on the platform itself (wsubHtml): no copy to make in Google Drive
 function sheetHtml(el){
@@ -460,7 +485,7 @@ function cardHtml(id){
   const row = (m, v, f, cls) => `<tr><td class="bs-pt-m">${m}</td><td class="bs-pt-v ${cls || ""}">${v}</td><td class="bs-pt-f">${f}</td></tr>`;
   const a = x.a || {}, n = Number(a.packet) || 0, pk = packets()[n] || {}, d = x.d || {};
   const link = u => /^https:\/\//.test(String(u || "")) ? String(u) : "";
-  const pkU = link(d.intakePacket), fU = link(d.intakeFolder), ck = x.ck, c = callById(a.call), ws = x.ws;
+  const pkU = link(d.intakePacket), fU = link(d.intakeFolder), ck = withOv(x.ck, a.override), c = callById(a.call), ws = x.ws;
   const pctCls = p => p >= 100 ? "gs-hi" : p >= 70 ? "gs-mid" : "gs-lo";
   const checking = (AD.checking || {})[id];
   return head
@@ -470,7 +495,7 @@ function cardHtml(id){
     + row("🔎 Accuracy of the files &amp; naming convention", ck ? `${ck.pct}%` : "—",
       // (🔎 Check beside "rule by rule", on the same line: inside the summary, its click kept from opening or closing the rubric)
       (() => { const btn = pkU ? ` <button type="button" class="btn btn-ghost btn-sm" style="margin-left:8px;vertical-align:middle;" ${checking ? "disabled" : ""} onclick="event.preventDefault();event.stopPropagation();FTIntakeAdmin.check('${e(id)}')">${checking ? "Checking…" : "🔎 Check"}</button>` : "";
-        return ck ? `<details open><summary>Each document extracted and named by the convention, rule by rule${btn}</summary>${checkHtml(ck, true)}</details>` : "Not checked" + btn; })(), ck ? pctCls(ck.pct) : "")
+        return ck ? `<details open><summary>Each document extracted and named by the convention, rule by rule${btn}</summary>${checkHtml(ck, true, id)}</details>` : "Not checked" + btn + ovForm(id, {noAuto: true}); })(), ck ? pctCls(ck.pct) : "")
     // (no 🎬 Demo case row: the trainer runs the demo's case from Ring Channel's Scenario Picker)
     // (📝 the Intake Worksheet isn't here: its grade, its comment and the trainee's answers are under its score, in ✍️ Knowledge
     // Checks, Assessments & Activities → 📝 Activities on the same page — js/ft-batch-sheet.js, FTIntake.wsGradeHtml)
@@ -567,6 +592,23 @@ window.FTIntakeAdmin = {
     }catch(err){ toast("Couldn’t save. Check your connection."); }
     btn.disabled = false; if(onSheet()) render();
   },
+  // ✍️ the manual override, saved on the trainee's intakeassign record (writeAssign: read again first, one write at a time)
+  async ovWrite(id, f){
+    const x = TC[id] = TC[id] || {}, cur = Object.assign({rules: {}}, ((x.a || AD.recs[id] || {}).override) || {});
+    const next = f(Object.assign({}, cur, {rules: Object.assign({}, cur.rules)}));
+    const empty = !next || (!Object.keys(next.rules || {}).length && next.pct == null && !next.note);
+    const ov = empty ? null : Object.assign(next, {at: new Date().toISOString()});
+    try{ await writeAssign(id, {override: ov}); }catch(err){ toast("Couldn’t save. Check your connection."); return false; }
+    x.a = Object.assign({}, x.a || AD.recs[id] || {}, {override: ov}); render(); return true;
+  },
+  ovRule(id, rid, v){ return this.ovWrite(id, o => { if(v === "") delete o.rules[rid]; else o.rules[rid] = v === "1"; return o; }).then(ok => ok && toast(v === "" ? "↩ Back to the automatic check for that point" : "✍️ Saved: the trainee sees it")); },
+  ovSave(id){
+    const pi = document.getElementById("ftisOvPct-" + id), ni = document.getElementById("ftisOvNote-" + id);
+    const raw = pi ? String(pi.value).trim() : "", n = raw === "" ? null : Number(raw);
+    if(n != null && !(isFinite(n) && n >= 0 && n <= 100)){ toast("The score is 0 to 100."); return; }
+    return this.ovWrite(id, o => Object.assign(o, {pct: n == null ? null : Math.round(n), note: ni ? String(ni.value).trim().slice(0, 600) : ""})).then(ok => ok && toast("✍️ Override saved: the trainee sees it"));
+  },
+  ovClear(id){ return this.ovWrite(id, () => null).then(ok => ok && toast("↩ Back to the automatic check")); },
   // 🔎 a trainee's corrected packet and subfolder, checked now (worker.js /api/intake/check)
   async check(id){
     AD.checking = AD.checking || {}; if(AD.checking[id]) return;
@@ -576,7 +618,7 @@ window.FTIntakeAdmin = {
     try{ const n = Number(rec.packet) || 0, pk = packets()[n] || {}, c = callById(rec.call);
       r = await authFetch("/api/intake/check", {id, client: pk.client || (c && c.name) || ""}); j = await r.json().catch(() => null); }catch(err){}
     delete AD.checking[id];
-    if(r && r.ok && j && j.check){ (TC[id] = TC[id] || {}).ck = j.check; toast(`🔎 ${j.check.pct}%`); } else toast((j && j.error) || "The check didn’t finish. Try again in a moment.");
+    if(r && r.ok && j && j.check){ (TC[id] = TC[id] || {}).ck = j.check; toast(`🔎 ${withOv(j.check, ((TC[id] || {}).a || {}).override).pct}%`); } else toast((j && j.error) || "The check didn’t finish. Try again in a moment.");
     render();
   },
   async assign(id, v){
@@ -688,7 +730,7 @@ window.FTIntake = {
   pkLater(){ const o = document.getElementById("ftisPkPop"); if(o) o.remove(); try{ localStorage.setItem("ft-pk-notice:" + state.traineeId, new Date().toISOString().slice(0, 10)); }catch(err){} },
   pkMissing: () => pkMissing(),
   // (🔎 the packet's check as the viewer sees it: a trainee sees the document-by-document points after the Intake Training)
-  checkView: (ck) => checkHtml(ck),
+  checkView: (ck, ov) => checkHtml(withOv(ck, ov)),
   dlPacket(b, view){ const n = Number((K.mine || {}).packet) || 0; return packetBlob({n}, b, view, `Intake Packet ${n}.pdf`); },
   data,
   cardHtml,   // 📦 a trainee's Intake Packet on their 📋 Batch Sheet page
@@ -729,7 +771,7 @@ window.FTIntake = {
     let j = null, r = null;
     try{ r = await authFetch("/api/intake/check", {client: clientOf(Number((K.mine || {}).packet) || 0)}); j = await r.json().catch(() => null); }catch(err){}
     K.checking = false;
-    if(r && r.ok && j && j.check){ K.check = j.check; paint(); toast(`🔎 Your packet: ${forTrainee(j.check).pct}%`); return; }
+    if(r && r.ok && j && j.check){ K.check = j.check; paint(); toast(`🔎 Your packet: ${forTrainee(withOv(j.check, (K.mine || {}).override)).pct}%`); return; }
     paint(); toast((j && j.error) || "The check didn’t finish. Try again in a moment.");
   },
   // 💾 the trainee's own document links, into drive:<id>.intakeDocs (read fresh first: the record holds their six links too)
@@ -869,6 +911,10 @@ window.render = function(){
 .ftis-ck-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;} .ftis-ck-h small{color:#5F6368;} .ftis-ck ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px;}
 .ftis-ck li{margin:3px 0;} .ftis-ck li.ok{color:#14532D;} .ftis-ck li.miss{color:#9B1C1C;} .ftis-ck li.pend{color:#8A4A00;} .ftis-ck li span{color:#3C4043;font-weight:400;}
 .ftis-ck-pct{display:inline-block;min-width:44px;text-align:center;padding:2px 8px;border-radius:8px;font-weight:800;} .ftis-ok{background:#D7F0DE;color:#14532D;} .ftis-mid{background:#FFF1D6;color:#8A4A00;} .ftis-bad{background:#FDE2E1;color:#9B1C1C;}
+.ftis-ov-tag{font-size:12px;font-weight:700;color:#6A1B9A;background:#F3E8FA;border-radius:999px;padding:2px 8px;} .ftis-ov-m{font-size:12px;font-style:normal;color:#6A1B9A;font-weight:700;}
+.ftis-ov-r{margin-left:6px;font-size:12px;padding:1px 4px;border:1px solid #C9CEDC;border-radius:6px;} .ftis-ck-fb.ftis-ov-note{border-left-color:#6A1B9A;background:#F8F2FC;}
+.ftis-ov{margin:10px 0 0;padding:8px 10px;border:1px dashed #B9A3D0;border-radius:8px;background:#FBF8FE;font-size:14px;} .ftis-ov small{color:#5F6368;}
+.ftis-ov-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px;} .ftis-ov-pct{width:70px;padding:4px 6px;} .ftis-ov-note-in{flex:1 1 260px;min-width:180px;padding:5px 8px;border:1px solid #C9CEDC;border-radius:6px;}
 .ftis-ck-fb{margin:8px 0 0;padding:8px 10px;border-left:4px solid #DB8437;background:#FFF8EF;border-radius:6px;font-size:14px;line-height:1.5;}
 .ftis-ckcell{min-width:180px;} .ftis-ckcell details summary{cursor:pointer;} .ftis-ck-mini{width:460px;max-width:60vw;font-size:13px;box-sizing:border-box;} .ftis-ck-mini, .ftis-ck-mini *{white-space:normal;}
 .ftis-pk-look{background:#EEF2FF;border-left:4px solid #343A5C;border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px;color:#1B1E2E;}
