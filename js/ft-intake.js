@@ -249,12 +249,29 @@ function clientOf(n){
   if(!mockCalls() && !PK.failed) packs().catch(() => {});
   const c = callById((K.mine || {}).call) || (mockCalls() ? pairedCall(n) : null); return c && c.name ? c.name : "";
 }
+// 🔒 the packet's document-by-document check (every document extracted, each correctly identified) is the
+//  facilitator's until the Intake Training is over: a trainee sees it once Day 10's lesson is open for them, or
+//  they have finished Day 9; until then those points are left out of what they see, and of the % shown to them
+const DOC_CHECKS = ["complete", "identified"];
+function intakeOver(){
+  try{
+    const D = window.FTDayDecks, l10 = D && D.lessonOfDay ? D.lessonOfDay(10) : null;
+    if(l10 != null && typeof dayUnlocked === "function" && dayUnlocked(Number(l10))) return true;
+    return !!(window.FTDecksDone && FTDecksDone().map(Number).includes(9));
+  }catch(err){ return false; }
+}
+function forTrainee(ck){
+  if(!ck || !isTrainee() || intakeOver()) return ck;
+  const rules = ck.rules.filter(r => !DOC_CHECKS.includes(r.id)), scored = rules.filter(r => r.pass !== null);
+  return Object.assign({}, ck, {rules, docsHidden: true, pct: scored.length ? Math.round(100 * scored.filter(r => r.pass).length / scored.length) : ck.pct});
+}
 // 🔎 the packet's check (worker.js checkIntakePacket, intakecheck:<id>): each point met or not, and the feedback
 function checkHtml(ck, mini){
+  ck = forTrainee(ck);
   if(!ck) return "";
   const tone = ck.pct >= 100 ? "ok" : ck.pct >= 70 ? "mid" : "bad";
   return `<div class="ftis-ck${mini ? " ftis-ck-mini" : ""}"><div class="ftis-ck-h"><span class="ftis-ck-pct ftis-${tone}">${ck.pct}%</span><b>Accuracy &amp; completeness</b>
-      <small>checked ${e(new Date(ck.at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}))}${ck.docsRead && Array.isArray(ck.docs) ? ` · ${ck.docs.length} document${ck.docs.length === 1 ? "" : "s"} found in the packet` : " · the packet’s pages couldn’t be read"}</small></div>
+      <small>checked ${e(new Date(ck.at).toLocaleString([], {dateStyle: "medium", timeStyle: "short"}))}${ck.docsHidden ? "" : ck.docsRead && Array.isArray(ck.docs) ? ` · ${ck.docs.length} document${ck.docs.length === 1 ? "" : "s"} found in the packet` : " · the packet’s pages couldn’t be read"}</small></div>
     <ul>${ck.rules.map(r => `<li class="${r.pass === null ? "pend" : r.pass ? "ok" : "miss"}">${r.pass === null ? "⏳" : r.pass ? "✓" : "✗"} <b>${e(r.label)}</b>${r.detail ? ` <span>${e(r.detail)}</span>` : ""}</li>`).join("")}</ul>
     ${ck.feedback ? `<p class="ftis-ck-fb">🧑‍🏫 ${e(ck.feedback)}</p>` : ""}</div>`;
 }
@@ -670,6 +687,8 @@ async function packetBlob(body, b, view, fname){
 window.FTIntake = {
   pkLater(){ const o = document.getElementById("ftisPkPop"); if(o) o.remove(); try{ localStorage.setItem("ft-pk-notice:" + state.traineeId, new Date().toISOString().slice(0, 10)); }catch(err){} },
   pkMissing: () => pkMissing(),
+  // (🔎 the packet's check as the viewer sees it: a trainee sees the document-by-document points after the Intake Training)
+  checkView: (ck) => checkHtml(ck),
   dlPacket(b, view){ const n = Number((K.mine || {}).packet) || 0; return packetBlob({n}, b, view, `Intake Packet ${n}.pdf`); },
   data,
   cardHtml,   // 📦 a trainee's Intake Packet on their 📋 Batch Sheet page
@@ -710,7 +729,7 @@ window.FTIntake = {
     let j = null, r = null;
     try{ r = await authFetch("/api/intake/check", {client: clientOf(Number((K.mine || {}).packet) || 0)}); j = await r.json().catch(() => null); }catch(err){}
     K.checking = false;
-    if(r && r.ok && j && j.check){ K.check = j.check; paint(); toast(`🔎 Your packet: ${j.check.pct}%`); return; }
+    if(r && r.ok && j && j.check){ K.check = j.check; paint(); toast(`🔎 Your packet: ${forTrainee(j.check).pct}%`); return; }
     paint(); toast((j && j.error) || "The check didn’t finish. Try again in a moment.");
   },
   // 💾 the trainee's own document links, into drive:<id>.intakeDocs (read fresh first: the record holds their six links too)
