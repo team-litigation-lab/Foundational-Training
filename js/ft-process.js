@@ -314,7 +314,9 @@ async function load(id){
   // (an admin with no trainee signed in — 🛡 or 👁 Trainee view: an empty sheet to look at, not a read of "process:" + nothing)
   if(!id){ FP.id = id; FP.err = ""; FP.data = {v:1, sets:{}}; FP.driveFolder = ""; return; }
   FP.loading = true; FP.err = ""; FP.id = id;
-  try{ FP.data = (await sharedGet("process:"+id)) || {v:1, sets:{}}; if(!FP.data.sets) FP.data.sets = {};
+  // (🛡 sharedGet answers null when the server can't: a null is checked with a strict read, which throws then, so a failed read
+  // shows "Couldn't load your answers" instead of empty sheets whose first answer typed would be saved over all the others)
+  try{ FP.data = (await sharedGet("process:"+id)) || (await sharedGetStrict("process:"+id)) || {v:1, sets:{}}; if(!FP.data.sets) FP.data.sets = {};
     const dv = await sharedGet("drive:"+id).catch(() => null); FP.driveFolder = (dv && dv.folder) || ""; }
   catch(err){ FP.err = "Couldn't load your answers. Check your connection and try again."; }
   FP.loading = false;

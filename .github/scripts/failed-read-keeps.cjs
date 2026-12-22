@@ -1,7 +1,9 @@
 // 🛡 A failed read is never taken for "no record yet": when the server can't answer (a 503, a dropped connection) as a trainee
 //   opens their 📋 Task Tracker page (js/ft-drive.js), the page doesn't show their Drive links as empty, and the day's links
 //   they submit next don't write an empty record over the six links and the earlier days they saved before. The page reads
-//   the record again once the server answers, and the save keeps everything.
+//   the record again once the server answers, and the save keeps everything. The same for ✍️ Process Questions
+//   (js/ft-process.js): with their answer sheets' read failed, the page says it couldn't load them, rather than showing
+//   empty sheets whose first answer typed would be saved over every other sheet.
 // Usage: NODE_PATH=…/node_modules node .github/scripts/failed-read-keeps.cjs http://localhost:8787/
 const { chromium } = require('playwright');
 const signIn = require('./sign-in.cjs');
@@ -41,7 +43,22 @@ const failures = []; const fail = m => failures.push(m);
   const after = JSON.stringify(await get('drive:' + id) || {});
   for (const k of ['KEEPTRACKER123456', 'KEEPMONITOR123456', 'KEEPDAY1']) if (!after.includes(k)) fail(`submitting the day's links after a failed read lost ${k}: ${after.slice(0, 200)}`);
 
+  // ✍️ Process Questions: answers on another lesson's sheet, and the server can't answer the read as the trainee opens them
+  const sets = await page.evaluate(() => { const a = ftKcQuestions(1).map(x => x.set.id), b = ftKcQuestions(2).map(x => x.set.id); return { one: a[0], two: b[0] }; });
+  await put('process:' + id, { v: 1, sets: { [sets.two]: { answers: ['KEEP-ANSWER: my answer to the first question'], submittedAt: '', updatedAt: '2025-02-04T10:00:00Z' } } });
+  const hitP = route => (route.request().postData() || '').includes('process:' + id);
+  const downP = route => hitP(route) ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }) : route.fallback();
+  await page.route('**/api/storage/get-many', downP); await page.route('**/api/storage/get', downP);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+  await page.evaluate(() => { goto('process'); if (window.FTProcess && FTProcess.openLesson) FTProcess.openLesson(1); }); await page.waitForTimeout(2000);
+  const box = await page.$('main textarea[oninput*="FTProcess.set"]:not([readonly])');
+  if (box) { await box.fill('A new answer typed while the read had failed'); await page.waitForTimeout(1800); fail('with the read of the answer sheets failed, the page showed empty sheets to type in'); }
+  else if (!/couldn.t load your answers/i.test(await page.evaluate(() => (document.querySelector('main') || {}).innerText || ''))) fail('with the read of the answer sheets failed, the page didn\'t say it couldn\'t load them');
+  await page.unroute('**/api/storage/get-many', downP); await page.unroute('**/api/storage/get', downP);
+  const proc = JSON.stringify(await get('process:' + id) || {});
+  if (!proc.includes('KEEP-ANSWER')) fail('an answer typed after a failed read wrote over the trainee\'s other answer sheets: ' + proc.slice(0, 200));
+
   await browser.close();
   if (failures.length) { console.log('✗ Failed read test\n  ' + failures.join('\n  ')); process.exit(1); }
-  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link');
+  console.log('✓ A failed read of the trainee\'s Drive links shows no empty form, is read again, and the next save keeps every link; a failed read of the answer sheets says so and writes nothing over them');
 })().catch(e => { console.log('✗ threw: ' + (e && e.stack || e)); process.exit(1); });
