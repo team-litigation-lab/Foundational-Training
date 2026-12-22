@@ -137,6 +137,19 @@ async function workerChecks() {
     if (benWs.score !== 85 || benWs.status !== 'Passed') fail(`Cara's Intake Worksheet score wasn't saved: ${JSON.stringify(benWs)}`);
     const onCard = await page.evaluate(async () => window.ftTrainerItems({ rec: { 'labreview:': await sharedGet('labreview:cara-lim--b103026') }, shared: {} }).find(x => x.ref === 'act:intake-worksheet'));
     if (!onCard || onCard.pct !== 85) fail(`the graded Intake Worksheet isn't on Cara's Score Card: ${JSON.stringify(onCard)}`);
+    // 📅 the Attorney Calendar Management Activity is scored all or nothing per item: the items fully right out of 19, read on the
+    // 5-point scale (4/19 = 1.05/5), kept as their share (21%) — not a % typed in, nor the calendar mock call's scorecard
+    await page.evaluate(q => FTMockScores.find(q), 'attorney calendar'); await page.waitForTimeout(400);
+    await page.evaluate(q => FTMockScores.find(q), 'cara'); await page.waitForTimeout(600);
+    { const f = await page.evaluate(() => ({ act: document.querySelector('.fms-act').value, cal: !!document.querySelector('.fms-foot input[data-cal19]'), lab: ((document.querySelector('.fms-cal19') || {}).textContent || '').replace(/\s+/g, ' ') }));
+      if (f.act !== 'atty-calendar-activity' || !f.cal || !/Items fully right/.test(f.lab) || !/\/ 19/.test(f.lab)) fail(`the Attorney Calendar Management Activity isn't scored as items right out of 19: ${JSON.stringify(f)}`); }
+    await page.fill('.fms-foot input[data-cal19]', '4');
+    { const t = await page.evaluate(() => (document.querySelector('[data-cal19-of5]') || {}).textContent || '');
+      if (!/= 1\.05\/5 \(21%\)/.test(t)) fail(`4 items right doesn't read 1.05/5 (21%): ${t}`); }
+    await page.click('[data-ms-save]'); await page.waitForTimeout(1500);
+    { const c = (((await get('labreview:cara-lim--b103026')) || {}).acts || {})['atty-calendar-activity'] || {};
+      const it = await page.evaluate(async () => window.ftTrainerItems({ rec: { 'labreview:': await sharedGet('labreview:cara-lim--b103026') }, shared: {} }).find(x => x.ref === 'act:atty-calendar-activity'));
+      if (c.score !== 21 || !it || it.of19 !== 4 || it.mark5 !== 1.05) fail(`4/19 wasn't saved as 21% and read back as 4/19 = 1.05/5: ${JSON.stringify(c)} ${JSON.stringify(it)}`); }
     // 📊 every trainee's score for the activity, at once: an activity searched for opens the table; a name opens that trainee
     await page.evaluate(q => FTMockScores.find(q), 'intake worksheet'); await page.waitForTimeout(500);
     const tbl = await page.evaluate(() => ({ open: !!(document.querySelector('.fms-all') || {}).open, rows: [...document.querySelectorAll('.fms-all-tbl tbody tr')].map(r => [...r.cells].map(c => c.innerText.trim())) }));

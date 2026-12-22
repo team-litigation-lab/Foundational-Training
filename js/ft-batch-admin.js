@@ -396,7 +396,7 @@ function renderMockScores(){
     <div class="fms-savebar"><span class="fms-result ${d.status === "Passed" ? "ok" : d.status === "Failed" ? "bad" : d.status === "Redo" ? "mid" : ""}">Result: <b data-ms-result>${e(d.status)}</b></span>
       ${rb && window.ftSandwichBtn ? ftSandwichBtn(`FTMockScores.sandwich('${id}', this)`) : ""}<button class="btn btn-ghost btn-sm fms-redo" onclick="FTMockScores.redo('${id}')" title="${d.redo ? "Count this score on the scorecards again" : "Ask the trainee to do it again: the score stays off the scorecards until it is re-done"}">${d.redo ? "✓ Redo asked · undo" : "↻ Ask for a Redo"}</button><button class="btn btn-ghost btn-sm" data-ms-undo ${d.dirty && hasSaved(r.id) ? "" : "hidden"} onclick="FTMockScores.undo('${id}')" title="Put this sheet back to what is saved">↩ Undo changes</button>${saveBtn}<button class="btn btn-ghost btn-sm fms-tool" onclick="FTMockScores.refresh()" title="Read the batch and the saved scores again" aria-label="Refresh">↻</button></div>
     <div class="fms-foot">
-      <label>Score (%) <input type="number" min="0" max="100" data-score value="${e(d.score)}" oninput="FTMockScores.score('${id}',this.value)"></label>
+      ${a.id === CAL_ACT ? cal19Html(id, d) : `<label>Score (%) <input type="number" min="0" max="100" data-score value="${e(d.score)}" oninput="FTMockScores.score('${id}',this.value)"></label>`}
       <label>Facilitated by <select class="fms-fac" data-prev="${e(d.facilitator || "")}" onchange="if(ftFacOther(this)) FTMockScores.field('${id}','facilitator',this.value)">${ftFacOptions(facNames(), d.facilitator)}</select></label>
       <label>Date <input type="date" data-date value="${e(d.date)}" onchange="FTMockScores.field('${id}','date',this.value)"></label>
       <label class="fms-cmt">Comment <span>the trainee sees it</span><textarea rows="2" oninput="FTMockScores.field('${id}','comment',this.value)" placeholder="What went well, what to improve">${e(d.comment)}</textarea></label>
@@ -415,7 +415,7 @@ function refreshCol(id){
   if(box){
     const avg = rb ? RUB().average(rb, d.scores) : null;
     const av = box.querySelector("[data-avg]"); if(av) av.textContent = avgTxt(avg);
-    const s = box.querySelector("[data-score]"); if(s && !d.scoreTyped){ d.score = avg == null ? "" : String(Math.round(avg / 5 * 100)); s.value = d.score; }
+    const s = box.querySelector("[data-score]"); if(s && !d.scoreTyped && !s.hasAttribute("data-cal19")){ d.score = avg == null ? "" : String(Math.round(avg / 5 * 100)); s.value = d.score; }
     autoStatus(d);
     const dt = box.querySelector("[data-date]"); if(dt && !dt.value) dt.value = d.date;
   }
@@ -463,7 +463,27 @@ function restoreDrafts(){
 }
 setInterval(keepDrafts, 2000);
 window.addEventListener("beforeunload", ev => { keepDrafts(); if(dirtyAll().length){ ev.preventDefault(); ev.returnValue = ""; } });
+/* 📅 The Attorney Calendar Management Activity is scored ALL OR NOTHING PER ITEM, not like the calendar mock call: the items fully
+   right out of 19, read on the 5-point scale (4/19 = 1.05/5). The trainer types the items right; the score kept is their share
+   (Math.round(n / 19 × 100), 21 for 4), which ftTrainerItems reads back as n/19 (its mark5 n/19 × 5) — the Portal's Calendaring
+   Activity fills it the same way. */
+const CAL_ACT = "atty-calendar-activity";
+const of19 = v => { if(v === "" || v == null || !isFinite(Number(v))) return null; const n = Math.round(Number(v) * 19 / 100);
+  return n >= 0 && n <= 19 && Math.round(n / 19 * 100) === Math.round(Number(v)) ? n : null; };
+const cal19Txt = n => n == null ? "" : `= ${(Math.round(n / 19 * 500) / 100).toFixed(2)}/5 (${Math.round(n / 19 * 100)}%)`;
+function cal19Html(id, d){
+  const n = of19(d.score), odd = d.score !== "" && d.score != null && n == null;
+  return `<label class="fms-cal19" title="All or nothing per item: an item counts only when every part of it is right">Items fully right
+    <input type="number" min="0" max="19" step="1" data-score data-cal19 value="${n == null ? "" : n}"${odd ? ` placeholder="${e(d.score)}%"` : ""} oninput="FTMockScores.cal19('${id}',this)" aria-label="Items fully right, out of 19"> / 19
+    <b data-cal19-of5>${cal19Txt(n)}</b>${odd ? ` <small>saved as ${e(d.score)}%</small>` : ""}</label>`;
+}
 window.FTMockScores = {
+  // 📅 the Attorney Calendar Management Activity: the items right out of 19, kept as their share
+  cal19(id, el){ const raw = String(el.value).trim(), n = raw === "" ? null : Number(raw), ok = n != null && Number.isInteger(n) && n >= 0 && n <= 19;
+    el.setAttribute("aria-invalid", String(raw !== "" && !ok));
+    if(raw !== "" && !ok) return;
+    FTMockScores.score(id, ok ? String(Math.round(n / 19 * 100)) : "");
+    const o = el.parentNode && el.parentNode.querySelector("[data-cal19-of5]"); if(o) o.textContent = cal19Txt(ok ? n : null); },
   // ⬇ the batch's Mock Call & Demo Scorecards (the same file as its ⬇ Records: every criterion, score and feedback)
   async download(){
     if(MS.dl || !MS.batch) return; MS.dl = true; render();
@@ -888,6 +908,9 @@ window.FTBatchAdmin = {archive:archiveDialog};
 .fms-tbl [data-avg]{white-space:nowrap;}
 .fms-foot label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--navy);}
 .fms-foot label span{font-weight:500;color:var(--ink-soft);font-size:12px;}
+.fms-foot label.fms-cal19{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;}
+.fms-foot label.fms-cal19 input{width:64px;}
+.fms-foot label.fms-cal19 small{font-weight:500;color:var(--ink-soft);}
 .fms-foot input{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;} .fms-foot input[type=number]{width:90px;}
 .fms-foot .fms-fac{width:220px;max-width:100%;} .fms-foot .fms-cmt{flex:1 1 320px;} .fms-foot textarea{font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;width:100%;box-sizing:border-box;min-height:56px;}
 .fms-note{margin:10px 0 0;}

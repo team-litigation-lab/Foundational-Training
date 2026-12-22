@@ -856,7 +856,7 @@ function lessonScore(p, l){
   const seen = new Set(), prs = [];
   // (an answer sheet graded on the platform has no id, only its assess: Day 3's Reception Listening Activity)
   days.forEach(d => dayStatus(p, d).forEach(x => { const k = kindOf(x.it), once = x.it.at + "|" + (x.it.id || x.it.assess);
-    if((k === "practice" || k === "mock") && x.score && !seen.has(once)){ seen.add(once); prs.push({t: x.it.t, pct: x.score.pct}); } }));
+    if((k === "practice" || k === "mock") && x.score && !seen.has(once)){ seen.add(once); prs.push({t: x.it.t, pct: x.score.pct, of19: x.score.of19}); } }));
   const pr = avgOf(prs.map(x => x.pct));
   // 📤 the end-of-shift check of its days
   const comp = ((R.src || {})["trackerreview:"] || {}).compliance || {};
@@ -878,7 +878,7 @@ function scoreCardTable(){
         .concat(...S.map((x, i) => { const nm = `${L[i].id}. ${lessonName(L[i].id)}`;
           return [
             window.ftReference ? refCell({v: pct(x.kc)}, `${nm} · Knowledge Checks`) : {v: pct(x.kc), f: x.kc == null ? `${nm} · Knowledge Checks: not graded yet` : `${nm} · Knowledge Checks: ${x.kcs.map(y => `${y.k.title} ${y.g.pct}% (${y.g.how})`).join("; ")}`, cls: "gs-num " + tone(x.kc)},
-            {v: pct(x.pr), f: x.pr == null ? `${nm} · Practice: nothing scored yet` : `${nm} · Practice: ${x.prs.map(y => `${y.t.replace(/\s*\(.*$/, "")} ${y.pct}%`).join("; ")}`, cls: "gs-num " + tone(x.pr)},
+            {v: pct(x.pr), f: x.pr == null ? `${nm} · Practice: nothing scored yet` : `${nm} · Practice: ${x.prs.map(y => `${y.t.replace(/\s*\(.*$/, "")} ${y.of19 ? `${y.of19} (${y.pct}%)` : y.pct + "%"}`).join("; ")}`, cls: "gs-num " + tone(x.pr)},
             window.ftReference ? refCell({v: pct(x.cl)}, `${nm} · Classroom & outputs (the end-of-shift check)`) : {v: pct(x.cl), f: x.cl == null ? `${nm} · Classroom & outputs: no checked day yet` : `${nm} · Classroom & outputs: ${x.cds.map(y => `Day ${y.n} (${y.date}) ${y.pct}%`).join("; ")} — the end-of-shift check`, cls: "gs-num " + tone(x.cl)},
             {v: pct(x.avg), f: x.avg == null ? `${nm}: nothing to average yet` : `${nm} · Average = the average of ${[x.kc, x.pr, x.cl].filter(v => v != null).length} (${[x.kc, x.pr, x.cl].filter(v => v != null).map(v => Math.round(v) + "%").join(" + ")}) = ${Math.round(x.avg)}%`, cls: "gs-num gs-calc gs-bold " + tone(x.avg)},
             {v: x.fb ? (x.fb.rating || "Sent") : "", f: x.fb ? `${nm} · Trainer: ${x.fb.rating || ""}${x.fb.summary ? " — " + String(x.fb.summary).replace(/\s+/g, " ").slice(0, 400) : ""}` : `${nm}: no feedback sent yet`, cls: "gs-txt " + (x.fb ? ratingTone(x.fb.rating) : "")}]; }));
@@ -1838,7 +1838,9 @@ function scoreOf(R, d, it, p){
   // (🗓 Day 5's Attorney Calendar Management Activity: scored — the trainer's score on 🧑‍🏫 Graders, which the Portal's Calendaring
   // Activity fills — else the Calendar Activity Check's share of fields right)
   if(it.id === "calactivity"){ const a = (((src["labreview:"] || {}).acts) || {})["atty-calendar-activity"];
-    if(a && a.score != null && a.score !== "" && a.status !== "Redo" && !a.redo) return {pct: numOr(a.score), how: `trainer's score on 🧑‍🏫 Graders${a.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}${a.date ? ", " + a.date : ""}`};
+    // (all or nothing per item: the items right out of 19, on the 5-point scale — 4/19 = 1.05/5 — shown so, its % counted)
+    if(a && a.score != null && a.score !== "" && a.status !== "Redo" && !a.redo){ const v = numOr(a.score), n = Math.round(v * 19 / 100), ok = n >= 0 && n <= 19 && Math.round(n / 19 * 100) === Math.round(v);
+      return {pct: v, of19: ok ? `${n}/19 = ${(Math.round(n / 19 * 500) / 100).toFixed(2)}/5` : null, how: `trainer's score on 🧑‍🏫 Graders${ok ? `, ${n} of 19 items fully right (all or nothing per item)` : ""}${a.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}${a.date ? ", " + a.date : ""}`}; }
     const ci = typeof window.ftCalCheckItems === "function" ? (ftCalCheckItems({rec: {"calcheck:": src["calcheck:"]}}) || [])[0] : null;
     return ci && typeof ci.pct === "number" ? {pct: ci.pct, how: `the Calendar Activity Check: ${ci.note || ""}`} : null; }
   // (📤 Day 11's LOR Drafting Activity: the trainer's score on 🧑‍🏫 Graders, from the letters handed in on Drive)
@@ -1868,7 +1870,7 @@ function dayStatus(p, d){
 }
 // a set of activities as a score: the average of the scored ones, with each one's score for the bar above the sheet
 const scoreLine = xs => { const sc = xs.filter(y => y.score); return {avg: sc.length ? Math.round(avgOf(sc.map(y => y.score.pct))) : null, n: sc.length,
-  why: sc.map(y => `${y.it.t.replace(/\s*\(.*$/, "")} ${y.score.pct}% (${y.score.how})`).join("; ")}; };
+  why: sc.map(y => `${y.it.t.replace(/\s*\(.*$/, "")} ${y.score.of19 ? `${y.score.of19} (${y.score.pct}%)` : y.score.pct + "%"} (${y.score.how})`).join("; ")}; };
 function daysTable(){
   const ppl = people(), D = dayList();
   return {id: "days", title: "📅 Day by Day", note: `${meOn() ? "Your" : "Each trainee's"} scores on each training day: the average of the day's scored activities (the Knowledge Check, the Mock Call / Demo the trainer scored, the tools' grades, a 📝 Answer Sheet graded on the platform). A day with work done but nothing scored yet shows how many are done. Click a cell for each activity's score.  ✓ = every activity of the day done.`,
@@ -1885,7 +1887,7 @@ function daysTable(){
           return {v: sl.avg != null ? pct(sl.avg) : n ? `${n} / ${xs.length} done` : "", f: `${label}, Days 1–${D.length}: ${sl.avg != null ? `average ${sl.avg}% of ${sl.n} scored (${sl.why}). ` : "nothing scored yet. "}${n} of ${xs.length} done${left.length ? ". Still to do: " + left.slice(0, 6).map(y => y.it.t).join("; ") + (left.length > 6 ? "…" : "") : ""}`,
             cls: "bs-lesson " + (sl.avg != null ? tone(sl.avg) : xs.length && n === xs.length ? "gs-hi" : n ? "gs-mid" : ""),
             // (in the trainee's table, a table: each activity, its score or Done / Not yet, and how it was found)
-            parts: xs.map(y => ({name: y.it.t, v: y.score ? y.score.pct + "%" : y.done ? "Done" : "Not yet", tone: y.score ? tone(y.score.pct) : y.done ? "gs-hi" : "gs-lo",
+            parts: xs.map(y => ({name: y.it.t, v: y.score ? (y.score.of19 || y.score.pct + "%") : y.done ? "Done" : "Not yet", tone: y.score ? tone(y.score.pct) : y.done ? "gs-hi" : "gs-lo",
               text: y.score ? y.score.how || "" : y.manual ? "Ticked done by the trainer" : (y.auto && y.auto.how) || ""}))}; }),
           D.map((d, i) => { const x = st[i], n = x.filter(y => y.done).length, done = x.length && n === x.length, sl = scoreLine(x);
           const left = x.filter(y => !y.done).map(y => y.it.t);
