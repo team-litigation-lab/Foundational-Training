@@ -189,8 +189,8 @@ const failures = []; const fail = m => failures.push(m);
   // Check (90%) and her Reception Mock Call (76%, Practice of the Reception lesson)
   const scd = by('scorecard'), sa = scd.rows.find(r => /Ada/.test(r[0]));
   if (JSON.stringify(scd.head.slice(0, 7)) !== JSON.stringify(['Trainee', 'Overall', '✍️ Knowledge Checks', '🛠 Practice', 'Classroom & outputs', 'Average', 'Remarks / Trainer Feedback'])) fail(`🏅 Score Card's columns: ${scd.head.slice(0, 7)}`);
-  // (📎 her Knowledge Check is Additional Reference — js/ft-reference.js; her Reception Mock Call is scored, without the retired Tools Utilization)
-  if (!sa || !/^📎/.test(sa[2]) || !sa.some((c, i) => i > 1 && /^\d+%$/.test(c))) fail(`Ada's Score Card: ${sa && sa.slice(0, 12)}`);
+  // (✍️ her Knowledge Check — its Process Questions — is scored and counted in the lesson's Average)
+  if (!sa || !/^\d+%$/.test(sa[2]) || sa[5] !== sa[2]) fail(`Ada's Score Card (her Knowledge Check scored and in the lesson's Average): ${sa && sa.slice(0, 12)}`);
   // Compliance and Platform Utilization: the six Drive links side by side (no dropdown), how many are correct first, the progress
   const cpl = by('compliance'), ca = cpl.rows.find(r => /Ada/.test(r[0]));
   if (JSON.stringify(cpl.head) !== JSON.stringify(['Trainee', 'Links correct', '📒 Monitoring Sheet', '📘 TAM', '⌨️ Typing Tests', '🔤 Spelling Tests', '📁 Assessments/Activities', '📋 Daily Task Tracker', 'Last checked', 'Lesson decks', 'Knowledge Checks passed', 'Last on the platform'])) fail(`the compliance table's columns: ${cpl.head}`);
@@ -381,15 +381,15 @@ const failures = []; const fail = m => failures.push(m);
           ds[0].open = true; await new Promise(r => setTimeout(r, 50)); ds[1].open = true; await new Promise(r => setTimeout(r, 50));
           return { n: ds.length, open: ds.filter(d => d.open).length, second: ds[1].open }; });
         if (one.n >= 2 && (one.open !== 1 || !one.second)) fail(`the Knowledge Checks don't close when another opens: ${JSON.stringify(one)}`); }
-      if (!/Knowledge Checks & Assessments in detail/.test(kd) || !/💬\s*Named every step in order/.test(kd) || !/Spot on\./.test(kd) || !/Good start; review the conflict check/.test(kd)
+      if (!/Knowledge Checks & Assessments in detail/.test(kd) || !/9\/10 ✓\s*Named every step in order/.test(kd) || !/Spot on\./.test(kd) || !/Good start; review the conflict check/.test(kd)
         || !/Auto Liability Insurance – Assessment/.test(kd) || !/The policy limit/.test(kd) || !/✓ 1 pt\s*Right: the policy limit/.test(kd) || !/✗ 0 pts\s*Nevada requires 25\/50\/20/.test(kd)
-        || !/Clear on the intake steps/.test(kd) || !/Answer 1 from Ada|Answer \d+ from Ada/.test(kd) || !/Process Questions Responses/.test(kd) || (qs[1] && !/💬\s*Missed the conflict check/.test(kd)))
+        || !/Clear on the intake steps/.test(kd) || !/Answer 1 from Ada|Answer \d+ from Ada/.test(kd) || !/Process Questions Responses/.test(kd) || (qs[1] && !/5\/10 ✗\s*Missed the conflict check/.test(kd)))
         fail(`✍️ Knowledge Checks in detail doesn't break the grading down: ${kd.slice(0, 600)}`);
       // (🗣 a Breakout Session's Process Questions read as correct answers over items, an answer graded 7/10 or more correct: Ada's 9 and 5 → 1/N)
       { const bo = await page.evaluate(() => { const h = document.querySelector('#bs-scorecard .bs-kd-sub-bo'); if (!h) return null; const out = []; let x = h.nextElementSibling;
           while (x && x.matches('details.bs-kd')) { const p = x.querySelector('.bs-kd-pill'); out.push({ t: x.querySelector('summary b').textContent, pill: p ? p.textContent.trim() : '' }); x = x.nextElementSibling; } return out; });
         const first = bo && bo.find(r => /Day 1\b/.test(r.t));
-        if (!first || !/^📎?\s*1\/\d+$/.test(first.pill)) fail(`the Day 1 Breakout Session's Process Questions don't read correct/items (1/N): ${JSON.stringify(bo)}`); }
+        if (!first || !/^1\/\d+$/.test(first.pill)) fail(`the Day 1 Breakout Session's Process Questions don't read correct/items (1/N): ${JSON.stringify(bo)}`); }
       // (no Breakout Session worksheet among the 📄 Assessments: off the training; a row with nothing in it says so when opened)
       if (/Breakout Session Worksheet/.test(kd)) fail('a Breakout Session worksheet is still among the Assessments');
       { const empty = await page.evaluate(async () => { const ds = [...document.querySelectorAll('#bs-scorecard details.bs-kd')];
@@ -586,7 +586,7 @@ const failures = []; const fail = m => failures.push(m);
   // (✍️ her Knowledge Checks in detail, shared to her page: each answer with its grade and feedback, the trainer's comments)
   { await kcSeed(); await page.evaluate(() => FTBatchSheet.refreshMe()); await page.waitForTimeout(3000);
     const kd = await page.evaluate(() => (document.querySelector('.bs-mine .bs-kdw') || {}).textContent || '');
-    if (!/My Knowledge Checks & Assessments in detail/.test(kd) || !/💬\s*Named every step in order/.test(kd) || !/Spot on\./.test(kd) || !/Good start; review the conflict check/.test(kd) || !/Process Questions Responses/.test(kd))
+    if (!/My Knowledge Checks & Assessments in detail/.test(kd) || !/9\/10 ✓\s*Named every step in order/.test(kd) || !/Spot on\./.test(kd) || !/Good start; review the conflict check/.test(kd) || !/Process Questions Responses/.test(kd))
       fail(`the trainee doesn't see her Knowledge Checks in detail on 📋 My Progress: ${kd.slice(0, 400)}`);
     if (/Ben Blank|Cy Waiting|Dee Glitch/.test(kd)) fail('a trainee sees another trainee\'s Knowledge Checks');
     await put('process:' + ids.Ada, null); await put('kcreview:' + ids.Ada, null); await page.evaluate(() => FTBatchSheet.refreshMe()); await page.waitForTimeout(2500); }
