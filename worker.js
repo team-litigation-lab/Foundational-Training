@@ -3220,7 +3220,7 @@ export default {
       if (path === "/api/auth/status") return json({ secure, portalOnly: portalOnly(env), portalSecret: !!portalSecret(env) });
       if (path === "/api/auth/admin") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { passphrase } = await request.json();
+        const { passphrase } = await request.json().catch(() => ({}));
         await new Promise((r) => setTimeout(r, 400)); // slow down guessing
         const given = normPass(passphrase), want = normPass(adminPass(env));
         if (!given || !want || !safeEqual(given, want)) return json({ error: "Incorrect password" }, 401);
@@ -3260,7 +3260,7 @@ export default {
       };
       if (path === "/api/auth/trainee") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { name, batch, id } = await request.json();
+        const { name, batch, id } = await request.json().catch(() => ({}));
         if (!name || !batch) return json({ error: "Name and batch are required" }, 400);
         const { newId, rawId, legacyId } = candidateIds(name, batch);
         if (portalOnly(env)) {
@@ -3276,7 +3276,7 @@ export default {
           const known = (await Promise.all([newId, rawId, legacyId].map(k => kv.get(`trainee:${k}`)))).some(Boolean);
           if (!known) return json({ error: "batch-format" }, 400);
         }
-        return traineeSession(name, batch, id);
+        return await traineeSession(name, batch, id);   // (awaited: a failure inside is caught below, not thrown past the Worker)
       }
       if (path === "/api/auth/portal") {
         // The Main Portal's sign-in: a signed ticket carries who the trainee is (their name and batch as registered there).
@@ -4318,7 +4318,10 @@ export default {
       }
       return json({ error: "Unknown endpoint" }, 404);
     } catch (e) {
-      return json({ error: "Unhandled Worker exception.", detail: String((e && e.stack) || e) }, 500);
+      // (the detail is for the Worker's own log — wrangler tail, Workers Logs — never the browser: a stack trace or an internal
+      // message tells a caller how the Worker is built and what it read)
+      console.error("Unhandled Worker exception", request.method, new URL(request.url).pathname, (e && e.stack) || e);
+      return json({ error: "Something went wrong on the server. Please try again." }, 500);
     }
   }
 };
