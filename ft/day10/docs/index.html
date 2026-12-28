@@ -65,5 +65,8 @@ document.getElementById("prev").addEventListener("click", function(){ step(-1); 
 document.getElementById("next").addEventListener("click", function(){ step(1); });
 show(new URLSearchParams(location.search).get("doc") || DOCS[0][0]);
 </script>
+<!-- 🛡 a trainee can't copy or print this document; their name watermarks it (js/lsh-no-copy.js) -->
+<script src="/js/lsh-no-copy.js"></script>
+<script src="/js/lsh-no-copy-wire.js"></script>
 </body>
 </html>
