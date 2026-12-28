@@ -135,9 +135,6 @@ const TOOL_STATUS = {
   medlor: () => { const r = prov().filter(x => !/Lien Balance/i.test(String(x.scenario || ""))); return st(r.some(x => Number(x.score) >= PASS_PCT), r.length > 0); },
   lienbv: () => { const r = prov().filter(x => /Lien Balance/i.test(String(x.scenario || ""))); return st(r.some(x => Number(x.score) >= PASS_PCT), r.length > 0); }
 };
-const guideStatus = gid => { const g = R("guide:" + gid) || {}; return st(!!g.submittedAt, !!g.html); };
-const drillStatus = sid => { const runs = (((R("drills:") || {}).runs) || []).filter(r => r.set === sid);
-  return st(runs.some(r => r.total && r.score / r.total * 100 >= PASS_PCT), runs.length > 0); };
 
 /* ---------- 📅 the calendaring cards: one per day, its steps in order ---------- */
 const CAL_CARDS = [
@@ -278,13 +275,6 @@ function lessonPart(d){
   return null;
 }
 window.ftsLessonPart = lessonPart;
-// (a card on a later day of its work — Reception Mock Calls on Day 5's buffer: one line that goes to its card, on its first day)
-function contRow(x, first){
-  const t = document.createElement("template"); t.innerHTML = x.html; const el = t.content.firstElementChild;
-  const title = el && el.querySelector("h3") ? el.querySelector("h3").textContent.trim() : "This activity";
-  const key = el && el.dataset.key ? el.dataset.key : "";
-  return `<button type="button" class="fts-cont-row" onclick="FTLabRoute.go(${first}, '${esc(key)}', state.ftLabFrom)"><span>↻</span><b>${esc(title)}</b><i>continues today, from Day ${first}</i><em>Go to it →</em></button>`;
-}
 function renderSimulators(){
   if(isTrainee()) loadDone();
   const items = labItems();
@@ -303,16 +293,12 @@ function renderSimulators(){
   const order = {session: 0, calendar: 1, drafting: 2, listening: 3, tool: 4, trainer: 5};
   const flt = (isTrainee() && state.ftsFilter) || "all", counted = x => x.status !== "locked" && x.type !== "any";
   const pass = x => flt === "all" || (flt === "done" ? x.status === "done" : x.status !== "done");
-  const all = items.filter(counted), doneN = all.filter(x => x.status === "done").length, own = x => !x.cont;
-  const last = days.length ? days[days.length - 1] : 0;
-  state.ftsDayOpen = state.ftsDayOpen || {};
+  const all = items.filter(counted), doneN = all.filter(x => x.status === "done").length;
   const section = d => {
     const list = byDay[d].slice().sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9)), shown = list.filter(pass);
     if(!shown.length && (list.length || flt !== "all")) return "";
-    const c = list.filter(counted).filter(own), dn = c.filter(x => x.status === "done").length, complete = c.length && dn === c.length;
+    const c = list.filter(counted), dn = c.filter(x => x.status === "done").length, complete = c.length && dn === c.length;
     const info = window.FTDays ? FTDays.of(d) : null, lp = lessonPart(d);
-    // a day fully done folds away (its cards stay one click off, for review); the trainer's choice of open/closed is kept
-    const open = flt !== "all" || (d in state.ftsDayOpen ? state.ftsDayOpen[d] : !complete || d === last);
     // (a row a day: its label on the left (the day, its lesson card and Part, how much is done), its cards on the right,
     // every card the same size with its button at the bottom; nothing folds away: what is left is the trainee's own work)
     return `<section class="fts-group fts-day fts-row ${complete ? "fts-day-done" : ""}" id="fts-day-${d}">
@@ -333,9 +319,7 @@ function renderSimulators(){
       <div class="fts-grid">${anyShown.map(x => x.html).join("")}</div></details>` : ""}
     ${more}`;
 }
-window.ftsDayToggle = (d, open) => { state.ftsDayOpen = state.ftsDayOpen || {}; state.ftsDayOpen[d] = !!open; };
 window.ftsFilter = k => { state.ftsFilter = k; render(); };
-window.ftsJump = d => { const el = document.getElementById("fts-day-" + d); if(!el) return; el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); };
 
 // Open here: the tool fills the window in its own panel, outside the page, so the page
 // re-rendering underneath (menu, lessons opening) never reloads a simulator mid-call.

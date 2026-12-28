@@ -45,7 +45,6 @@
       state.ftLabFrom = from || (state.view === "daydeck" ? deckPlace() : state.ftLabFrom || null);
       state.ftLabFocus = {day: Number(day) || null, key: key || ""};
       state.ftsFilter = "all";
-      if(day){ state.ftsDayOpen = state.ftsDayOpen || {}; state.ftsDayOpen[day] = true; }
       goto("simulators");
     },
     back(){ const f = state.ftLabFrom; state.ftLabFrom = null; state.ftLabFocus = null;
@@ -158,12 +157,6 @@ main.main-sims .fts-card h3{font-size:17px !important;font-weight:800;}
 main.main-sims .fts-note{font-size:14.5px !important;font-weight:600;color:#2E3450 !important;}
 main.main-sims .fts-kicker{font-size:12.5px !important;font-weight:800 !important;}
 main.main-sims .fts-type{font-size:12.5px !important;font-weight:800;opacity:1 !important;}
-main.main-sims .fts-card.fts-cont{opacity:.92;}
-.fts-conts{display:flex;flex-direction:column;gap:8px;padding:14px 20px 0;}
-.fts-cont-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;text-align:left;width:100%;border:1px dashed #C9A27A;border-radius:12px;background:#FFF8F0;padding:10px 14px;cursor:pointer;font:600 15px/1.35 Inter,Arial,sans-serif;color:#1E2340;}
-.fts-cont-row span{color:#B5651F;font-weight:900;} .fts-cont-row b{font-weight:800;} .fts-cont-row i{font-style:normal;color:#7A3F12;}
-.fts-cont-row em{margin-left:auto;font-style:normal;font-weight:800;color:#1E2340;}
-.fts-cont-row:hover,.fts-cont-row:focus-visible{background:#FFEFD9;outline:none;}
 main.main-sims .fts-card.fts-st-done{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(180deg,#1F7A45,#6CC08B) border-box !important;}
 /* 🔦 the activity a deck sent the trainee to */
 main.main-sims .fts-card.ftlr-focus{animation:ftlrGlow 1.2s ease-in-out 3;box-shadow:0 0 0 4px #E9CC7E,0 18px 34px -14px rgba(30,35,64,.6) !important;}

@@ -7,3 +7,5 @@ build/audio/.cache/
 js/ft-day-decks-data.js
 # 🚀 which commit a deploy is: written by build/deploy-info.cjs on every deploy (wrangler.json "build"), not committed
 deploy.json
+# ⚡ the scripts index.html loads, copied under their fingerprints by build/script-cache.cjs on every deploy; not committed
+/v/
