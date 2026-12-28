@@ -113,7 +113,10 @@ async function browserPart(){
     await page.goto(BASE, { waitUntil: 'load' }); await page.waitForTimeout(800);
     // (a batch that started on the Monday two weeks before today's week: Week 1 and Week 2 over, Week 3 under way)
     const S = await page.evaluate(() => { const T = FTTrackerRules.ptDate(), t = Date.parse(T + 'T12:00:00Z'), dow = new Date(t).getUTCDay() || 7, mon = t - (dow - 1) * 864e5 - 14 * 864e5, iso = ms => new Date(ms).toISOString().slice(0, 10);
-      const st = iso(mon); return { today: T, st, w1: iso(mon + 864e5), batch: 'B' + st.slice(5, 7) + st.slice(8, 10) + st.slice(2, 4) }; });
+      const bOf = ms => { const st = iso(ms); return 'B' + st.slice(5, 7) + st.slice(8, 10) + st.slice(2, 4); };
+      // (a holiday week isn't a training week: over the holidays the batch starts a week earlier still, to be in its Week 3)
+      let m = mon; for (let k = 0; k < 4 && window.ftWeeks && ftWeeks.now(bOf(m)) < 3; k++) m -= 7 * 864e5;
+      const st = iso(m); return { today: T, st, w1: iso(m + 864e5), batch: bOf(m) }; });
     await signIn(page, 'Pia', 'Pdp', S.batch);
     const pid = await page.evaluate(() => state.traineeId), rec = await get('trainee:' + pid); rec.approved = true; await put('trainee:' + pid, rec);
     const wN = await page.evaluate(b => ftWeeks.now(b), S.batch);
