@@ -8,11 +8,28 @@
 //     so a changed file has a new address and is fetched at once. Everything else (/js/... loaded by name, images, the
 //     page itself) is served exactly as before.
 //   - Run at every deploy, after build/script-versions.cjs (wrangler.json build.command). v/ is not committed (.gitignore).
+//   - index.html as the build leaves it is never committed: a deploy's fresh copy has no v/, so its scripts would not exist.
+//     --check (CI) fails if index.html already loads scripts from /v/, and so does the build if their copies aren't in v/,
+//     which stops the deploy. A second build in the same folder (wrangler dev restarting) finds them and goes on.
 // Usage: node build/script-cache.cjs           (copies the scripts into v/ and points index.html at them)
 //        node build/script-cache.cjs --check   (changes nothing: lists what it would do)
+//        node build/script-cache.cjs --undo    (points index.html back at /js/, as it is committed)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PAGE = path.join(ROOT, 'index.html'), check = process.argv.includes('--check');
 const html = fs.readFileSync(PAGE, 'utf8');
+const BUILT = /(<script\b[^>]*?\ssrc=")\/v\/([A-Za-z0-9]+)\/(js\/[^"?]+\.js)(\?v=[A-Za-z0-9]+")/g;
+if (process.argv.includes('--undo')) {
+  let k = 0; fs.writeFileSync(PAGE, html.replace(BUILT, (all, a, v, rel, z) => { k++; return `${a}/${rel}${z}`; }));
+  console.log(`script-cache: ${k} scripts in index.html load from /js/ again`); process.exit(0);
+}
+const built = [...html.matchAll(BUILT)];
+const lost = check ? built : built.filter((m) => !fs.existsSync(path.join(ROOT, 'v', m[2], m[3])));
+if (lost.length) {
+  console.error(`script-cache: index.html already loads ${built.length} scripts from /v/ (${lost[0][3]}${lost.length > 1 ? ' and others' : ''}), ` +
+    (check ? 'which only the deploy\'s build writes' : 'and their copies are not in v/') +
+    ': it was saved after a build. Run "node build/script-cache.cjs --undo", then commit index.html.');
+  process.exit(1);
+}
 const missing = []; let n = 0;
 const out = html.replace(/(<script\b[^>]*?\ssrc=")\/(js\/[^"?]+\.js)\?v=([A-Za-z0-9]+)(")/g, (all, a, rel, v, z) => {
   const src = path.join(ROOT, rel);
@@ -27,4 +44,4 @@ const out = html.replace(/(<script\b[^>]*?\ssrc=")\/(js\/[^"?]+\.js)\?v=([A-Za-z
 if (missing.length) { console.error(`script-cache: no such file for ${missing.join(', ')}`); process.exit(1); }
 if (check) { console.log(`script-cache: ${n} scripts in index.html would load from /v/<fingerprint>/`); process.exit(0); }
 fs.writeFileSync(PAGE, out);
-console.log(`script-cache: ${n} scripts in index.html now load from /v/<fingerprint>/ (kept by browsers for a year)`);
+console.log(`script-cache: ${n} scripts in index.html now load from /v/<fingerprint>/${built.length ? `, and ${built.length} already did` : ''} (kept by browsers for a year)`);
