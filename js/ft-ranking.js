@@ -295,7 +295,7 @@ function knownSrc(c){
 function save(){
   if(!R.data) return; R.saved = false; R.data.updatedAt = new Date().toISOString();
   clearTimeout(R.saveT); const key = R.key, data = R.data;
-  R.saveT = setTimeout(async () => { const ok = await sharedSet(key, data); R.saved = ok !== false; if(ok === false) toast("Couldn’t save the report. Check your connection."); paintSaved(); }, 700);
+  R.saveT = ftSaveLater(async () => { const ok = await sharedSet(key, data); R.saved = ok !== false; if(ok === false) toast("Couldn’t save the report. Check your connection."); paintSaved(); }, 700);
   paintSaved();
 }
 function paintSaved(){ const el = document.getElementById("rkSaved"); if(el) el.textContent = R.saved ? "✓ Saved" : "Saving…"; }
@@ -421,7 +421,8 @@ async function fillFromPortal(quiet){
             // (an item renamed since the column was made — ✍️ a Knowledge Check, now named by its breakout's topics — by its old name)
             || graded.find(x => String(x.alt || "").toLowerCase() === w || String(x.alt || "").toLowerCase().includes(w));
           pct = it ? gp(it) : null; mark5 = it && typeof it.mark5 === "number" ? it.mark5 : null;
-          if(it) whyIt = `${it.name}: ${gp(it)}%${it.note ? " (" + it.note + ")" : ""}${it.at ? ", " + String(it.at).slice(0, 10) : ""}`;
+          // (📅 the Attorney Calendar Management Activity: all or nothing per item, its items right out of 19 — ftTrainerItems' of19)
+          if(it) whyIt = `${it.name}: ${it.of19 != null ? `${it.of19}/19 = ${fmt(mark5 != null ? mark5 : it.of19 / 19 * 5)}/5 (${gp(it)}%)` : gp(it) + "%"}${it.note ? " (" + it.note + ")" : ""}${it.at ? ", " + String(it.at).slice(0, 10) : ""}`;
         }
         if(pct == null){ clear(row, c, cur); return; }
         const max = num(c.max) || 5;
@@ -987,7 +988,7 @@ window.addEventListener("ft-roster-changed", () => { R.people = null; });
    and each day's compliance, with why a part is 0 or empty (a file the system can't read, nothing found). */
 const HOW = {
   skills: "The Typing & Spelling log for the column’s dates: the tests taken on the platform and the screenshots in the trainee’s Typing Tests, Spelling Tests and Assessments/Activities folders (named with the date and AM/PM). Every weekday needs the AM and PM typing tests and the spelling test. NO SUBMISSION: nothing found for those dates.",
-  "day:monitor": "The Monitoring Sheet, on the days the slides ask for an update (not every day): that day’s entry, checked for a date, 5 takeaways, questions and the understanding rated. The week’s average of those days, out of 5. Empty: no update asked that week, not linked, or the system can’t read the file.",
+  "day:monitor": "The Monitoring Sheet, on the last day of each module (not every day): that day’s entry, checked for a date, 5 takeaways, questions and the understanding rated. The week’s average of those days, out of 5. Empty: no update asked that week, not linked, or the system can’t read the file.",
   "day:tracker": "The Daily Task Tracker, day by day: each training day’s Daily Notes and outputs on the sheet (a trainer’s score for the day where given). The week’s average, out of 5. Empty: not linked, or the system can’t read the sheet.",
   "day:tests": "The Typing & Spelling Tests, day by day: of the three a day (AM typing, PM typing, spelling), how many were taken on the platform or saved as screenshots in Drive. The week’s average, out of 5.",
   pdp: "🌱 Professional Development & Progress: the trainer's weekly score of the trainee (📋 Batch Sheet → the trainee's page → 📤 Daily outputs, under the week): Competency in taking on a role, Communication and Quality of output, each 1–5 (half points), averaged, out of 5. Empty: the week isn't scored yet (not counted).",

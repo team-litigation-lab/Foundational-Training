@@ -328,7 +328,7 @@ function save(){
   R.rec.saved = new Date().toISOString();
   return sharedSet("calcheck:" + state.traineeId, R.rec).then(ok => { R.status = ok === false ? "Couldn’t save the draft. Check your connection." : "Draft saved ✓"; paintStatus(); return ok; });
 }
-const queue = () => { clearTimeout(R.timer); R.status = "Saving…"; paintStatus(); R.timer = setTimeout(save, 1000); };
+const queue = () => { clearTimeout(R.timer); R.status = "Saving…"; paintStatus(); R.timer = ftSaveLater(save, 1000); };
 const FIELDS = ["title", "sd", "st", "ed", "et", "tz", "allday", "loc", "guests", "rtype", "ramt", "runit", "notes"];
 function readItem(box){
   const v = {}; FIELDS.forEach(f => { const el = box.querySelector(`[data-f="${f}"]`); if(el) v[f] = el.type === "checkbox" ? el.checked : String(el.value || "").trim().slice(0, 1500); });

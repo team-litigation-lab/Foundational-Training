@@ -48,16 +48,20 @@ function run(n){ const r = T.rec.r; return r[n] || (r[n] = {f: {}, file: "", lin
 function load(){
   if(!saves()){ if(!T.rec || T.id !== "__copy"){ T.id = "__copy"; T.rec = blank(); } return null; }
   if(T.id === state.traineeId || T.loading) return T.loading;
+  // (🛡 a failed read isn't "nothing written yet": sharedGet answers null when the server can't, so a null is checked with a strict
+  // read, which throws then; the page keeps waiting and reads again in a few seconds, rather than showing the minutes blank,
+  // to be saved over the ones already written)
+  if(T.failAt && Date.now() - T.failAt < 8000) return null;
   const id = state.traineeId;
-  T.loading = sharedGet("transcribe:" + id).then(v => { T.id = id; T.rec = v && typeof v === "object" && v.r ? v : blank(); })
-    .catch(() => { T.id = id; T.rec = blank(); }).then(() => { T.loading = null; if(state.view === "transcribe") render(); });
+  T.loading = sharedGet("transcribe:" + id).then(v => v || sharedGetStrict("transcribe:" + id)).then(v => { T.id = id; T.rec = v && typeof v === "object" && v.r ? v : blank(); T.failAt = 0; })
+    .catch(() => { T.failAt = Date.now(); setTimeout(() => { if(state.view === "transcribe") render(); }, 8500); }).then(() => { T.loading = null; if(state.view === "transcribe") render(); });
   return T.loading;
 }
 function save(){
   if(!saves()) return;
   T.rec.updatedAt = new Date().toISOString();
   clearTimeout(T.saving); paintSave("Saving…");
-  T.saving = setTimeout(async () => { const ok = await sharedSet("transcribe:" + T.id, T.rec); T.savedOk = ok !== false; paintSave(T.savedOk ? "All changes saved" : "⚠ Not saved. Check your connection."); }, 900);
+  T.saving = ftSaveLater(async () => { const ok = await sharedSet("transcribe:" + T.id, T.rec); T.savedOk = ok !== false; paintSave(T.savedOk ? "All changes saved" : "⚠ Not saved. Check your connection."); }, 900);
 }
 function paintSave(t){ const el = document.getElementById("trSave"); if(el) el.textContent = saves() ? t : "Test copy — nothing here is saved."; }
 

@@ -449,6 +449,18 @@ function sheetGrade(p, k){
   const how = t != null ? `the trainer's final score${g != null ? ` (graded best ${g}% of ${tries} attempt${tries === 1 ? "" : "s"})` : ""}` : g != null ? `the graded best of ${tries} attempt${tries === 1 ? "" : "s"}` : subm ? "submitted, not graded yet" : "not submitted yet";
   return {pct: pctv, trainer: t != null, how, tries, last, rv, items, subm};
 }
+// 🗣 a Breakout Session's (or Day 3's Classroom Discussion's) Process Questions: scored as correct answers over items, an
+// answer graded 7/10 or more correct; the same figure on the breakdown and, as a %, in the 🏅 Score Card's ✍️ Knowledge Checks
+const isBo = k => !!k && !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+function pqCount(k, g){
+  const its = (g && g.items) || [], sc = its.filter(it => typeof it.score === "number");
+  // (the trainer's final score, once given, is the score as it stands)
+  if(!isBo(k) || !sc.length || !its.length || (g && g.trainer)) return null;
+  const right = sc.filter(it => Number(it.score) >= 7).length;
+  return {right, n: its.length, pct: Math.round(100 * right / its.length)};
+}
+// (a sheet's score as counted: correct/items for a breakout's Process Questions, else its %)
+const kcPct = (k, g) => { const c = pqCount(k, g); return c ? c.pct : g ? g.pct : null; };
 const ALL = "*";
 /* a trainee's grades in detail (what 🏅 Scorecards showed on a click): each grading system and every item in it */
 function gradesHtml(){
@@ -508,21 +520,26 @@ function kdOneHtml(p, single){
       ${rep ? `<pre class="bs-kd-rep">✍️ ${e(rep)}</pre>` : ""}
       ${rows.filter(r => !bo(r.k)).map(kcRow).join("")}
       ${kdAssess(p)}
-      ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k)}), g: r.g})).join("") : ""; })()}</div>`; };
+      ${(() => { const b = rows.filter(r => bo(r.k)); return b.length ? `<h5 class="bs-kd-sub bs-kd-sub-bo">🗣 Breakout Sessions · Process Questions</h5>` + b.map(r => kcRow({k: Object.assign({}, r.k, {title: boTitle(r.k), bo: true}), g: r.g})).join("") : ""; })()}</div>`; };
   // (🗣 each Breakout Session's Process Questions, under the Assessments & Activities: its own sheet, day and score)
   // (and Day 3's Reception Process Questions — its classroom discussions, no breakout — in the same list, on its day, so the
   // list doesn't jump from Day 2 to Intake)
-  const bo = k => !k.read && !!(window.ftPq && ftPq.of(k.l) && ftPq.of(k.l).day);
+  const bo = isBo;
   const boTitle = k => { const q = ftPq.of(k.l); return `Day ${q.day} ${q.breakout ? "Breakout Session" : "Classroom Discussion"}: ${q.topics.join(" · ")}`; };
   const kcRow = ({k, g}) => { const last = g.last, rv = g.rv || {}, its = g.items, sc = its.filter(it => typeof it.score === "number");
+        // (🗣 a Breakout Session's Process Questions read as correct answers over items: an answer graded 7/10 or more is correct)
+        const pc = pqCount(k, g), right = pc ? pc.right : 0, nOf = pc ? `${pc.right}/${pc.n}` : null;
+        const nTip = nOf ? ` title="${pc.right} of ${pc.n} answers correct (graded 7/10 or more) · counted in the 🏅 Score Card"` : "";
         // (one trainee: every graded sheet open; every trainee: shut, a click opens one)
-        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> ${window.ftReference ? `<span class="bs-kd-pill" title="Not scored or counted">📎${g.pct != null ? " " + e(String(Math.round(g.pct))) + "%" : ""}</span> <small>${g.subm || g.pct != null ? "submitted" : "not submitted yet"}${sc.length ? ` · ${sc.length} answer${sc.length === 1 ? "" : "s"} with feedback` : ""}</small>` : `<span class="bs-kd-pill ${tone(g.pct)}">${g.pct != null ? g.pct + "%" : e(g.how)}</span>
-            ${g.pct != null ? `<small>${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}`}</summary>
+        // (✍️ counted in the 🏅 Score Card — the lesson's ✍️ Knowledge Checks — so scored here too, not 📎)
+        const v = pc ? pc.pct : g.pct;
+        return `<details class="bs-kd" name="bs-kd"><summary><b>${e(k.title)}</b> <span class="bs-kd-pill ${tone(v)}"${nTip}>${nOf || (g.pct != null ? e(String(Math.round(g.pct))) + "%" : g.subm ? "submitted" : "not submitted yet")}</span>
+            ${g.pct != null || nOf ? `<small>${nOf ? `${pc.pct}% · ` : ""}${e(g.how)}</small>` : ""}${sc.length ? ` <small>· ${sc.length} answer${sc.length === 1 ? "" : "s"} graded: ${sc.reduce((a, it) => a + Number(it.score), 0)}/${sc.length * 10}</small>` : ""}</summary>
           ${last && last.summary ? `<div class="bs-ctx bs-why"><b>🧾 Graded${last.at ? " " + e(when(last.at)) : ""}</b><p>${e(last.summary)}</p></div>` : ""}
           ${rv.comment ? `<div class="bs-ctx bs-best"><b>🧑‍🏫 Trainer’s overall comment</b><p>${e(rv.comment)}</p></div>` : ""}
           ${its.length ? `<ol class="bs-kd-q">${its.map(it => `<li><b>${e(it.q)}</b>
               <div class="bs-kd-a">${it.answer ? e(it.answer).replace(/\n/g, "<br>") : `<span class="bs-ctx-none">(unanswered)</span>`}</div>
-              ${typeof it.score === "number" ? `<div class="bs-kd-fb ${window.ftReference ? "" : fbTone(Number(it.score))}"><b>${window.ftReference ? "💬" : e(String(it.score)) + "/10"}</b> ${e(it.feedback || "")}</div>` : it.answer && g.subm ? `<div class="bs-kd-fb"><b>—</b> not graded yet</div>` : ""}
+              ${typeof it.score === "number" ? `<div class="bs-kd-fb ${fbTone(Number(it.score))}"><b>${e(String(it.score)) + "/10"}${Number(it.score) >= 7 ? " ✓" : " ✗"}</b> ${e(it.feedback || "")}</div>` : it.answer && g.subm ? `<div class="bs-kd-fb"><b>—</b> not graded yet</div>` : ""}
               ${it.note ? `<div class="bs-kd-note">🧑‍🏫 ${e(it.note)}</div>` : ""}</li>`).join("")}</ol>` : `<p class="bs-kd-none">Nothing answered yet: the trainee hasn’t submitted this Knowledge Check.</p>`}
         </details>`; };
   const kdAssess = p => { const as = assessRows(p); if(!as.length) return "";
@@ -847,20 +864,22 @@ function dayDate(n){
 function lessonScore(p, l){
   const R = B.data.rec[p.id] || {}, days = lessonDays()[l] || [];
   // ✍️ the lesson's answer sheets
-  const kcs = kcSheets().filter(k => Number(k.l) === Number(l)).map(k => ({k, g: sheetGrade(p, k)})).filter(x => x.g.pct != null);
-  const kc = avgOf(kcs.map(x => x.g.pct));
+  // (🗣 a breakout's Process Questions as correct answers over items, as their breakdown shows them: kcPct)
+  const kcs = kcSheets().filter(k => Number(k.l) === Number(l)).map(k => { const g = sheetGrade(p, k), c = pqCount(k, g); return {k, g, c, pct: kcPct(k, g)}; }).filter(x => x.pct != null);
+  const kc = avgOf(kcs.map(x => x.pct));
   // 🛠 the scored practice, mock calls and demos of its days (a deliverable on several days counted once)
   const seen = new Set(), prs = [];
   // (an answer sheet graded on the platform has no id, only its assess: Day 3's Reception Listening Activity)
   days.forEach(d => dayStatus(p, d).forEach(x => { const k = kindOf(x.it), once = x.it.at + "|" + (x.it.id || x.it.assess);
-    if((k === "practice" || k === "mock") && x.score && !seen.has(once)){ seen.add(once); prs.push({t: x.it.t, pct: x.score.pct}); } }));
+    if((k === "practice" || k === "mock") && x.score && !seen.has(once)){ seen.add(once); prs.push({t: x.it.t, pct: x.score.pct, of19: x.score.of19}); } }));
   const pr = avgOf(prs.map(x => x.pct));
   // 📤 the end-of-shift check of its days
   const comp = ((R.src || {})["trackerreview:"] || {}).compliance || {};
   const cds = days.map(d => ({n: d.day, date: dayDate(d.day)})).filter(x => x.date && comp[x.date] && typeof comp[x.date].pct === "number").map(x => ({n: x.n, date: x.date, pct: comp[x.date].pct}));
   const cl = avgOf(cds.map(x => x.pct));
-  // (📎 the Knowledge Checks and the end-of-shift check are Additional Reference: the lesson's average is its scored work only)
-  const avg = window.ftReference ? pr : avgOf([kc, pr, cl]);
+  // (✍️ the Knowledge Checks — each lesson's and breakout's Process Questions — count with the scored work; the end-of-shift
+  // check stays 📎 Additional Reference)
+  const avg = window.ftReference ? avgOf([kc, pr]) : avgOf([kc, pr, cl]);
   const fb = ((((R.feedback || {}).days) || {})[l]) || null, sent = fb && fb.status === "sent" ? fb : null;
   return {kc, kcs, pr, prs, cl, cds, avg, fb: sent};
 }
@@ -874,10 +893,10 @@ function scoreCardTable(){
       return [{v: p.name, f: p.name, cls: "gs-name"}, {v: pct(all), f: all == null ? "Nothing scored yet" : `Overall = the average of the lessons' averages (${S.map((x, i) => x.avg == null ? null : `${L[i].id}: ${Math.round(x.avg)}%`).filter(Boolean).join(", ")}) = ${Math.round(all)}%`, cls: "gs-num gs-calc gs-bold " + tone(all)}]
         .concat(...S.map((x, i) => { const nm = `${L[i].id}. ${lessonName(L[i].id)}`;
           return [
-            window.ftReference ? refCell({v: pct(x.kc)}, `${nm} · Knowledge Checks`) : {v: pct(x.kc), f: x.kc == null ? `${nm} · Knowledge Checks: not graded yet` : `${nm} · Knowledge Checks: ${x.kcs.map(y => `${y.k.title} ${y.g.pct}% (${y.g.how})`).join("; ")}`, cls: "gs-num " + tone(x.kc)},
-            {v: pct(x.pr), f: x.pr == null ? `${nm} · Practice: nothing scored yet` : `${nm} · Practice: ${x.prs.map(y => `${y.t.replace(/\s*\(.*$/, "")} ${y.pct}%`).join("; ")}`, cls: "gs-num " + tone(x.pr)},
+            {v: pct(x.kc), f: x.kc == null ? `${nm} · Knowledge Checks: not graded yet` : `${nm} · Knowledge Checks: ${x.kcs.map(y => `${y.k.title} ${y.c ? `${y.c.right}/${y.c.n} correct = ${y.c.pct}%` : `${y.pct}% (${y.g.how})`}`).join("; ")}`, cls: "gs-num " + tone(x.kc)},
+            {v: pct(x.pr), f: x.pr == null ? `${nm} · Practice: nothing scored yet` : `${nm} · Practice: ${x.prs.map(y => `${y.t.replace(/\s*\(.*$/, "")} ${y.of19 ? `${y.of19} (${y.pct}%)` : y.pct + "%"}`).join("; ")}`, cls: "gs-num " + tone(x.pr)},
             window.ftReference ? refCell({v: pct(x.cl)}, `${nm} · Classroom & outputs (the end-of-shift check)`) : {v: pct(x.cl), f: x.cl == null ? `${nm} · Classroom & outputs: no checked day yet` : `${nm} · Classroom & outputs: ${x.cds.map(y => `Day ${y.n} (${y.date}) ${y.pct}%`).join("; ")} — the end-of-shift check`, cls: "gs-num " + tone(x.cl)},
-            {v: pct(x.avg), f: x.avg == null ? `${nm}: nothing to average yet` : `${nm} · Average = the average of ${[x.kc, x.pr, x.cl].filter(v => v != null).length} (${[x.kc, x.pr, x.cl].filter(v => v != null).map(v => Math.round(v) + "%").join(" + ")}) = ${Math.round(x.avg)}%`, cls: "gs-num gs-calc gs-bold " + tone(x.avg)},
+            {v: pct(x.avg), f: x.avg == null ? `${nm}: nothing to average yet` : `${nm} · Average = the average of ${(window.ftReference ? [x.kc, x.pr] : [x.kc, x.pr, x.cl]).filter(v => v != null).length} (${(window.ftReference ? [x.kc, x.pr] : [x.kc, x.pr, x.cl]).filter(v => v != null).map(v => Math.round(v) + "%").join(" + ")}) = ${Math.round(x.avg)}%`, cls: "gs-num gs-calc gs-bold " + tone(x.avg)},
             {v: x.fb ? (x.fb.rating || "Sent") : "", f: x.fb ? `${nm} · Trainer: ${x.fb.rating || ""}${x.fb.summary ? " — " + String(x.fb.summary).replace(/\s+/g, " ").slice(0, 400) : ""}` : `${nm}: no feedback sent yet`, cls: "gs-txt " + (x.fb ? ratingTone(x.fb.rating) : "")}]; }));
     })};
   return T;
@@ -1531,7 +1550,7 @@ function outputsTable(){
   const md = d => MDF.format(new Date(d + "T12:00:00Z"));
   const F = ofold(), dayShut = d => !!F.days[d];
   const caret = (open, label) => `<span class="bs-ocaret" aria-hidden="true">${open ? "▾" : "▸"}</span><span class="bs-sr">${open ? "Fold" : "Open"} ${e(label)}</span>`;
-  return {id: "outputs", dates, title: "📤 Daily outputs", note: `${meOn() ? "Your" : "Each trainee's"} day as the end-of-shift check found it: the Task Tracker, the Monitoring Sheet (only on a day the slides ask for an update: “Not expected today” otherwise), the Typing & Spelling tests, the day's outputs (what was handed in, with the instructions followed: naming, folders and saving route, deliverables on time), the EOD email and their progress on the platform, each a %, averaged. Each week also has 🌱 Professional Development & Progress, scored by the trainer (on the trainee's page). Each day's cell has every activity's score in a little box and how the trainee did on it, in two sentences. ${dates.length ? "" : "No day checked yet: the check runs at the end of every shift."}`,
+  return {id: "outputs", dates, title: "📤 Daily outputs", note: `${meOn() ? "Your" : "Each trainee's"} day as the end-of-shift check found it: the Task Tracker, the Monitoring Sheet (only on the last day of each module: “Not expected today” otherwise), the Typing & Spelling tests, the day's outputs (what was handed in, with the instructions followed: naming, folders and saving route, deliverables on time), the EOD email and their progress on the platform, each a %, averaged. Each week also has 🌱 Professional Development & Progress, scored by the trainer (on the trainee's page). Each day's cell has every activity's score in a little box and how the trainee did on it, in two sentences. ${dates.length ? "" : "No day checked yet: the check runs at the end of every shift."}`,
     head: ["Trainee", "Average"].concat(dates.map(md)),
     headHtml: [null, null].concat(dates.map(d => `<button type="button" class="bs-ofold-btn" onclick="event.stopPropagation();FTBatchSheet.ofDay('${e(d)}')" title="${dayShut(d) ? "Open" : "Fold"} ${e(md(d))}">${caret(!dayShut(d), md(d))} ${e(md(d))}</button>`)),
     tools: ppl.length || dates.length ? `<span class="bs-otools">${ppl.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTBatchSheet.ofAll(true)">▾ Open every trainee</button><button type="button" class="btn btn-ghost btn-sm" onclick="FTBatchSheet.ofAll(false)">▸ Fold every trainee</button>` : ""}${dates.length ? `<button type="button" class="btn btn-ghost btn-sm" onclick="FTBatchSheet.ofDays(false)">▾ Open every day</button><button type="button" class="btn btn-ghost btn-sm" onclick="FTBatchSheet.ofDays(true)">▸ Fold every day</button>` : ""}<small>Click a name to open or fold that trainee's days, a day's heading to fold that day.</small></span>` : "",
@@ -1599,7 +1618,7 @@ function dayActs(R, d){
   // dailyCompliance); any other day it is greyed out, "Not expected today", as the Day's outputs' "Not counted"
   const TRr = window.FTTrackerRules, monDue = c.monDue || (TRr && TRr.monitorDueOn && typeof batchStartDate === "function" ? TRr.monitorDueOn(batchStartDate(B.batch), d) : null);
   if(!monDue && c.parts && P.monitor == null)
-    out.push({k: "monitor", icon: "📒", label: "Monitoring Sheet", pct: null, na: true, naV: "Not expected today", text: "Not expected today: the day's slides didn't ask for a Monitoring Sheet update, so it doesn't affect the score."});
+    out.push({k: "monitor", icon: "📒", label: "Monitoring Sheet", pct: null, na: true, naV: "Not expected today", text: "Not expected today: the Monitoring Sheet is due only on the last day of each module, so it doesn't affect the score."});
   // (📒 a mid-training day whose deck asks for numbered items, no entry found yet: a reminder, greyed, not counted — the sheet
   // counts against the day only once the training is done, worker.js dailyCompliance)
   else if(monDue && !monDue.after && P.monitor == null && !unread("monitor") && c.parts)
@@ -1835,7 +1854,9 @@ function scoreOf(R, d, it, p){
   // (🗓 Day 5's Attorney Calendar Management Activity: scored — the trainer's score on 🧑‍🏫 Graders, which the Portal's Calendaring
   // Activity fills — else the Calendar Activity Check's share of fields right)
   if(it.id === "calactivity"){ const a = (((src["labreview:"] || {}).acts) || {})["atty-calendar-activity"];
-    if(a && a.score != null && a.score !== "" && a.status !== "Redo" && !a.redo) return {pct: numOr(a.score), how: `trainer's score on 🧑‍🏫 Graders${a.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}${a.date ? ", " + a.date : ""}`};
+    // (all or nothing per item: the items right out of 19, on the 5-point scale — 4/19 = 1.05/5 — shown so, its % counted)
+    if(a && a.score != null && a.score !== "" && a.status !== "Redo" && !a.redo){ const v = numOr(a.score), n = Math.round(v * 19 / 100), ok = n >= 0 && n <= 19 && Math.round(n / 19 * 100) === Math.round(v);
+      return {pct: v, of19: ok ? `${n}/19 = ${(Math.round(n / 19 * 500) / 100).toFixed(2)}/5` : null, how: `trainer's score on 🧑‍🏫 Graders${ok ? `, ${n} of 19 items fully right (all or nothing per item)` : ""}${a.source === "portal" ? " (from the Portal's Calendaring Activity)" : ""}${a.date ? ", " + a.date : ""}`}; }
     const ci = typeof window.ftCalCheckItems === "function" ? (ftCalCheckItems({rec: {"calcheck:": src["calcheck:"]}}) || [])[0] : null;
     return ci && typeof ci.pct === "number" ? {pct: ci.pct, how: `the Calendar Activity Check: ${ci.note || ""}`} : null; }
   // (📤 Day 11's LOR Drafting Activity: the trainer's score on 🧑‍🏫 Graders, from the letters handed in on Drive)
@@ -1865,7 +1886,7 @@ function dayStatus(p, d){
 }
 // a set of activities as a score: the average of the scored ones, with each one's score for the bar above the sheet
 const scoreLine = xs => { const sc = xs.filter(y => y.score); return {avg: sc.length ? Math.round(avgOf(sc.map(y => y.score.pct))) : null, n: sc.length,
-  why: sc.map(y => `${y.it.t.replace(/\s*\(.*$/, "")} ${y.score.pct}% (${y.score.how})`).join("; ")}; };
+  why: sc.map(y => `${y.it.t.replace(/\s*\(.*$/, "")} ${y.score.of19 ? `${y.score.of19} (${y.score.pct}%)` : y.score.pct + "%"} (${y.score.how})`).join("; ")}; };
 function daysTable(){
   const ppl = people(), D = dayList();
   return {id: "days", title: "📅 Day by Day", note: `${meOn() ? "Your" : "Each trainee's"} scores on each training day: the average of the day's scored activities (the Knowledge Check, the Mock Call / Demo the trainer scored, the tools' grades, a 📝 Answer Sheet graded on the platform). A day with work done but nothing scored yet shows how many are done. Click a cell for each activity's score.  ✓ = every activity of the day done.`,
@@ -1882,7 +1903,7 @@ function daysTable(){
           return {v: sl.avg != null ? pct(sl.avg) : n ? `${n} / ${xs.length} done` : "", f: `${label}, Days 1–${D.length}: ${sl.avg != null ? `average ${sl.avg}% of ${sl.n} scored (${sl.why}). ` : "nothing scored yet. "}${n} of ${xs.length} done${left.length ? ". Still to do: " + left.slice(0, 6).map(y => y.it.t).join("; ") + (left.length > 6 ? "…" : "") : ""}`,
             cls: "bs-lesson " + (sl.avg != null ? tone(sl.avg) : xs.length && n === xs.length ? "gs-hi" : n ? "gs-mid" : ""),
             // (in the trainee's table, a table: each activity, its score or Done / Not yet, and how it was found)
-            parts: xs.map(y => ({name: y.it.t, v: y.score ? y.score.pct + "%" : y.done ? "Done" : "Not yet", tone: y.score ? tone(y.score.pct) : y.done ? "gs-hi" : "gs-lo",
+            parts: xs.map(y => ({name: y.it.t, v: y.score ? (y.score.of19 || y.score.pct + "%") : y.done ? "Done" : "Not yet", tone: y.score ? tone(y.score.pct) : y.done ? "gs-hi" : "gs-lo",
               text: y.score ? y.score.how || "" : y.manual ? "Ticked done by the trainer" : (y.auto && y.auto.how) || ""}))}; }),
           D.map((d, i) => { const x = st[i], n = x.filter(y => y.done).length, done = x.length && n === x.length, sl = scoreLine(x);
           const left = x.filter(y => !y.done).map(y => y.it.t);
@@ -2904,6 +2925,11 @@ body.bs-wide main{max-width:none !important;padding-left:6px;padding-right:6px;}
 body.bs-wide .ft-admin-screen{padding-left:10px;padding-right:10px;}
 body.bs-wide .bs-card{padding-left:10px !important;padding-right:10px !important;}
 body.bs-wide .bs-pt-wrap{padding-left:4px;padding-right:4px;}
+/* (📋 My Progress is drawn in the Dashboard's <main class="main-dash">, a one-screen flex column on laptops and desktops
+   (js/eapa-updates.js): the card's overflow:hidden would let it shrink to a 12px strip, so nothing on this page shrinks; the
+   page scrolls instead. Two rules: a browser without :has() still keeps the card whole) */
+main.main-dash > .bs-mine{flex-shrink:0;}
+main.main-dash:has(> .bs-mine) > *{flex-shrink:0;}
 body.bs-wide .ftis-admin{padding-left:12px !important;padding-right:12px !important;}   /* (📦 Intake Packets, wide the same way) */
 .bs-readchk{margin-top:6px;}
 .bs-dnote{margin-top:10px;padding:10px 12px;border:1px solid #D7DEEA;border-radius:8px;background:#FBFCFE;}

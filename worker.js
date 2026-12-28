@@ -436,7 +436,8 @@ function candidateIds(name, batch) {
 // settings:openvideos is which lessons' videos trainers have unlocked (Admin → 📅 Open Lessons → 🎬 Unlock Videos).
 // settings:day1steps and settings:daysteps are the steps of each day trainers have unlocked (js/ft-day1-flow.js, js/ft-day-locks.js).
 // settings:firms is the law firm profiles and settings:trainer-acts the trainer-led activities (js/ft-firms.js, js/ft-sessions.js).
-const PUBLIC_READ = [/^blueprint:meta$/, /^settings:(holidays|activity|feedback|certificate|opendays|openvideos|day1steps|daysteps|feedback-style|monitor|calsim-guidelines|firms|trainer-acts|dayextras|kcgames|calrules|listening|todo|intake)$/, /^activities:day\d+$/, /^actfile:[a-z0-9]{1,40}$/, /^surprise-task-day\d+$/, /^extralessons:day\d+$/, /^lessonx:day\d+$/, /^extraquiz:day\d+$/, /^handouts:links$/];
+// processq:overrides is a trainer's rewording of Process Questions, shown to every trainee (js/ft-process.js qtext); only admins write it.
+const PUBLIC_READ = [/^blueprint:meta$/, /^settings:(holidays|activity|feedback|certificate|opendays|openvideos|day1steps|daysteps|feedback-style|monitor|calsim-guidelines|firms|trainer-acts|dayextras|kcgames|calrules|listening|todo|intake)$/, /^activities:day\d+$/, /^actfile:[a-z0-9]{1,40}$/, /^surprise-task-day\d+$/, /^extralessons:day\d+$/, /^lessonx:day\d+$/, /^extraquiz:day\d+$/, /^handouts:links$/, /^processq:overrides$/];
 const OWN = (id) => [`trainee:${id}`, `progress:${id}`, `feedback:${id}`, `focus:${id}`, `tracker:${id}`, `trackerreview:${id}`, `actsub:${id}`, `monitor:${id}`, `process:${id}`, `calsim:${id}`, `sessions:${id}`, `drive:${id}`, `lor:${id}`, `transcribe:${id}`, `learn:${id}`, `skills:${id}`, `drills:${id}`, `kcgames:${id}`, `calrules:${id}`, `calcheck:${id}`, `listening:${id}`, `shadow:${id}`, `videoreq:${id}`, `assess:${id}`];
 // (name, firstName, lastName, batch, fullName, portalUid, batchFrom: who the record is, set from the Portal's ticket and by a
 // trainer: a trainee who could change them could have this course sign a tool ticket in someone else's name. Security review
@@ -733,12 +734,30 @@ async function traineeWrite(env, tok, key, value) {
     const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
     // (a count is a whole number from 1: a stored record of any other shape still counts as taken, and none is accepted)
     const n = (r) => { const v = r && r.attempts; return typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : 0; };
+    // 🔒 a new attempt's score is the Worker's sum of its graded answers, not the figure the page sent: last.items (each answer's
+    // 0–10, as js/ft-process.js kcResult keeps them) must each name an answer this record holds, not blank, and no answer twice;
+    // last.pct is worked out again from them, best is the higher of it and the attempt before. An attempt without them isn't kept.
+    const sets = obj(incoming.sets);
+    const graded = (v, w) => {
+      const last = obj(v.last), items = Array.isArray(last.items) ? last.items : null;
+      if (!items || !items.length || items.length > 60) return null;
+      const seen = new Set(), clean = [];
+      for (const it of items) {
+        const x = obj(it), sid = String(x.sid || ""), i = typeof x.i === "number" ? x.i : -1, a = (Array.isArray(obj(sets[sid]).answers) ? sets[sid].answers : [])[i];
+        if (!sid || !Number.isInteger(i) || i < 0 || seen.has(sid + "|" + i) || typeof a !== "string" || !a.trim()) return null;
+        seen.add(sid + "|" + i);
+        clean.push(Object.assign({}, x, { score: Math.max(0, Math.min(10, Math.round(Number(x.score) || 0))) }));
+      }
+      const pct = Math.round(clean.reduce((a, x) => a + x.score, 0) / (10 * clean.length) * 100);
+      const before = w && typeof w.best === "number" && isFinite(w.best) ? Math.max(0, Math.min(100, w.best)) : null;
+      return Object.assign({}, v, { best: before == null ? pct : Math.max(before, pct), last: Object.assign({}, last, { pct, items: clean }) });
+    };
     for (const slot of ["kc", "kcRead"]) {
       const was = obj(existing && existing[slot]), now = obj(incoming[slot]), out = {};
       for (const l of new Set([...Object.keys(was), ...Object.keys(now)])) {
         const w = was[l], v = now[l];
-        if (w) out[l] = v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) ? v : w;   // a new attempt, if one is left
-        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) out[l] = v;   // the first attempt
+        if (w) out[l] = (v && n(v) > n(w) && n(w) < allowed(slot, l) && n(v) <= allowed(slot, l) && graded(v, w)) || w;   // a new attempt, if one is left
+        else if (v && n(v) >= 1 && n(v) <= allowed(slot, l)) { const g = graded(v, null); if (g) out[l] = g; }   // the first attempt
       }
       if (Object.keys(out).length || slot in incoming || (existing && slot in existing)) incoming[slot] = out;
     }
@@ -1550,6 +1569,8 @@ async function checkDrive(env, id, D, o = {}) {
         } catch (e) { review = ""; }
       }
     } catch (e) { error = e.message === "not-shared" || e.message === "link" ? DRIVE_UNREADABLE : !TR.googleFile(drive.monitor).kind ? "The Monitoring Sheet link must be a Google Docs or Google Sheets link." : "The Monitoring Sheet couldn't be read just now: it is checked again at the end of the shift."; }
+    // (❓ each question the sheet asks, logged for the trainers: logQuestions)
+    if (g && g.entries) { try { await logQuestions(kv, id, rec, g); } catch (e) { /* the log is kept on the next read */ } }
     cur.monitor = Object.assign({}, g || { pct: 0, found: 0, total: 0, entries: [] }, { error, url: String(drive.monitor).slice(0, 500), review: review || (error ? "" : prev.review || ""), checkedAt: at, comment: prev.comment || "", commentAt: prev.commentAt || "", trainerScore: prev.trainerScore != null ? prev.trainerScore : null });
     out.monitor = cur.monitor.pct;
   }
@@ -2383,6 +2404,44 @@ async function weekEvalAuto(env, id, o = {}) {
   for (const w of want) { if (ev[w] && ev[w].day === today) continue; const r = await trackerWeekEval(env, id, w, { rec, csv: o.csv }); if (r && !r.error) did++; }
   return did;
 }
+/* ❓ TRAINEE QUESTIONS (Admin → ❓ Trainee Questions, js/ft-questions.js): every question a trainee writes in their Training
+   Progress Monitoring Sheet (each entry's "questions you still have", TR.gradeMonitorText qlist) is copied into the trainers' own
+   log — questions:log = {items: {<key>: {key, id, name, batch, topic, date, q, found, status, notes, by, at}}, at} — as soon as the
+   sheet is read: on every check, and every 30 minutes on weekdays (scanQuestions, the half-hourly cron in wrangler.json) so a question reaches the
+   trainers within the shift. A new one is announced to the trainers on the platform (js/ft-questions.js polls /api/questions/list).
+   status: "open" (⏳ Not yet addressed) | "addressed" (✅ Addressed) | "followup" (↪ Needs follow-up); notes: the trainers'
+   answer, kept for future reference. Admins only: not in PUBLIC_READ. */
+const qNorm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function qKey(id, q) { let h = 2166136261; const s = id + "|" + qNorm(q); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return "q" + (h >>> 0).toString(36); }
+async function logQuestions(kv, id, rec, g) {
+  const found = []; (g.entries || []).forEach((x) => (x.qlist || []).forEach((q) => found.push({ topic: String(x.topic || "").slice(0, 120), date: x.date || "", q: String(q).slice(0, 1000) })));
+  if (!found.length) return 0;
+  const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }; if (!L.items) L.items = {};
+  const now = new Date().toISOString(); let added = 0;
+  found.forEach((f) => { const key = qKey(id, f.q); if (L.items[key]) return;
+    L.items[key] = { key, id, name: String((rec && rec.name) || id).slice(0, 120), batch: String((rec && rec.batch) || "").slice(0, 40), topic: f.topic, date: f.date, q: f.q, found: now, status: "open", notes: "", by: "", at: "" }; added++; });
+  if (!added) return 0;
+  // (kept: the newest 3000)
+  const keys = Object.keys(L.items); if (keys.length > 3000) keys.sort((a, b) => String(L.items[a].found).localeCompare(String(L.items[b].found))).slice(0, keys.length - 3000).forEach((k) => { delete L.items[k]; });
+  L.at = now; await kv.put("questions:log", JSON.stringify(L)); return added;
+}
+// (every 30 minutes on a weekday: the Monitoring Sheet of each trainee active in the last 2 days, read for its questions only —
+// no score is written)
+async function scanQuestions(env, only) {
+  const kv = kvOf(env), out = { scanned: 0, added: 0 };
+  const set = JSON.parse((await kv.get("settings:monitor")) || "null");
+  const topics = (set && Array.isArray(set.topics) && set.topics.length ? set.topics : TR.MONITOR_TOPICS).map((t) => typeof t === "string" ? { title: t } : t);
+  const ids = only ? [only] : (await listAll(env, "drive:")).map((k) => k.slice("drive:".length));
+  const since = Date.now() - 2 * 864e5;
+  for (const id of ids.slice(0, 300)) { try {
+    const drive = JSON.parse((await kv.get(`drive:${id}`)) || "null"); if (!drive || !drive.monitor) continue;
+    const rec = JSON.parse((await kv.get(`trainee:${id}`)) || "null");
+    if (!only && (!rec || rec.approved !== true || rec.archived || !(Date.parse(rec.lastActive || "") >= since))) continue;
+    const g = TR.gradeMonitorText(await driveText(env, drive.monitor), topics); out.scanned++;
+    out.added += await logQuestions(kv, id, rec, g);
+  } catch (e) { /* the next trainee */ } }
+  return out;
+}
 async function runTrackerChecks(env, opts) {
   const kv = kvOf(env);
   const o = opts || {};
@@ -3095,6 +3154,26 @@ async function docFromR2(env, request, path) {
   }
 }
 
+// 🔒 Is this a trainer-only path (a /trainer/ folder anywhere in it)? Read from the path as the asset server would find the
+// file — percent-decoded (more than once: %252F), "\\" as "/", runs of "/" as one, "." and ".." resolved, each folder name
+// without trailing dots or spaces, any case — so "/%74rainer/", "//trainer/", "/Trainer/", "/trainer./", "/trainer%2Fx" or
+// "/ft/../trainer/" can't reach the facilitator's notes signed out.
+function trainerOnlyPath(path) {
+  let p = String(path || "");
+  for (let i = 0; i < 4; i++) {
+    let d; try { d = decodeURIComponent(p); } catch (e) { break; }   // (a "%" that is just a "%": as far as it decodes)
+    if (d === p) break; p = d;
+  }
+  const out = [];
+  for (const raw of p.replace(/\\/g, "/").split("/")) {
+    const seg = raw.replace(/[.\s]+$/, "").toLowerCase();
+    if (raw === "." || raw === "" || (seg === "" && /^\.+$/.test(raw) && raw !== "..")) continue;
+    if (raw === "..") { out.pop(); continue; }
+    out.push(seg);
+  }
+  return out.includes("trainer");
+}
+
 export default {
   // 📧 an EOD sent to the platform's EOD address (Cloudflare Email Routing → this Worker): receiveEod
   async email(message, env, ctx) {
@@ -3104,6 +3183,8 @@ export default {
     } catch (e) { /* an email that can't be read is dropped quietly */ }
   },
   async scheduled(controller, env, ctx) {
+    // (❓ the */30 cron: the Monitoring Sheets read for the trainees' questions only, scanQuestions)
+    if (controller && controller.cron && controller.cron !== "5 22 * * *") { ctx.waitUntil(scanQuestions(env).catch(() => null)); return; }
     HOLS_AT = 0; ctx.waitUntil(loadHolidays(kvOf(env)).then(() => runTrackerChecks(env, {})));
   },
   async fetch(request, env, ctx) {
@@ -3131,7 +3212,7 @@ export default {
         const info = await env.ASSETS.fetch(new Request(new URL("/deploy.json", request.url))).then((r) => r.ok ? r.json() : null).catch(() => null);
         return new Response(`Portal build deployed: ${m ? m[1] : "unknown (old index.html — no build tag)"}\nCommit: ${(info && info.commit) || "unknown (built before deploy.json)"}${info && info.builtAt ? " (built " + info.builtAt + ")" : ""}\nDeployment: ${deployment}\nWorker: secure-mode worker.js\nSecure mode: ${adminPass(env) ? "ON" : "OFF"}\nAdmin password: ${adminPassStatus(env)}\nAI provider: ${gatewayOn(env) ? "the Portal's shared AI gateway (Claude first when ANTHROPIC_API_KEY is set there)" : claudeOn(env) ? "Claude (chat " + claudeModel(env, "chat") + ", grading and trainer tools " + claudeModel(env, "grading") + "), Gemini as the fallback" : hasGemini(env) ? "Google Gemini (chat starts on " + geminiModels(env, "chat")[0] + ", grading and trainer tools on " + geminiModels(env, "grading")[0] + ")" : "none — add GEMINI_API_KEY5"}\nAI key pool: ${[...GEMINI_POOL, ...GEMINI_SPARE].map((n) => `${n} ${env[n] ? (geminiKeyNames(env).includes(n) ? "set" : "set (same key as another)") : "not set"}${resting(n, "*") ? " (resting)" : ""}`).join(", ")}\n`, { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
       }
-      if (path.includes("/trainer/")) {
+      if (trainerOnlyPath(path)) {
         // Trainer-only files (facilitator's notes): served only with an admin token in secure mode.
         let who = secure ? await readToken(env, request) : { role: "a" };
         if (secure && !who) {
@@ -3177,7 +3258,7 @@ export default {
       if (path === "/api/auth/status") return json({ secure, portalOnly: portalOnly(env), portalSecret: !!portalSecret(env) });
       if (path === "/api/auth/admin") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { passphrase } = await request.json();
+        const { passphrase } = await request.json().catch(() => ({}));
         await new Promise((r) => setTimeout(r, 400)); // slow down guessing
         const given = normPass(passphrase), want = normPass(adminPass(env));
         if (!given || !want || !safeEqual(given, want)) return json({ error: "Incorrect password" }, 401);
@@ -3217,7 +3298,7 @@ export default {
       };
       if (path === "/api/auth/trainee") {
         if (!secure) return json({ error: "not-configured" }, 501);
-        const { name, batch, id } = await request.json();
+        const { name, batch, id } = await request.json().catch(() => ({}));
         if (!name || !batch) return json({ error: "Name and batch are required" }, 400);
         const { newId, rawId, legacyId } = candidateIds(name, batch);
         if (portalOnly(env)) {
@@ -3233,7 +3314,7 @@ export default {
           const known = (await Promise.all([newId, rawId, legacyId].map(k => kv.get(`trainee:${k}`)))).some(Boolean);
           if (!known) return json({ error: "batch-format" }, 400);
         }
-        return traineeSession(name, batch, id);
+        return await traineeSession(name, batch, id);   // (awaited: a failure inside is caught below, not thrown past the Worker)
       }
       if (path === "/api/auth/portal") {
         // The Main Portal's sign-in: a signed ticket carries who the trainee is (their name and batch as registered there).
@@ -3745,6 +3826,27 @@ export default {
       // trackerreview:<id>.eodTrainer[<date>] — a record only the Worker and trainers write, so a trainee can neither forge it nor
       // overwrite it with their own saves — and the day worked out again as it was (its Task Tracker and Monitoring Sheet parts,
       // and whether it was filled in afterwards, kept). score null takes it off.
+      // ❓ the trainee questions log (logQuestions): list, update a question's status and notes, scan now — admins only
+      if (path.startsWith("/api/questions/")) {
+        if (tok.role !== "a") return json({ error: "Not allowed" }, 403);
+        const b = await request.json().catch(() => ({})), kv = kvOf(env);
+        if (path === "/api/questions/list") { const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }; return json({ ok: true, items: Object.values(L.items || {}), at: L.at || "" }); }
+        if (path === "/api/questions/update") {
+          const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} }, x = (L.items || {})[String(b.key || "")];
+          if (!x) return json({ error: "That question isn't in the log any more." }, 404);
+          if (b.status != null) { if (!["open", "addressed", "followup"].includes(b.status)) return json({ error: "Unknown status" }, 400); x.status = b.status; }
+          if (b.notes != null) x.notes = String(b.notes).slice(0, 8000);
+          x.by = String(b.by || tok.name || "trainer").slice(0, 80); x.at = new Date().toISOString();
+          await kv.put("questions:log", JSON.stringify(L)); return json({ ok: true, item: x });
+        }
+        if (path === "/api/questions/delete") {
+          const L = JSON.parse((await kv.get("questions:log")) || "null") || { items: {} };
+          if (!(L.items || {})[String(b.key || "")]) return json({ ok: true });
+          delete L.items[String(b.key)]; await kv.put("questions:log", JSON.stringify(L)); return json({ ok: true });
+        }
+        if (path === "/api/questions/scan") return json(Object.assign({ ok: true }, await scanQuestions(env, b.id ? String(b.id).slice(0, 100) : "")));
+        return json({ error: "Not found" }, 404);
+      }
       if (path === "/api/eod/grade") {
         if (tok.role !== "a") return json({ error: "Not allowed" }, 403);
         const b = await request.json().catch(() => ({}));
@@ -4254,7 +4356,10 @@ export default {
       }
       return json({ error: "Unknown endpoint" }, 404);
     } catch (e) {
-      return json({ error: "Unhandled Worker exception.", detail: String((e && e.stack) || e) }, 500);
+      // (the detail is for the Worker's own log — wrangler tail, Workers Logs — never the browser: a stack trace or an internal
+      // message tells a caller how the Worker is built and what it read)
+      console.error("Unhandled Worker exception", request.method, new URL(request.url).pathname, (e && e.stack) || e);
+      return json({ error: "Something went wrong on the server. Please try again." }, 500);
     }
   }
 };

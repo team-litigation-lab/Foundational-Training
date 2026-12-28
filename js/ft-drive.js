@@ -40,11 +40,17 @@ const D = {id:null, drive:null, review:null, loading:null, at:0, day:null};
 function load(force){
   if(!isTrainee() || D.loading) return D.loading;
   if(!force && D.id === state.traineeId && Date.now() - D.at < 120000) return null;
+  // (a read that just failed is tried again after a few seconds, not on every redraw)
+  if(!force && D.id !== state.traineeId && Date.now() - (D.failAt || 0) < 8000) return null;
   const id = state.traineeId; D.at = Date.now();
-  D.loading = sharedGetMany(["drive:" + id, "trackerreview:" + id]).then(v => {
+  D.loading = sharedGetMany(["drive:" + id, "trackerreview:" + id]).then(async v => {
+    // (🛡 a failed read isn't "no links yet": nothing back is checked with a strict read, which throws when the server can't
+    // answer, so the page keeps waiting instead of showing the links empty, and the day's links submitted next don't write an
+    // empty record over the six links and the earlier days)
+    if(!v[0]) v[0] = await sharedGetStrict("drive:" + id);
     D.id = id; D.drive = v[0] && typeof v[0] === "object" ? v[0] : {days:{}}; if(!D.drive.days) D.drive.days = {};
     D.review = v[1] && typeof v[1] === "object" ? v[1] : {days:{}}; if(!D.review.days) D.review.days = {};
-  }).catch(() => {}).then(() => { D.loading = null;
+  }).catch(() => { D.failAt = Date.now(); setTimeout(() => { if(["tracker", "monitoring", "dashboard", "modules"].includes(state.view)) render(); }, 8500); }).then(() => { D.loading = null;
     // 🔁 once a session, quietly: the system's address to share with, and any link not yet checked as it is saved now
     if(isTrainee() && D.drive && !D.autoV){ D.autoV = true; if(!D.share || VERIFIED.some(k => D.drive[k] && !vOf(k))) setTimeout(() => FTDrive.verify("auto"), 0); }
     setTimeout(alertBad, 1500);   // 🔔 a link that isn't right, told on signing in
@@ -177,7 +183,7 @@ function renderMonitorPage(){
   if(!ready()) return `<div class="card fdr-card">Loading your Monitoring Sheet link…</div>`;
   const m = D.review.monitor;
   return `${previewNote()}<div class="fdr-hero"><p class="lp-eyebrow">📚 Dashboard · Monitoring Sheet</p><h1>📒 Training Progress Monitoring Sheet</h1>
-      <p>Fill in your Training Progress Monitoring Sheet in your main Google Drive when a slide tells you to update it, once its discussion or activity is done, following its specific instructions (it is for your training only): the date, 5 major takeaways in complete, specific sentences, 3 questions you still have, and your rating. It isn’t checked daily: only on the days the slides ask for an update, at the end of the shift; your trainer adds their score and comments.</p></div>
+      <p>Fill in your Training Progress Monitoring Sheet in your main Google Drive when a slide tells you to update it, once its discussion or activity is done, following its specific instructions (it is for your training only): the date, 5 major takeaways in complete, specific sentences, 3 questions you still have, and your rating. It isn’t checked daily: only on the last day of each module (Days 2, 5, 6, 9, 12 and 16), at the end of the shift; your trainer adds their score and comments.</p></div>
     ${linksCard()}
     <div class="card fdr-card"><div class="fdr-day"><h2>📊 The check</h2></div>
       ${!m ? `<p class="fdr-muted">Not checked yet.</p>` : m.error ? `<p class="fdr-err">⚠ ${e(m.error)}</p>` : `

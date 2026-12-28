@@ -68,6 +68,8 @@ window.LSH_PROGRAM = {
     // 🔗 Drive Links and 🧑‍🏫 Graders: Mock Calls & Demos, section buttons of their own beside 📊 Weekly Reports (adminSections)
     drivelinks: ["drivelinks"],
     graders: ["graders"],
+    debrief: ["debrief"],   // 🗣 Debrief Roundtable: the LEAP roundtable after every mock call and demo, as slides (js/ft-debrief.js)
+    questions: ["questions"],   // ❓ Trainee Questions: the questions in the trainees' Monitoring Sheets, answered by the trainers (js/ft-questions.js)
     scorecard: ["batchsheet", "skilltests", "sendfeedback", "audit", "tfeedback"]   // (📊 Weekly Ranking: in 📋 Batch Sheet, under the Day 1–16 scores)
   },
   // tabs that keep their route but have no button (📊 Weekly Ranking: in 📋 Batch Sheet, js/ft-ranking.js toRanking)
@@ -84,10 +86,10 @@ window.LSH_PROGRAM = {
   // 📋 Batch Sheet (js/ft-batch-sheet.js) leads the 🏅 Scorecard section: its button opens on it
   // 📊 Weekly Reports: a section button of its own, beside 🏅 Scorecard (js/ft-batch-sheet.js, the weekly ranking report)
   // 📦 Intake Packets: a section button of its own too, beside 📊 Weekly Reports
-  adminSections: [{id: "weekly", label: "📊 Weekly Reports"}, {id: "drivelinks", label: "🔗 Drive Links"}, {id: "graders", label: "🧑‍🏫 Graders: Mock Calls & Demos"}, {id: "intake", label: "📦 Intake Packets"}, {id: "lorassign", label: "📄 Assign LORs"}, {id: "announcements", label: "📢 Announcements"}, {id: "eodinbox", label: "📧 EOD Inbox"}],
+  adminSections: [{id: "weekly", label: "📊 Weekly Reports"}, {id: "drivelinks", label: "🔗 Drive Links"}, {id: "graders", label: "🧑‍🏫 Graders: Mock Calls & Demos"}, {id: "debrief", label: "🗣 Debrief Roundtable"}, {id: "questions", label: "❓ Trainee Questions"}, {id: "intake", label: "📦 Intake Packets"}, {id: "lorassign", label: "📄 Assign LORs"}, {id: "announcements", label: "📢 Announcements"}, {id: "eodinbox", label: "📧 EOD Inbox"}],
   adminLead: {scorecard: "batchsheet"},
   // the section buttons' order: 🏅 Scorecard, 📊 Weekly Reports, 🔗 Drive Links, 🧑‍🏫 Graders, 📦 Intake Packets, then 🛡 Admin Master Control, then 🔓 Open Lessons
-  adminOrder: ["scorecard", "weekly", "drivelinks", "graders", "intake", "lorassign", "announcements", "eodinbox", "admin", "modules", "lab"],
+  adminOrder: ["scorecard", "weekly", "drivelinks", "graders", "debrief", "questions", "intake", "lorassign", "announcements", "eodinbox", "admin", "modules", "lab"],
   // 🏅 Scorecards and 📈 Overall Performance are folded into the 📋 Batch Sheet (its 🏅 Scores and 📤 Daily outputs): no tabs of their own
   adminScorecardsTab: "batchsheet",
   sources: [
@@ -107,6 +109,15 @@ window.LSH_PROGRAM = {
         const kr = ((((ctx.rec["process:"] || {}).kc) || {})[d.id]) || null;
         const sc0 = p.trainerScore != null && "gradedScore" in p ? p.gradedScore : p.score, sc = typeof sc0 === "number" ? sc0 : kr && kr.attempts && typeof kr.best === "number" ? kr.best : sc0;
         if(typeof sc !== "number") return {name:nm, alt, ref:"kc:" + d.id, pct:null, note:"Not taken yet"};
+        // (🗣 a breakout's Process Questions — or Day 3's Classroom Discussion's — as correct answers over items, an answer graded
+        // 7/10 or more correct, as 📋 Batch Sheet shows them: the share correct is the score)
+        if(pq && pq.day && kr && kr.last && Array.isArray(kr.last.items)){
+          const qs = window.ftKcQuestions(d.id), sets = [...new Set(qs.map(x => x.set))], rs = sets.length > 1 ? sets.find(st => st.open) : null;
+          const own = qs.filter(x => x.set !== rs), ids = new Set(own.map(x => x.set.id + "|" + x.i));
+          const graded = kr.last.items.filter(y => y && typeof y.score === "number" && ids.has(y.sid + "|" + y.i));
+          if(graded.length && own.length){ const right = graded.filter(y => Number(y.score) >= 7).length, v = Math.round(100 * right / own.length);
+            return {name:nm, alt, ref:"kc:" + d.id, pct:v, note:`${right}/${own.length} correct (graded 7/10 or more) · ${plural(p.kcAttempts || kr.attempts || 1, "attempt")}`, why:(rv && rv.comment) || ""}; }
+        }
         return {name:nm, alt, ref:"kc:" + d.id, pct:sc, note:`${sc >= 70 ? "Passed" : "Not yet · 70% passes"} · ${plural(p.kcAttempts || 1, "attempt")}`, why:(rv && rv.comment) || ""};
       }).flatMap((it, k, arr) => {
         // 📖 a lesson's Reading Task (Day 1's PI Overview), scored on its own (js/ft-process.js): its own line after the lesson's

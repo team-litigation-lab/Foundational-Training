@@ -5000,7 +5000,7 @@ function scheduleCloudSave(){
   if(!state.traineeId || state.cloudRestoring || state.isAdmin && !state.traineeId) return;
   clearTimeout(cloudSaveTimer);
   setSaveStatus("saving");
-  cloudSaveTimer = setTimeout(()=>{ cloudSaveNow(); }, 4000);
+  cloudSaveTimer = ftSaveLater(()=>{ cloudSaveNow(); }, 4000);
 }
 async function cloudSaveNow(){
   clearTimeout(cloudSaveTimer); cloudSaveTimer = null;
@@ -5070,8 +5070,32 @@ function saveStatusText(){
   const t = state.lastCloudSave ? new Date(state.lastCloudSave).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}) : "";
   return t ? `☁ Progress saved to your account · ${t}` : "☁ Progress saves to your account automatically";
 }
-window.addEventListener("beforeunload", ()=>{ if(cloudSaveTimer){ cloudSaveNow(); } });
-document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden" && cloudSaveTimer) cloudSaveNow(); });
+/* 💾 a change made just before the tab closes isn't lost: every save that waits a moment for the typing to stop (the Process
+   Questions, the Tracker, the Monitoring Sheet, the Calendar, the notes, the Practice Lab drafts …) is started with
+   ftSaveLater, a setTimeout that is remembered; when the page is hidden or closed (visibilitychange → hidden, pagehide), the
+   ones still waiting run at once, and while the page is leaving (window.ftLeaving) authFetch sends its requests with
+   keepalive, so the browser finishes them after the page is gone. A save a module calls off (clearTimeout) is forgotten. */
+const FT_PENDING_SAVES = new Map();
+function ftSaveLater(fn, ms){
+  const id = setTimeout(()=>{ FT_PENDING_SAVES.delete(id); fn(); }, ms);
+  FT_PENDING_SAVES.set(id, fn); return id;
+}
+{ const clear = window.clearTimeout.bind(window);
+  window.clearTimeout = (id)=>{ FT_PENDING_SAVES.delete(id); return clear(id); };
+  // (a save that runs may queue the next one — a Lab draft saved here starts the account's save — so it runs until none wait)
+  window.ftFlushSaves = function(){
+    window.ftLeaving = true;
+    for(let round = 0; FT_PENDING_SAVES.size && round < 5; round++){
+      for(const [id, fn] of [...FT_PENDING_SAVES]){ FT_PENDING_SAVES.delete(id); clear(id); try{ fn(); }catch(e){ console.warn("save on leaving failed", e); } }
+    }
+  };
+}
+window.ftSaveLater = ftSaveLater;
+// (the account's own save, cloudSaveTimer, is one of them: scheduleCloudSave)
+window.addEventListener("beforeunload", ()=>ftFlushSaves());
+window.addEventListener("pagehide", ()=>ftFlushSaves());
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") ftFlushSaves(); else window.ftLeaving = false; });
+window.addEventListener("pageshow", ()=>{ window.ftLeaving = false; });
 
 /* ============================================================
    SECURE MODE — every storage/AI request carries a signed session
@@ -5140,7 +5164,9 @@ async function reauthTrainee(){
   try{ const j = await traineeAuth(state.traineeName, state.traineeBatch, state.traineeId); return !!(j && j.token); }catch(e){ return false; }
 }
 async function authFetch(url, payload){
-  const doFetch = ()=>fetch(url, {method:"POST", headers:authHeaders(), body: JSON.stringify(payload)});
+  // (while the page is leaving, a request small enough for the browser's keepalive allowance (64 KB) outlives the page: ftFlushSaves)
+  const body = JSON.stringify(payload), keepalive = !!window.ftLeaving && new Blob([body]).size < 60000;
+  const doFetch = ()=>fetch(url, {method:"POST", headers:authHeaders(), body, keepalive});
   let res = await doFetch();
   if(res.status===401 && !state.isAdmin && await reauthTrainee()) res = await doFetch();
   if(res.status===401 && state.isAdmin && await adminTokenDead()){ signOutWhy("the server refused the admin sign-in (" + url + ")"); setAdminToken(""); state.isAdmin = false; toast("Your admin session expired — click 🛡 Admin and sign in again."); }
@@ -5243,6 +5269,9 @@ async function sharedSetNow(key,val){
   // actual shared ledger the Admin dashboard and other trainees/devices
   // read from. window.storage (when present, e.g. previewing in Claude.ai)
   // is a separate store and must never be treated as a substitute for it.
+  // (a trainee's save sent as the page closes is also kept to send again, until the server confirms it: a request the browser
+  //  drops with the page — too big for keepalive — reaches the server on the next visit, resendUnsent)
+  if(window.ftLeaving && state.traineeId && !state.isAdmin) keepUnsent(key, val, at);
   try{
     const value = JSON.stringify(val), guarded = GUARDED_KEY.test(key) && SHARED_BASE.has(key);
     const response = await authFetch("/api/storage/set", guarded ? { key, value, base: SHARED_BASE.get(key) } : { key, value });
@@ -7605,7 +7634,7 @@ function captureLabField(el){
   bucket[k] = (el.type==="checkbox" || el.type==="radio") ? {c:el.checked} : el.value;
   setLabSaveStatus("Saving…");
   clearTimeout(labSaveTimer);
-  labSaveTimer = setTimeout(()=>{ storeSet("lab-drafts", state.labDrafts); setLabSaveStatus("💾 All changes saved"); }, 700);
+  labSaveTimer = ftSaveLater(()=>{ storeSet("lab-drafts", state.labDrafts); setLabSaveStatus("💾 All changes saved"); }, 700);
 }
 function setLabSaveStatus(t){ const el = document.getElementById("labSaveStatus"); if(el) el.textContent = t; }
 function restoreLabFields(root){
@@ -9388,7 +9417,7 @@ function assessSubmissionQuality(text){
 /* Plain-English reason for an AI failure (shown instead of a generic "check your connection"). */
 function friendlyAiError(e){
   const m = String((e && e.message) || e || "");
-  if(/x-api-key|authentication_error|invalid api key|API key not valid/i.test(m)) return /gemini/i.test(m) ? "The Gemini API key on the server is invalid — replace GEMINI_API_KEY in Cloudflare (Workers & Pages → ea-pa-training → Settings → Variables and Secrets)." : "The AI key on the server is invalid — replace it in Cloudflare (Settings → Variables and Secrets).";
+  if(/x-api-key|authentication_error|invalid api key|API key not valid/i.test(m)) return /gemini/i.test(m) ? "A Gemini API key on the server is invalid — replace it (GEMINI_API_KEY5 … GEMINI_API_KEY9) in Cloudflare (Workers & Pages → foundational-training → Settings → Variables and Secrets)." : "The AI key on the server is invalid — replace it in Cloudflare (Settings → Variables and Secrets).";
   if(/quota|RESOURCE_EXHAUSTED|free tier/i.test(m)) return "AI generation limit reached. Try again in a minute.";
   if(/401|sign-in required|unauthor/i.test(m)) return (state.isAdmin || state.view==="admin") ? "Your admin sign-in has expired or was made before secure mode was switched on. Click 🛡 Admin → Sign out, then sign in again with the admin password and retry." : "Your session needs refreshing — sign out and back in, then try again.";
   // (a 403 with the server's own reason — the trainee's access revoked, their batch archived, the account merged: that reason,
@@ -9397,7 +9426,7 @@ function friendlyAiError(e){
   if(why403 && /revoked|ended|archived|merged/i.test(why403)) return why403;
   if(/AI service error 50\d: Not allowed/i.test(m)) return "The Training Portal refused this course's AI requests (a setup problem on the server, not your account): AI_GATEWAY_SECRET must be the same on this Worker and on the Portal. Tell your trainer.";
   if(/403|not allowed/i.test(m)) return "The server refused this request for your account type. Sign out and back in, then try again.";
-  if(/GEMINI_API_KEY|not configured|No AI key/i.test(m)) return "No AI key is set on the server — add GEMINI_API_KEY (free, from Google AI Studio) as a Secret in Cloudflare (Workers & Pages → ea-pa-training → Settings → Variables and Secrets).";
+  if(/GEMINI_API_KEY|not configured|No AI key/i.test(m)) return "No AI key is set on the server — add ANTHROPIC_API_KEY (or GEMINI_API_KEY5, free from Google AI Studio) as a Secret in Cloudflare (Workers & Pages → foundational-training → Settings → Variables and Secrets).";
   if(/credit|billing|balance/i.test(m)) return "The Gemini account has hit its quota or billing limit — check Google AI Studio, then retry.";
   if(/429|rate limit/i.test(m)) return "AI generation limit reached. Try again in a minute.";
   if(/overloaded|529|503/i.test(m)) return "The AI service is busy right now. Try again in a minute.";
@@ -11608,7 +11637,8 @@ async function downloadHandoutXlsx(day){
 window.downloadHandoutXlsx = downloadHandoutXlsx;
 function downloadHandoutCsv(day){
   const h = handoutList().find(x=>x.day===day); if(!h) return;
-  const q = (v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text when the sheet opens in Excel or Sheets)
+  const q = (v)=>{ const t = String(v??""); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g,'""')}"`; };
   const out = [];
   (h.blocks||[]).filter(b=>b.type==="table").forEach(b=>{
     out.push(q(b.h)); out.push(b.headers.map(q).join(","));
@@ -12081,7 +12111,7 @@ function onNoteChange(id, field, value){
   const savedEl = document.getElementById(`saved_${id}`);
   if(savedEl) savedEl.textContent = "Saving…";
   clearTimeout(noteDebounceTimers[id]);
-  noteDebounceTimers[id] = setTimeout(async ()=>{
+  noteDebounceTimers[id] = ftSaveLater(async ()=>{
     n.updatedAt = new Date().toISOString();
     const ok = await storeSet("notes", state.notes);
     const el = document.getElementById(`saved_${id}`);
@@ -12433,7 +12463,8 @@ async function tfbSetStatus(id, status){
 function tfbExportCsv(){
   const items = (state.tfbAdmin||{}).items||[];
   const head = ["Date","Name","Batch","Day",...TFB_AREAS.map(a=>a.label),"Worked well","Improve","For facilitator","Status"];
-  const q = (v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  // (a cell that starts like a formula — =, +, -, @, a tab or CR — is kept as text: a trainee's feedback can't run in Excel or Sheets)
+  const q = (v)=>{ const t = String(v??""); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g,'""')}"`; };
   const rows = items.map(x=>[x.at, x.name, x.batch, x.dayId||"Overall", ...TFB_AREAS.map(a=>x.ratings&&x.ratings[a.id]||""), x.good, x.improve, x.facilitator, x.status].map(q).join(","));
   const blob = new Blob([[head.map(q).join(","), ...rows].join("\n")], {type:"text/csv"});
   saveBlob(blob, "LSH_trainee_feedback.csv");
@@ -13637,7 +13668,7 @@ window.refreshAdminData = refreshAdminData;
    that was clicked, and any failure is shown on screen instead of
    disappearing silently in the browser console.
    ============================================================ */
-var APP_BUILD = "ft-2026.12.11-d0308d07";
+var APP_BUILD = "ft-2026.12.28-6c55f96b";
 console.info("LSH EA/PA portal build", APP_BUILD);
 let busyDepth = 0;
 function showActionError(e, label){
@@ -13676,62 +13707,67 @@ window.addEventListener("unhandledrejection", (ev)=>{ const e = ev.reason; if(e 
 window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message && !/ResizeObserver|Script error/.test(ev.message)) showActionError(new Error(ev.message), ""); });
 
 </script>
-<script src="/js/eapa-updates.js?v=17aabc0b40"></script>
+<script src="/js/eapa-updates.js?v=5943a46580"></script>
 <script src="/js/ft-roster.js?v=908501ce65"></script>
 <script src="/js/ft-updates.js?v=4a8790a283"></script>
 <script src="/js/ft-slides.js?v=4a4ebcc34d"></script>
-<script src="/js/ft-tracker-rules.js?v=6762d1dd54"></script>
-<script src="/js/ft-tracker.js?v=49e68a23e1"></script>
-<script src="/js/ft-monitoring.js?v=c93e3c2768"></script>
-<script src="/js/ft-process.js?v=24d3c995b1"></script>
-<script src="/js/ft-assess.js?v=91aa984776"></script>
+<script src="/js/ft-tracker-rules.js?v=6e7baafcb0"></script>
+<script src="/js/ft-tracker.js?v=9bb43cbf08"></script>
+<script src="/js/ft-monitoring.js?v=2f7a5b5072"></script>
+<script src="/js/ft-process.js?v=3a8472c5c0"></script>
+<script src="/js/ft-assess.js?v=d3510dc1a9"></script>
 <script src="/js/ft-claims-email.js?v=6c36b7aced"></script>
 <script src="/js/ft-rules.js?v=6c1e592641"></script>
 <script src="/js/ft-calsim-core.js?v=8194ddd3e8"></script>
-<script src="/js/ft-calendar.js?v=8913b77adc"></script>
+<script src="/js/ft-calendar.js?v=f4de4b188c"></script>
 <script src="/js/ft-cases-data.js?v=b0499a4c9c"></script>
 <script src="/js/ft-firms.js?v=51bac84659"></script>
 <script src="/js/ft-day-activities.js?v=0d44ad6648"></script>
 <script src="/js/ft-simulators.js?v=1934f3913a"></script>
 <script src="/js/ft-rubrics.js?v=ffa171c3ef"></script>
 <script src="/js/ft-reference.js?v=d89ddbf6aa"></script>
-<script src="/js/ft-sessions.js?v=38805e3c90"></script>
+<script src="/js/ft-sessions.js?v=c1662e06fc"></script>
 <script src="/js/ft-score-recover.js?v=70623af972"></script>
 <script src="/js/ft-holidays.js?v=8ad11c4287"></script>
+<script src="/js/ft-demo-guides-data.js?v=b55b9d7dfd"></script>
+<script src="/js/ft-demo-guides.js?v=4d9f3afe04"></script>
+<script src="/js/ft-debrief-data.js?v=8f1b74fc00"></script>
+<script src="/js/ft-debrief.js?v=37f7858b7c"></script>
+<script src="/js/ft-questions.js?v=3e1c5f65be"></script>
 <script src="/js/ft-facilitator.js?v=072fd84847"></script>
 <script src="/js/ft-utilization.js?v=353cd7b5e9"></script>
-<script src="/js/ft-ranking.js?v=ecf5866de2"></script>
+<script src="/js/ft-ranking.js?v=3cce27a441"></script>
 <script src="/js/ft-ranking-summary.js?v=41248b1916"></script>
 <script src="/js/ft-overall.js?v=e1c701131a"></script>
-<script src="/js/ft-batch-sheet.js?v=dda7de1b6e"></script>
+<script src="/js/ft-batch-sheet.js?v=e8279e9059"></script>
 <script src="/js/ft-skilltests.js?v=fb477d16d6"></script>
 <script src="/js/ft-drills.js?v=0c903f00e7"></script>
 <script src="/js/ft-calrules.js?v=2a79112625"></script>
 <script src="/js/ft-writing.js?v=f939b19609"></script>
 <script src="/js/ft-calweek-core.js?v=d64da960e4"></script>
 <script src="/js/ft-calweek.js?v=85c84277e8"></script>
-<script src="/js/ft-calcheck.js?v=b1cb43ddf0"></script>
-<script src="/js/ft-listening.js?v=727bd0a1a1"></script>
+<script src="/js/ft-calcheck.js?v=62871b797d"></script>
+<script src="/js/ft-listening.js?v=c3e8640996"></script>
 <script src="/js/ft-todo.js?v=dc1a7e6767"></script>
 <script src="/js/ft-next-step.js?v=70c138162b"></script>
-<script src="/js/ft-day-decks.js?v=f6c3f4ff7c"></script>
+<script src="/js/ft-day-decks.js?v=8960eb6742"></script>
 <script src="/js/ft-deck-motion.js?v=b320f9fe11"></script>
 <script src="/js/ft-checkin.js?v=c334f24366"></script>
 <script src="/js/ft-lor-data.js?v=61d68793de"></script>
 <script src="/js/ft-minutes-rules.js?v=1cd2a8e69a"></script>
-<script src="/js/ft-transcribe.js?v=073e24c815"></script>
-<script src="/js/ft-intake.js?v=72c9402de0"></script>
+<script src="/js/ft-transcribe.js?v=667a26357f"></script>
+<script src="/js/ft-intake.js?v=01fd4651b5"></script>
 <script src="/js/ft-mockcall-links.js?v=6817de120e"></script>
-<script src="/js/ft-process-guide.js?v=a11a11308f"></script>
-<script src="/js/ft-lor.js?v=4a54b13d9d"></script>
+<script src="/js/ft-process-guide.js?v=89a56675e7"></script>
+<script src="/js/ft-lor.js?v=f183490dcd"></script>
 <script src="/js/ft-trainer-feedback.js?v=c2535ff09f"></script>
-<script src="/js/ft-drive.js?v=615026a488"></script>
+<script src="/js/ft-drive.js?v=a8d2a0f885"></script>
 <script src="/js/ft-facilitator-dna.js?v=c883f59a8d"></script>
 <script src="/js/ft-activities.js?v=28795e65ba"></script>
 <script src="/js/ft-dna-learn.js?v=e7438242a6"></script>
-<script src="/js/ft-admin-ops.js?v=ad6b52623e"></script>
+<script src="/js/ft-admin-ops.js?v=476a9b2c33"></script>
 <script src="/js/ft-attendance.js?v=ae6746fd47"></script>
-<script src="/js/ft-batch-admin.js?v=c4101a9019"></script>
+<script src="/js/ft-batch-admin.js?v=a86018bb93"></script>
 <script src="/js/portal-link.js?v=41a9854349"></script>
 <script src="/js/show-password.js?v=c12df67a51"></script>
 <!-- 🧭 The blueprints live on the Main Portal; this builds /blueprint.pdf from the trainee slides -->
@@ -13746,8 +13782,8 @@ window.addEventListener("error", (ev)=>{ if(state.isAdmin && ev && ev.message &&
 <script src="/js/lsh-footer.js?v=a1d63b0f6d"></script>
 <script src="/js/lsh-hero-logo.js?v=62d84403fd"></script>
 <script src="/js/lsh-topbar.js?v=db30091ce4"></script>
-<script src="/js/ft-program.js?v=59130d0baf"></script>
-<script src="/js/lsh-program.js?v=68b80dde62"></script>
+<script src="/js/ft-program.js?v=7ea4b091fa"></script>
+<script src="/js/lsh-program.js?v=1ae5b8ed39"></script>
 <script src="/js/ft-my-pages.js?v=62814196ae"></script>
 <script src="/js/ft-day1-flow.js?v=b0a895932f"></script>
 <script src="/js/ft-day-locks.js?v=945549f92c"></script>

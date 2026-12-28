@@ -99,6 +99,7 @@ function section(){
 // 🎓 Training Directory last. A trainee's own pages (My Performance, My Notes, Task Tracker, Monitoring Sheet) are
 // 📚 Dashboard pages, so the bar stays the six buttons the spec lists.
 const PORTAL_HOME = "https://cm-training-activity.pages.dev/";
+const TRAINER_PULSE = "https://trainerpulse.legalsupporthelp.workers.dev/#/home";
 const PORTAL_DIRECTORY = PORTAL_HOME + "programs.html";   // 🎓 Training Directory (the Portal's programs page) ends the bar
 function barSection(){
   const v = state.view, sec = section();
@@ -144,6 +145,8 @@ window.renderTopbar = function(){
   // the spec's order ends the bar 👁 Switch View · 🛡 Admin · 🎓 Training Directory
   const sw = [...nav.children].find(b => b.classList.contains("nav-viewswitch"));
   if(sw && adm) nav.insertBefore(sw, adm);
+  // 💓 TrainerPulse, the facilitators' own app: a trainer's bar only (never a trainee's, nor 👁 Switch View), in a new tab
+  if(adminOn()) nav.insertAdjacentHTML("beforeend", `<button type="button" class="lp-sec lp-pulse" data-href="${TRAINER_PULSE}" onclick="window.open(this.dataset.href, '_blank', 'noopener')" title="TrainerPulse: opens in a new tab">💓 TrainerPulse</button>`);
   nav.insertAdjacentHTML("beforeend", portal);
   return t.innerHTML;
 };

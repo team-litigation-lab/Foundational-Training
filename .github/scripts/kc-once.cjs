@@ -24,7 +24,8 @@ const failures = []; const fail = (m) => failures.push(m);
   const K = 'process:' + me.id;
   const set = (v, tok) => call('/api/storage/set', { key: K, value: JSON.stringify(v) }, tok || me.token);
   const get = async () => JSON.parse((await call('/api/storage/get', { key: K }, admin)).body.value || 'null');
-  const att = (n, best) => ({ attempts: n, best, last: { pct: best, at: 'x' + n } });
+  // (an attempt as the page keeps it: each graded answer's 0–10 in last.items, which the Worker sums for the score: kc-score.cjs)
+  const att = (n, best) => ({ attempts: n, best, last: { pct: best, at: 'x' + n, items: [{ sid: 'va-essentials', i: 0, score: best / 10 }] } });
   const sets = { 'va-essentials': { answers: ['first answer'] } };
 
   // the first attempt is saved, with the answers

@@ -157,11 +157,17 @@ const S = {id:null, data:null, loading:null, saving:null, review:null, rvAt:0, c
 function load(force){
   if(!isTrainee() || S.loading) return S.loading;
   if(!force && S.id === state.traineeId) return null;
+  // (🛡 sharedGetMany answers null when the server can't: a null is checked with a strict read, which throws then, so a failed read
+  // keeps the runs read before (or none, read again in a few seconds) instead of an empty record the next start or answer saves
+  // over every run already handed in)
+  if(!force && S.id !== state.traineeId && Date.now() - (S.failAt || 0) < 8000) return null;
   const id = state.traineeId;
-  S.loading = sharedGetMany(["sessions:" + id, "labreview:" + id, "settings:trainer-acts"]).then(v => {
+  S.loading = sharedGetMany(["sessions:" + id, "labreview:" + id, "settings:trainer-acts"]).then(async v => {
+    if(!v[0]) v[0] = await sharedGetStrict("sessions:" + id);
     S.id = id; S.data = v[0] && typeof v[0] === "object" ? v[0] : {v:1, runs:{}}; if(!S.data.runs) S.data.runs = {};
     S.review = v[1] && typeof v[1] === "object" ? v[1] : {}; S.rvAt = Date.now(); T.acts = (v[2] && v[2].acts) || null;
-  }).catch(() => {}).then(() => { S.loading = null; if(["simulators", "session", "firm"].includes(state.view)) render(); });
+  }).catch(() => { S.failAt = Date.now(); if(S.id !== id) setTimeout(() => { if(["simulators", "session", "firm"].includes(state.view)) render(); }, 8500); })
+    .then(() => { S.loading = null; if(["simulators", "session", "firm"].includes(state.view)) render(); });
   return S.loading;
 }
 window.addEventListener("focus", () => { if(isTrainee() && S.id && Date.now() - S.rvAt > 120000 && ["simulators", "session"].includes(state.view)) load(true); });
@@ -208,8 +214,8 @@ window.FTSessions = {
     if(/^https:\/\/(drive|docs)\.google\.com\//.test(t[1]) && typeof window.lvOpen === "function"){ lvOpen({kind: /video|tutorial/i.test(t[0]) ? "video" : "doc", title: t[0].replace(/^\S+\s/, ""), url: t[1]}); return; }
     if(window.ftsShowTool) ftsShowTool(t[1], `${t[0].replace(/^\S+\s/, "")} · ${s.title}`); else window.open(t[1], "_blank");
   },
-  set(name, v){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; run.answers[name] = v; clearTimeout(S.saving); S.saving = setTimeout(save, 1200); },
-  toggle(name, opt, on){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; const l = new Set(run.answers[name] || []); on ? l.add(opt) : l.delete(opt); run.answers[name] = [...l]; clearTimeout(S.saving); S.saving = setTimeout(save, 1200); },
+  set(name, v){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; run.answers[name] = v; clearTimeout(S.saving); S.saving = ftSaveLater(save, 1200); },
+  toggle(name, opt, on){ const s = sessionById(S.cur), run = runOf(s, caseFor(s)); if(!run) return; const l = new Set(run.answers[name] || []); on ? l.add(opt) : l.delete(opt); run.answers[name] = [...l]; clearTimeout(S.saving); S.saving = ftSaveLater(save, 1200); },
   async submit(){
     if(S.busy) return;
     const s = sessionById(S.cur), c = caseFor(s), f = FF().myFirm(), run = runOf(s, c);
@@ -944,7 +950,7 @@ window.ftTrainerItems = ctx => {
     // (📅 the Attorney Calendaring Activity, scored all or nothing per item out of 19: its whole % — 47 for 9/19 — read back as the
     // items right, so its mark out of 5 is n/19 × 5 (2.37), not the whole % × 5 (2.35); a % no n/19 rounds to stays as it is)
     const cal = !avg && t != null && a.id === "atty-calendar-activity" ? of19(t) : null;
-    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : cal ? cal.of5 : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (cal ? ` · ${cal.n}/19 items right (${cal.of5.toFixed(2)}/5)` : "") + (r.date ? " · " + r.date : "")}; });
+    return {name:a.title, ref:"act:" + a.id, rubric:(RUB().forAct(a) || {}).key, kind:a.kind || "", why:actWhy(r), at:r.at || "", pct:t != null ? t : RES(r) === "Passed" ? 100 : null, mark5:avg != null && t != null && Math.abs(t - avg / 5 * 100) <= 0.6 ? avg : cal ? cal.of5 : null, of19:cal ? cal.n : null, note:RES(r) + (avg != null ? " · scorecard " + avg.toFixed(2) + "/5" : "") + (cal ? ` · ${cal.n}/19 items right (${cal.of5.toFixed(2)}/5)` : "") + (r.date ? " · " + r.date : "")}; });
 };
 
 (function(){ const s = document.createElement("style"); s.id = "ft-sessions"; s.textContent = `

@@ -140,7 +140,7 @@ function entry(tid){ const d = FTM.data.entries; return d[tid] || (d[tid] = {dat
 function queueSave(){
   FTM.data.updatedAt = new Date().toISOString();
   clearTimeout(FTM.timer); FTM.saving = true; paintSave();
-  FTM.timer = setTimeout(async ()=>{
+  FTM.timer = ftSaveLater(async ()=>{
     const ok = await sharedSet("monitor:"+FTM.id, FTM.data);
     FTM.saving = false; FTM.savedAt = ok === false ? null : new Date(); paintSave(ok);
   }, 1000);

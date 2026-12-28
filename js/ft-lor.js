@@ -67,9 +67,11 @@ const PORTAL_LETTER = {medlor: "?tab=prov&kind=medlor", lienbv: "?tab=prov&kind=
 // (and a trainee's assigned case, 📄 Assign LORs: the tool then shows that case alone, ?case=N)
 window.lshOpenPortalDrafting = async function(letter){
   let url = PORTAL_DRAFTING + (PORTAL_LETTER[letter] || "");
-  if(isTrainee() && !letter){
+  // (the case for the LORs, the facility for the MedLOR / Lien Balance Verification: the tool shows only what is assigned)
+  if(isTrainee()){
     if(L.id !== state.traineeId || !L.assign){ try{ const a = await sharedGet("lorassign:" + state.traineeId); L.assign = a && typeof a === "object" ? a : null; }catch(err){} }
     const n = myCaseNo(); if(n) url += (url.includes("?") ? "&" : "?") + "case=" + n;
+    const pv = L.assign && L.assign.prov; if(pv && LOR_PROVIDERS.some(x => x[0] === pv)) url += (url.includes("?") ? "&" : "?") + "prov=" + encodeURIComponent(pv);
   }
   if(typeof LSHToolLinks === "object" && LSHToolLinks.ticketed) LSHToolLinks.ticketed(url).then(function(u){ location.href = u; });
   else location.href = url;
@@ -80,22 +82,32 @@ window.lshOpenPortalDrafting = async function(letter){
    by one, or 🎲 every trainee without one given a case of their own (the cases not yet taken in the batch first). Kept in
    lorassign:<id> = {case, at} (only admins write it); the trainee's Practice Lab card names it (Your case) and the Portal's
    drafting tool opens on it alone (lshOpenPortalDrafting, ?case=N). */
-const LA = {roster: null, rows: {}, loading: false, busy: false, batch: ""};
+const LA = {roster: null, rows: {}, provs: {}, loading: false, busy: false, batch: ""};
+/* 🏥 the medical providers (facilities) of the Portal's drafting tool, for the MedLOR and the Lien Balance Verification
+   (the Training Portal's simulators/drafting-data.js LSH_DRAFTING_PROVIDERS: id and name). A facility assigned here is kept as
+   lorassign:<id>.prov and the drafting tool shows the trainee that facility's letters alone (?prov=<id>, or read from the
+   course). Copied from the Portal: a provider added there is added here too. */
+const LOR_PROVIDERS = [["advanced-care-emergency-services", "Advanced Care Emergency Services"], ["advanced-neck-back-care-llc", "Advanced Neck & BAck Care, LLC"], ["akers-chiropractic", "Akers Chiropractic"], ["apache-health-center", "Apache Health Center"], ["bone-joint-specialists", "Bone & Joint Specialists"], ["bullhead-physical-therapy-center", "Bullhead Physical Therapy Center"], ["chiropracted", "ChiropracTED"], ["desert-radiology", "Desert Radiology"], ["dynamic-spine-sport-rehabilitation", "Dynamic Spine & Sport Rehabilitation"], ["fabito-anesthesia-pain-specialsits-pc", "Fabito Anesthesia & Pain Specialsits PC"], ["first-physical-therapy", "First Physical Therapy"], ["lvc-surgery-center", "LVC Surgery Center"], ["las-vegas-spine-pain-center-dr-brian-le", "Las Vegas Spine & Pain Center (Dr. Brian Le)"], ["las-vegas-spine-pain-center-dr-ruben-alexander", "Las Vegas Spine & Pain Center (Dr. Ruben Alexander)"], ["lyons-physical-therapy", "Lyons Physical Therapy"], ["mml-physical-therapy", "MML Physical Therapy"], ["nevada-personal-injury-management-dr-alexander-lee", "Nevada Personal Injury Management — Dr. Alexander Lee"], ["nevada-personal-injury-management-dr-anthony-c-ruggeroli", "Nevada Personal Injury Management — Dr. Anthony C. Ruggeroli"], ["nevada-personal-injury-management-dr-dana-clark", "Nevada Personal Injury Management — Dr. Dana Clark"], ["nevada-personal-injury-management-dr-le", "Nevada Personal Injury Management — Dr. Le"], ["nevada-personal-injury-management-dr-quan-haduong", "Nevada Personal Injury Management — Dr. Quan Haduong"], ["nevada-personal-injury-management-dr-steven-olenchak", "Nevada Personal Injury Management — Dr. Steven Olenchak"], ["nevada-personal-injury-management-dr-sudhir-khemka-m-d", "Nevada Personal Injury Management — Dr. Sudhir Khemka M.D"], ["nevada-personal-injury-management-dr-thomas-yee", "Nevada Personal Injury Management — Dr. Thomas Yee"], ["nevada-personal-injury-management-dr-virginia-hardie", "Nevada Personal Injury Management — Dr. Virginia Hardie"], ["premier-urgent-care", "Premier Urgent Care"], ["pueblo-medical-imaging", "Pueblo Medical Imaging"], ["red-rock-surgery-center", "Red Rock Surgery Center"], ["reliatox-laboratories", "Reliatox Laboratories"], ["simonmed-imaging", "SimonMed Imaging"], ["tsao-consultants", "Tsao Consultants"], ["zen-anesthesia-llc", "Zen Anesthesia, LLC"]];
+const provName = id => (LOR_PROVIDERS.find(x => x[0] === id) || [id, id])[1];
 async function laLoad(){
   if(LA.loading) return; LA.loading = true;
   try{
     const people = await ftActiveRoster();
     const v = await sharedGetMany(people.map(r => "lorassign:" + r.id));
     LA.roster = people.map(r => ({id: r.id, name: r.name || r.id, batch: r.batch || ""})).sort((x, y) => x.batch.localeCompare(y.batch) || x.name.localeCompare(y.name));
-    LA.rows = {}; people.forEach((r, i) => { const n = v[i] && Number(v[i].case); if(n >= 1 && n <= CASES.length) LA.rows[r.id] = n; });
+    LA.rows = {}; LA.provs = {}; people.forEach((r, i) => { const n = v[i] && Number(v[i].case); if(n >= 1 && n <= CASES.length) LA.rows[r.id] = n;
+      const pv = v[i] && v[i].prov; if(pv && LOR_PROVIDERS.some(x => x[0] === pv)) LA.provs[r.id] = pv; });
     if(!LA.batch) LA.batch = window.ftLatestBatch ? ftLatestBatch(LA.roster) : "";
   }catch(err){ LA.roster = LA.roster || []; }
   LA.loading = false; if(state.view === "admin" && state.adminTab === "lorassign") render();
 }
-async function laWrite(id, n){
-  const rec = {case: n || null, at: new Date().toISOString()};
+// (the case and the facility are kept together: changing one keeps the other)
+async function laWrite(id, n, prov){
+  if(prov === undefined) prov = LA.provs[id] || null;
+  const rec = {case: n || null, prov: prov || null, at: new Date().toISOString()};
   if(await sharedSet("lorassign:" + id, rec) === false) throw new Error("save");
   if(n) LA.rows[id] = n; else delete LA.rows[id];
+  if(prov) LA.provs[id] = prov; else delete LA.provs[id];
 }
 const laPeople = () => (LA.roster || []).filter(r => !LA.batch || r.batch === LA.batch);
 function laHtml(){
@@ -106,11 +118,13 @@ function laHtml(){
   const batches = [...new Set(LA.roster.map(r => r.batch).filter(Boolean))].sort();
   const opt = (n, cur) => `<option value="${n}" ${n === cur ? "selected" : ""}>${n ? e(caseName(n)) : "Not assigned"}</option>`;
   return `<div class="card lor-as"><div class="lor-as-h"><div><h3>📄 Assign LORs <small class="lor-as-n">${given} of ${ppl.length} assigned</small></h3>
-      <p class="lor-as-note">Each trainee drafts the 1P and 3P LORs from their own case: they see it on the 📄 LOR Drafting Activity card in 🛠 Practice Lab, and the drafting tool opens on that case alone.</p></div>
+      <p class="lor-as-note">Each trainee drafts the 1P and 3P LORs from their own case, and the MedLOR and Lien Balance Verification for the facility given them. The drafting tool shows them only what is assigned here: no other documents to choose.</p></div>
     <span class="lor-as-ctl"><select aria-label="Batch" onchange="FTLorAdmin.batch(this.value)"><option value="">All batches</option>${batches.map(b => `<option ${b === LA.batch ? "selected" : ""}>${e(b)}</option>`).join("")}</select>
       <button type="button" class="btn btn-navy btn-sm" ${LA.busy || !ppl.length || given === ppl.length ? "disabled" : ""} onclick="FTLorAdmin.all()">🎲 Assign every trainee a case</button></span></div>
     ${ppl.length ? `<div class="lor-as-g">${ppl.map(p => { const n = LA.rows[p.id] || 0;
-      return `<label class="lor-as-c"><b>${e(p.name)}${LA.batch ? "" : ` <small>${e(p.batch)}</small>`}</b><select aria-label="LOR case for ${e(p.name)}" onchange="FTLorAdmin.set('${e(p.id)}', this.value)">${[0, ...CASES.map((c, i) => i + 1)].map(k => opt(k, n)).join("")}</select>${n && taken[n] > 1 ? `<small class="lor-as-dup">also given to another trainee</small>` : ""}</label>`; }).join("")}</div>`
+      const pv = LA.provs[p.id] || "";
+      return `<label class="lor-as-c"><b>${e(p.name)}${LA.batch ? "" : ` <small>${e(p.batch)}</small>`}</b><select aria-label="LOR case for ${e(p.name)}" onchange="FTLorAdmin.set('${e(p.id)}', this.value)">${[0, ...CASES.map((c, i) => i + 1)].map(k => opt(k, n)).join("")}</select>
+        <select aria-label="Medical facility for ${e(p.name)}" onchange="FTLorAdmin.prov('${e(p.id)}', this.value)"><option value="" ${pv ? "" : "selected"}>🏥 No facility assigned</option>${LOR_PROVIDERS.map(([id, nm]) => `<option value="${e(id)}" ${id === pv ? "selected" : ""}>🏥 ${e(nm)}</option>`).join("")}</select>${n && taken[n] > 1 ? `<small class="lor-as-dup">also given to another trainee</small>` : ""}</label>`; }).join("")}</div>`
       : `<p class="lor-as-note">No approved trainees${LA.batch ? " in this batch" : ""}.</p>`}</div>`;
 }
 window.FTLorAdmin = {
@@ -121,6 +135,13 @@ window.FTLorAdmin = {
     if(!adminOn()) return; const n = Number(v) || 0;
     try{ await laWrite(id, n >= 1 && n <= CASES.length ? n : 0); toast(n ? `📄 ${caseName(n)} assigned.` : "LOR case taken off."); }
     catch(err){ toast("Couldn’t save the case. Try again."); }
+    render();
+  },
+  // 🏥 the facility for a trainee's MedLOR and Lien Balance Verification (the case stays)
+  async prov(id, v){
+    if(!adminOn()) return; const pv = LOR_PROVIDERS.some(x => x[0] === v) ? v : null;
+    try{ await laWrite(id, LA.rows[id] || 0, pv); toast(pv ? `🏥 ${provName(pv)} assigned.` : "Facility taken off."); }
+    catch(err){ toast("Couldn’t save the facility. Try again."); }
     render();
   },
   // 🎲 each trainee of the batch without a case gets one: the cases no one in the batch has yet first, in order, then again from Case 1

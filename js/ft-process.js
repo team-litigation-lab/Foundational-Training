@@ -314,7 +314,9 @@ async function load(id){
   // (an admin with no trainee signed in — 🛡 or 👁 Trainee view: an empty sheet to look at, not a read of "process:" + nothing)
   if(!id){ FP.id = id; FP.err = ""; FP.data = {v:1, sets:{}}; FP.driveFolder = ""; return; }
   FP.loading = true; FP.err = ""; FP.id = id;
-  try{ FP.data = (await sharedGet("process:"+id)) || {v:1, sets:{}}; if(!FP.data.sets) FP.data.sets = {};
+  // (🛡 sharedGet answers null when the server can't: a null is checked with a strict read, which throws then, so a failed read
+  // shows "Couldn't load your answers" instead of empty sheets whose first answer typed would be saved over all the others)
+  try{ FP.data = (await sharedGet("process:"+id)) || (await sharedGetStrict("process:"+id)) || {v:1, sets:{}}; if(!FP.data.sets) FP.data.sets = {};
     const dv = await sharedGet("drive:"+id).catch(() => null); FP.driveFolder = (dv && dv.folder) || ""; }
   catch(err){ FP.err = "Couldn't load your answers. Check your connection and try again."; }
   FP.loading = false;
@@ -327,7 +329,7 @@ function queueSave(){
   if(!state.traineeId) return;   // 👁 Trainee view: a preview with no trainee to save to
   FP.data.updatedAt = new Date().toISOString();
   clearTimeout(FP.timer); FP.saving = true; paintSave();
-  FP.timer = setTimeout(async ()=>{ const ok = await sharedSet("process:"+FP.id, FP.data); FP.saving = false; FP.savedAt = ok === false ? null : new Date(); paintSave(ok); }, 1000);
+  FP.timer = ftSaveLater(async ()=>{ const ok = await sharedSet("process:"+FP.id, FP.data); FP.saving = false; FP.savedAt = ok === false ? null : new Date(); paintSave(ok); }, 1000);
 }
 // a graded attempt is written at once (not on the 1-second timer): a reload straight after it can't lose it
 async function saveNow(){
@@ -1341,7 +1343,7 @@ window.FTPqGroup = {
     PG.edits[`${lesson}|${sid}|${i}`] = v;
     const g = (PG.mine || {})[String(lesson)]; if(g){ g.sheet = g.sheet || {answers: {}}; g.sheet.answers = g.sheet.answers || {}; const a = g.sheet.answers[sid] = g.sheet.answers[sid] || []; a[i] = v; }
     const el = document.getElementById("fpPqgSave"); if(el) el.textContent = "Saving…";
-    clearTimeout(PG.timer); PG.timer = setTimeout(pgFlush, 800);
+    clearTimeout(PG.timer); PG.timer = ftSaveLater(pgFlush, 800);
   },
   async refresh(){ if(Object.keys(PG.edits).length) await pgFlush(); await loadPG(true); render(); },
   async submit(lesson){
