@@ -1,0 +1,4 @@
+# ⚡ Scripts copied to /v/<fingerprint>/ by build/script-cache.cjs: the address changes whenever the file does, so browsers
+# may keep them for a year without asking. Everything else keeps Cloudflare's default (check with the server on each use).
+/v/*
+  Cache-Control: public, max-age=31536000, immutable
