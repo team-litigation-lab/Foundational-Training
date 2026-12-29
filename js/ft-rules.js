@@ -24,6 +24,15 @@
 (function(){
 const SHIFT = "8:00 AM – 5:00 PM EST";
 
+// Meet Your Facilitators (the first Setting of Expectations slide): the Training Portal's "Meet the training team"
+// (its index.html #team, photos in img/team), without the General Manager. [photo, name, role]
+const FACILITATORS = [
+  ["martin", "Martin Anthony “Matt” Gan", "Training Specialist and Coordinator"],
+  ["michelle", "Michelle “Mitch” Velarde", "Training Facilitator"],
+  ["john", "John “Mikee” Dela Cruz", "Upskill Coach"],
+  ["lei", "Lei Lee Ann “Lei” Abut", "Lesson Developer & Upskill Coach"],
+];
+
 // The camera: how you show up on it, in every meeting (the orientation's Camera slide).
 const CAMERA = [
   {h:"🙂 Demeanor", rows:["Be at your desk and ready when the meeting starts, facing the camera.",
@@ -376,7 +385,10 @@ const SLIDES = [
     rule("⏱ Be Mindful of Discord: Reply Within 5 Minutes", "Responsiveness is a key trait of an effective and efficient VA. You’re expected to be in front of your computer during your shift, so there’s no reason not to reply within 5 minutes of a message. Turn on your notifications so you never miss one.") +
     rule("✅ Respond With a Message or Acknowledge With a Reaction", "Acknowledge every instruction and activity posted in your channel, with a message or an emoji reaction, so we know everything was received correctly.") +
     rule("📅 All Meetings and Schedules Are Sent: No Need to Ask", "Every discussion meeting is posted on its day, so you don’t need to ask for it.")],
-  // Setting of expectations
+  // Setting of expectations: first, the facilitators (the Training Portal's "Meet the training team", without the General Manager)
+  ["facilitators", "Meet Your Facilitators", ()=>{
+    const card = ([img, name, role]) => `<div class="ftr-fac-card"><img src="/img/team/${img}.jpg" alt="${esc(name.replace(/ “[^”]*”/, ""))}" loading="lazy"><div><div class="ftr-fac-name">${esc(name)}</div><div class="ftr-fac-role">${esc(role)}</div></div></div>`;
+    return `<div class="ftr-fac">${card(FACILITATORS[0])}<div class="ftr-fac-stem" aria-hidden="true"></div><div class="ftr-fac-row">${FACILITATORS.slice(1).map(card).join("")}</div></div>`; }],
   ["why", "Setting Expectations: What Training Is", ()=>`
     <div class="ftr-stakes"><b>🎯 Training Is Not the End Goal: You Need to Pass</b>
       <p>Training is your chance to show what you can do, so give it your best every day. Your progress is reviewed each week, and those reviews help decide whether you continue on to your project.</p></div>
@@ -858,6 +870,18 @@ body.ft-orient #lessonSlideWrap :is(.ftr-grid, .ftr-lessons){grid-template-colum
 body.ft-orient #lessonSlideWrap .ftr-why2 .ftr-rule span{font-size:clamp(14px,1.45vw,18px) !important;line-height:1.4 !important;}
 body.ft-orient #lessonSlideWrap .ftr-why2 .ftr-rule b{font-size:clamp(16px,1.6vw,20px) !important;}
 @media (max-width:760px){ .ftr-why2{grid-template-columns:1fr;} }
+.ftr-fac{display:flex;flex-direction:column;align-items:center;gap:0;padding:6px 0;}
+.ftr-fac-card{display:flex;align-items:center;gap:18px;background:var(--navy);color:#fff;border-radius:20px;border:2px solid rgba(255,255,255,.18);padding:14px 26px 14px 14px;box-shadow:var(--shadow);box-sizing:border-box;}
+.ftr-fac-card img{width:120px;height:120px;object-fit:cover;border-radius:12px;flex:none;background:#fff;}
+.ftr-fac-name{font-family:'Poppins','Inter',sans-serif;font-size:22px;font-weight:800;color:var(--orange,#F28C28);line-height:1.25;}
+.ftr-fac-role{font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(255,255,255,.88);margin-top:5px;line-height:1.35;}
+.ftr-fac-stem{width:3px;height:30px;background:var(--navy);opacity:.55;}
+.ftr-fac-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:100%;border-top:3px solid rgba(15,37,64,.35);padding-top:22px;}
+.ftr-fac-row .ftr-fac-card{padding-right:16px;gap:14px;}
+.ftr-fac-row .ftr-fac-card img{width:100px;height:100px;}
+.ftr-fac-row .ftr-fac-name{font-size:19px;}
+.ftr-fac-row .ftr-fac-role{font-size:13.5px;}
+@media (max-width:900px){.ftr-fac-row{grid-template-columns:1fr;}}
 .ftr-stakes{background:var(--navy);color:#fff;border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow);}
 .ftr-goal{background:#FBEBDD;border:1px solid var(--orange-soft);border-left:5px solid var(--orange);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;}
 .ftr-goal b{display:block;font-size:17px;color:var(--orange-deep);} .ftr-goal p{margin:6px 0 0!important;font-size:15.5px;line-height:1.55;}
