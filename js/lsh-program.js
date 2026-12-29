@@ -386,7 +386,7 @@ function renderScorecard(){
       <div class="sc-hero-t"><p class="lp-eyebrow">📚 Dashboard · My Performance</p><h1>🏅 My Performance</h1>
         <p>Every grade the platform gives you, collected from all of its grading systems: ${shown().map(s => e(s.label)).join(", ")}.</p>
         <div class="sc-facts"><span><b>${sc.done} / ${sc.total}</b> lessons finished</span><span><b>${sc.graded}</b> graded item${sc.graded === 1 ? "" : "s"}</span><span><b>${sc.systems} / ${shown().length}</b> grading systems with a score</span></div></div>
-      <div class="sc-hero-acts"><button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button></div>
+      <div class="sc-hero-acts"><button class="btn btn-ghost btn-sm" onclick="(window.lshNoCopy&&lshNoCopy.printOwn?lshNoCopy.printOwn():window.print())">🖨 Print</button></div>
     </div>
     ${loaded ? detail(sc) : `<div class="card" style="padding:28px;text-align:center;color:var(--ink-soft);">Collecting your grades…</div>`}
     <p class="sc-how">${HOW}</p>`;
