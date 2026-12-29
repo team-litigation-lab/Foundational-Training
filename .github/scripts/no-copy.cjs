@@ -73,6 +73,30 @@ const BASE = process.argv[2] || 'http://localhost:8787/';
         if (await refused(page, lesson, 'copy') !== true) fail("copying a lesson's text isn't refused for a trainee");
         if (await refused(page, lesson, 'contextmenu') !== true) fail("right-clicking a lesson's text isn't refused for a trainee");
         if (!(await mark(page))) fail('the watermark is gone after the trainee opens a lesson');
+        // a printed page shows none of the course; their own 🏅 My Performance prints (its 🖨 Print calls lshNoCopy.printOwn),
+        // watermark and all, and printing is blank again once that print is over
+        await page.emulateMedia({ media: 'print' });
+        if (await page.evaluate(() => getComputedStyle(document.getElementById('app')).display) !== 'none') fail('a trainee printing the course gets it on paper');
+        await page.emulateMedia({ media: 'screen' });
+        await page.evaluate(() => goto('scorecard'));
+        await page.waitForSelector('.sc-hero-acts button', { timeout: 10000 }).catch(() => {});
+        await page.emulateMedia({ media: 'print' });
+        const own = await page.evaluate(() => {
+            const host = document.getElementById('app'), btn = document.querySelector('.sc-hero-acts button');
+            const out = { btn: !!btn }, print0 = window.print;
+            window.print = () => { const m = document.getElementById('lsh-no-copy-mark'); out.shown = getComputedStyle(host).display; out.mark = m ? getComputedStyle(m).display : 'none'; };
+            if (btn) btn.click();
+            window.print = print0; window.dispatchEvent(new Event('afterprint'));
+            out.after = getComputedStyle(host).display;
+            return out;
+        });
+        await page.emulateMedia({ media: 'screen' });
+        if (!own.btn) fail("a trainee's 🏅 My Performance has no 🖨 Print button");
+        else {
+            if (!own.shown || own.shown === 'none') fail('a trainee printing their own My Performance page gets a blank page');
+            if (own.mark === 'none') fail("a trainee's printed My Performance page has no watermark");
+            if (own.after !== 'none') fail('after printing their My Performance page, printing the course is no longer blank for a trainee');
+        }
         // the course's own drag-and-drop (draggable="true": the calendar's events, the inbox's mail rows) still drags; text doesn't
         const drags = await page.evaluate(() => {
             const d = document.createElement('div'); d.setAttribute('draggable', 'true'); d.innerHTML = '<span>event</span>'; document.getElementById('app').appendChild(d);
