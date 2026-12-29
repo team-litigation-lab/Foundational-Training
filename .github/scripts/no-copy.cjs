@@ -97,6 +97,8 @@ const BASE = process.argv[2] || 'http://localhost:8787/';
             if (own.mark === 'none') fail("a trainee's printed My Performance page has no watermark");
             if (own.after !== 'none') fail('after printing their My Performance page, printing the course is no longer blank for a trainee');
         }
+        // the README says what the 🖨 Print above does (a trainee's own record prints; it doesn't print blank)
+        if (/(scorecard|My Performance)[^.;]{0,40}prints (a )?blank/i.test(require('fs').readFileSync(require('path').join(__dirname, '../../README.md'), 'utf8'))) fail("README.md still says a trainee's own record prints blank");
         // the course's own drag-and-drop (draggable="true": the calendar's events, the inbox's mail rows) still drags; text doesn't
         const drags = await page.evaluate(() => {
             const d = document.createElement('div'); d.setAttribute('draggable', 'true'); d.innerHTML = '<span>event</span>'; document.getElementById('app').appendChild(d);
