@@ -100,6 +100,25 @@ const BASE = process.argv[2] || 'http://localhost:8787/';
             else if (v !== 'Called the adjuster at 10Called the adjuster at 10') fail(`copy and paste inside an answer box doesn't work for a trainee (it holds "${v}")`);
             if (await refused(page, BOX, 'copy') !== false) fail('copying inside an answer box is refused for a trainee');
         }
+        // the Process Guide's page (its lesson opened for the test)
+        await page.evaluate(() => { window.dayUnlocked = () => true; goto('guide'); });
+        await page.waitForSelector('#pgPage', { timeout: 5000 }).catch(() => {});
+        await page.click('#pgPage'); await page.keyboard.type('Save the intake packet');
+        // clicking in the middle of text already in an editable box puts the cursor there (the click starts on the text, not on the box around it)
+        const caretAfterClick = async (page, sel) => {
+            await page.evaluate((sel) => { const el = document.querySelector(sel); if (el) { el.blur(); getSelection().removeAllRanges(); el.style.scrollMarginTop = '300px'; el.scrollIntoView({ block: 'start', behavior: 'instant' }); } }, sel);
+            await page.waitForTimeout(400);   // (below the page's own top bar, and settled before the place to click is measured)
+            const at = await page.evaluate((sel) => {
+                const el = document.querySelector(sel); if (!el) return null;
+                const n = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode(); if (!n || n.length < 6) return null;
+                const r = document.createRange(); r.setStart(n, 4); r.setEnd(n, 5); const b = r.getBoundingClientRect(); return { x: b.left + 1, y: b.top + b.height / 2 };
+            }, sel);
+            if (!at) return null;
+            await page.mouse.click(at.x, at.y);
+            return page.evaluate((sel) => { const s = getSelection(), el = document.querySelector(sel); return s.anchorNode && el.contains(s.anchorNode) && s.anchorNode.nodeType === 3 ? s.anchorOffset : -1; }, sel);
+        };
+        const caret = await caretAfterClick(page, '#pgPage');
+        if (caret !== 4) fail(`clicking inside the Process Guide's text doesn't put the cursor there for a trainee (${caret})`);
         const doc1 = await ctx.newPage(); await docPage(doc1, true); await doc1.close();
         // signing out lifts it
         await page.evaluate(async () => { await logout(); });
