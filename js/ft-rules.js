@@ -306,10 +306,14 @@ const SLIDES = [
   ["welcome", "Welcome to LSH!", ()=>`
     <div class="ftr-stakes"><b>👋 Welcome to Legal Support Help!</b>
       <p>You’re starting the Legal VA Foundational Track: the training that prepares you to work as a legal VA for U.S. Law Firms. Before your first lesson, this orientation walks you through how training runs and what’s expected of you every day.</p></div>
-    <div class="ftr-lessons">${[["⏱", "Hubstaff", "How-Tos, your To-Dos, notes and lost hours"], ["☕", "Breaks and Auxes", "Your schedule, your hour of breaks, and reporting your status"],
+    <div class="ftr-lessons">${[["🧑‍🏫", "Meet Your Facilitators", "The team who will guide you"], ["⏱", "Hubstaff", "How-Tos, your To-Dos, notes and lost hours"], ["☕", "Breaks and Auxes", "Your schedule, your hour of breaks, and reporting your status"],
       ["📷", "Camera", "On in every meeting"], ["💬", "Discord", "Mindfulness and response rates"], ["📦", "Your 4 Deliverables", "Typing and spelling tests, Daily Task Tracker and EOD email every day; the Monitoring Sheet when a slide asks"],
       ["🎯", "Setting of Expectations", "What training is, your role and the use of AI"], ["🌱", "Free Upskill", "After your shift"]].map(([i, t, d])=>`<div class="ftr-lesson"><b>${i} ${esc(t)}</b><span>${esc(d)}</span></div>`).join("")}</div>
     <p class="ftr-sub ftr-after">Your training shift: <b>${esc(SHIFT)}</b>.</p>`],
+  // Meet Your Facilitators, right after the welcome: the Training Portal's "Meet the training team", without the General Manager
+  ["facilitators", "Meet Your Facilitators", ()=>{
+    const card = ([img, name, role]) => `<div class="ftr-fac-card"><img src="/img/team/${img}.jpg" alt="${esc(name.replace(/ “[^”]*”/, ""))}" loading="lazy"><div><div class="ftr-fac-name">${esc(name)}</div><div class="ftr-fac-role">${esc(role)}</div></div></div>`;
+    return `<div class="ftr-fac">${card(FACILITATORS[0])}<div class="ftr-fac-stem" aria-hidden="true"></div><div class="ftr-fac-row">${FACILITATORS.slice(1).map(card).join("")}</div></div>`; }],
   // Hubstaff: why it matters, and the reminder that integrity is a must in a virtual setting (the To-Dos, notes and lost
   // hours are the slides that follow)
   ["howto", "Hubstaff: How-Tos and Why They Matter", ()=>`<div class="ftr-why"><b>Why it matters:</b> Hubstaff is where your training time is tracked. Your To-Dos and notes help the audit team review your work easily, and keep a clear record of what you completed each day. Set them every day, for the session you’re in. Don’t miss this routine.</div>
@@ -385,10 +389,7 @@ const SLIDES = [
     rule("⏱ Be Mindful of Discord: Reply Within 5 Minutes", "Responsiveness is a key trait of an effective and efficient VA. You’re expected to be in front of your computer during your shift, so there’s no reason not to reply within 5 minutes of a message. Turn on your notifications so you never miss one.") +
     rule("✅ Respond With a Message or Acknowledge With a Reaction", "Acknowledge every instruction and activity posted in your channel, with a message or an emoji reaction, so we know everything was received correctly.") +
     rule("📅 All Meetings and Schedules Are Sent: No Need to Ask", "Every discussion meeting is posted on its day, so you don’t need to ask for it.")],
-  // Setting of expectations: first, the facilitators (the Training Portal's "Meet the training team", without the General Manager)
-  ["facilitators", "Meet Your Facilitators", ()=>{
-    const card = ([img, name, role]) => `<div class="ftr-fac-card"><img src="/img/team/${img}.jpg" alt="${esc(name.replace(/ “[^”]*”/, ""))}" loading="lazy"><div><div class="ftr-fac-name">${esc(name)}</div><div class="ftr-fac-role">${esc(role)}</div></div></div>`;
-    return `<div class="ftr-fac">${card(FACILITATORS[0])}<div class="ftr-fac-stem" aria-hidden="true"></div><div class="ftr-fac-row">${FACILITATORS.slice(1).map(card).join("")}</div></div>`; }],
+  // Setting of expectations
   ["why", "Setting Expectations: What Training Is", ()=>`
     <div class="ftr-stakes"><b>🎯 Training Is Not the End Goal: You Need to Pass</b>
       <p>Training is your chance to show what you can do, so give it your best every day. Your progress is reviewed each week, and those reviews help decide whether you continue on to your project.</p></div>
