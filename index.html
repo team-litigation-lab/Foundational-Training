@@ -5103,16 +5103,17 @@ window.addEventListener("pageshow", ()=>{ window.ftLeaving = false; });
    admin password checked on the server). If the Worker has no
    MASTER_ADMIN_PASSWORD set, the portal runs in the old open mode.
    ============================================================ */
-/* 🔓 a sign-in lasts until 8 hours go by with no activity (worker.js SESSION_HOURS), or 🚪 Log out: both tokens are kept in
-   localStorage, so closing the tab or the browser signs no one out; one that ran out while no page was open (8 hours idle)
+/* 🔓 a trainee is never signed out for being idle (30 days, renewed while they use the course); a trainer's sign-in lasts until
+   8 hours go by with no activity (worker.js sessionHours), or 🚪 Log out: both tokens are kept in localStorage, so closing the
+   tab or the browser signs no one out; one that ran out while no page was open (a trainer's: 8 hours idle)
    is dropped as the page opens, which reads as signed out */
 function tokenRunOut(t){ const p = String(t||"").split("."); return p.length===4 && !(Number(p[2]) > Date.now()); }
 state.authToken = (()=>{ try{ const t = localStorage.getItem("lsh_auth_token")||""; if(t && !tokenRunOut(t)) return t; localStorage.removeItem("lsh_auth_token"); }catch(e){} return ""; })();
 state.adminToken = (()=>{ try{ const t = localStorage.getItem("lsh_admin_token")||sessionStorage.getItem("lsh_admin_token")||sessionStorage.getItem("lsh_tab_admin_token")||""; if(t && !tokenRunOut(t)) return t; if(t) try{ localStorage.setItem("lsh_signout_why", JSON.stringify({why: "8 hours with no activity: the sign-in ran out", at: new Date().toISOString()})); }catch(e){} localStorage.removeItem("lsh_admin_token"); sessionStorage.removeItem("lsh_admin_token"); sessionStorage.removeItem("lsh_tab_admin_token"); }catch(e){} return ""; })();
 /* an open page renews its tokens (worker.js /api/auth/refresh) every ten minutes and as the tab comes back into view: each
-   fresh token runs 8 hours, so a session in use never runs out, and it ends only 8 hours after the last page was closed (or
+   fresh token runs 30 days for a trainee and 8 hours for a trainer, so a session in use never runs out, and a trainer's ends only 8 hours after the last page was closed (or
    the computer slept). A token that ran out meanwhile (a laptop asleep overnight with the tab open) is not renewed: the page
-   opens again, signed out. (A year-long token from before this rule is swapped for an 8-hour one the first time.) */
+   opens again, signed out. (A token of another length, from before, is swapped the first time.) */
 async function ftRefreshTokens(){
   ftRefreshTokens.at = Date.now();
   for(const [t, set] of [[state.adminToken, setAdminToken], [state.authToken, setTraineeToken]]){

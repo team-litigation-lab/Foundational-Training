@@ -196,14 +196,16 @@ function adminPassStatus(env) {
   return "MASTER_ADMIN_PASSWORD" + (ignored.length ? ` (had ${ignored.join(", ")}: ignored)` : "") + odd;
 }
 function secretOf(env) { return env.SESSION_SECRET || adminPass(env); }
-/* 🔓 A sign-in — a trainer's or a trainee's — lasts until 8 hours go by with no activity (the same rule as the LSH Training
-   Portal's SESSION_IDLE_SECONDS), or until 🚪 Log out, a revoked access or offboarding (the Worker checks those on every request).
-   Every token runs SESSION_HOURS from when it was made, and an open page asks for a fresh one every few minutes
-   (/api/auth/refresh, index.html ftRefreshTokens), so closing the tab or the browser signs no one out: back within 8 hours,
-   the token is still good. 8 hours with no page open and it has run out; an expired token is never renewed (a sign-in again,
-   from the Portal). (It was a year, so nothing ever ended a session left on a shared computer; a year-long token made
-   before this change is still taken, and the first page that opens with it swaps it for an 8-hour one.) */
+/* 🔓 A trainee is never signed out for being idle (the same rule as the LSH Training Portal): their token runs 30 days
+   (TRAINEE_SESSION_HOURS) from when it was made, and an open page asks for a fresh one every few minutes (/api/auth/refresh,
+   index.html ftRefreshTokens), so a trainee who uses the course stays signed in. A trainer's sign-in lasts until 8 hours go by
+   with no activity (SESSION_HOURS, renewed the same way): it opens every trainee's record. Closing the tab or the browser signs
+   no one out; 🚪 Log out, a revoked access or offboarding ends the session at once (the Worker checks those on every request).
+   An expired token is never renewed (a sign-in again, from the Portal). A token of another length made before this (a year, or a
+   trainee's 8 hours) is still taken while it is good, and the first page that opens with it swaps it for one of today's length. */
 const SESSION_HOURS = 8;
+const TRAINEE_SESSION_HOURS = 30 * 24;
+const sessionHours = (role) => (role === "t" ? TRAINEE_SESSION_HOURS : SESSION_HOURS);
 async function makeToken(env, role, subject, hours) {
   const exp = Date.now() + hours * 3600 * 1000;
   // (a dot in the subject — an admin named "Ma. Theresa" or "Jr." — would split the token into 5 parts, which readToken rejects:
@@ -295,7 +297,7 @@ async function readPortalTicket(env, ticket, why = {}) {
   return { name: `${first} ${last}`, first, last, batch, full, u };
 }
 // readToken's graceMs for the name + batch renewal of a trainee's own session. It used to take a token up to 60 days past its
-// expiry; now none: a token that has run out means 8 hours with no activity (SESSION_HOURS), and the renewal must not bring
+// expiry; now none: a token that has run out means 30 days without opening the course (TRAINEE_SESSION_HOURS), and the renewal must not bring
 // that session back (an open page never lets its token run out: /api/auth/refresh).
 const TOKEN_GRACE_MS = 0;
 
@@ -3294,7 +3296,7 @@ export default {
         // (read fresh, as the course contract says: a trainee blocked a moment ago is refused now, not after the cache's minute)
         const blocked = (await blockedIds(env, true))[chosen];
         if (blocked) return blockedRes(blocked);
-        return json({ id: chosen, token: await makeToken(env, "t", chosen, SESSION_HOURS), existing: existing ? JSON.parse(existing) : null, batch: canonicalBatch(batch) || String(batch || "").trim() });
+        return json({ id: chosen, token: await makeToken(env, "t", chosen, sessionHours("t")), existing: existing ? JSON.parse(existing) : null, batch: canonicalBatch(batch) || String(batch || "").trim() });
       };
       if (path === "/api/auth/trainee") {
         if (!secure) return json({ error: "not-configured" }, 501);
@@ -3358,7 +3360,7 @@ export default {
         };
         if (moved) {
           await withFull(moved.id, moved.rec);
-          return json({ id: moved.id, token: await makeToken(env, "t", moved.id, SESSION_HOURS), existing: moved.rec, batch: canonicalBatch(who.batch) || who.batch,
+          return json({ id: moved.id, token: await makeToken(env, "t", moved.id, sessionHours("t")), existing: moved.rec, batch: canonicalBatch(who.batch) || who.batch,
             name: who.name, first: who.first, last: who.last });
         }
         const res = await traineeSession(who.name, who.batch, "");
@@ -3455,13 +3457,13 @@ export default {
         }
       }
 
-      /* ---------- 🔓 a session in use is renewed (SESSION_HOURS: 8 hours without activity ends it) ----------
+      /* ---------- 🔓 a session in use is renewed (sessionHours: a trainee's for 30 days, a trainer's for 8 hours) ----------
          The page asks for a fresh token every few minutes while it is open, so a session in use never runs out and a closed
-         tab is still signed in when it comes back within 8 hours. Only a live token is renewed (readToken above: an expired
+         tab is still signed in when it comes back within that time. Only a live token is renewed (readToken above: an expired
          or forged one is a 401), and a blocked trainee's is refused just above, so a revoked access still ends the session. */
       if (path === "/api/auth/refresh") {
         if (!secure) return json({ token: "" });
-        return json({ token: await makeToken(env, tok.role, tok.id, SESSION_HOURS) });
+        return json({ token: await makeToken(env, tok.role, tok.id, sessionHours(tok.role)) });
       }
 
       /* ---------- 🗂 Batch Folders (admins): 🚫 offboard a VA, and 📦 archive a batch to Google Drive, then clear it (js/ft-batch-admin.js) ---------- */
