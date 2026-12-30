@@ -313,7 +313,7 @@ const SLIDES = [
   // Meet Your Facilitators, right after the welcome: the Training Portal's "Meet the training team", without the General Manager
   ["facilitators", "Meet Your Facilitators", ()=>{
     const card = ([img, name, role]) => `<div class="ftr-fac-card"><img src="/img/team/${img}.jpg" alt="${esc(name.replace(/ “[^”]*”/, ""))}" loading="lazy"><div><div class="ftr-fac-name">${esc(name)}</div><div class="ftr-fac-role">${esc(role)}</div></div></div>`;
-    return `<div class="ftr-fac">${card(FACILITATORS[0])}<div class="ftr-fac-stem" aria-hidden="true"></div><div class="ftr-fac-row">${FACILITATORS.slice(1).map(card).join("")}</div></div>`; }],
+    return `<div class="ftr-fac">${card(FACILITATORS[0])}<div class="ftr-fac-stem" aria-hidden="true"></div><div class="ftr-fac-branch" aria-hidden="true"><i></i><i></i><i></i></div><div class="ftr-fac-row">${FACILITATORS.slice(1).map(card).join("")}</div></div>`; }],
   // Hubstaff: why it matters, and the reminder that integrity is a must in a virtual setting (the To-Dos, notes and lost
   // hours are the slides that follow)
   ["howto", "Hubstaff: How-Tos and Why They Matter", ()=>`<div class="ftr-why"><b>Why it matters:</b> Hubstaff is where your training time is tracked. Your To-Dos and notes help the audit team review your work easily, and keep a clear record of what you completed each day. Set them every day, for the session you’re in. Don’t miss this routine.</div>
@@ -876,13 +876,18 @@ body.ft-orient #lessonSlideWrap .ftr-why2 .ftr-rule b{font-size:clamp(16px,1.6vw
 .ftr-fac-card img{width:120px;height:120px;object-fit:cover;border-radius:12px;flex:none;background:#fff;}
 .ftr-fac-name{font-family:'Poppins','Inter',sans-serif;font-size:22px;font-weight:800;color:var(--orange,#F28C28);line-height:1.25;}
 .ftr-fac-role{font-size:15px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(255,255,255,.88);margin-top:5px;line-height:1.35;}
-.ftr-fac-stem{width:3px;height:30px;background:var(--navy);opacity:.55;}
-.ftr-fac-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:100%;border-top:3px solid rgba(15,37,64,.35);padding-top:22px;}
+.ftr-fac-stem{width:4px;height:22px;background:#E8590C;flex:none;}
+/* the bar runs from the first card's middle to the last card's (3 columns, 16px gaps); an arrow drops to each card */
+.ftr-fac-branch{position:relative;width:calc((100% - 32px) * 2 / 3 + 32px);height:24px;border-top:4px solid #E8590C;box-sizing:border-box;flex:none;}
+.ftr-fac-branch i{position:absolute;top:-4px;width:4px;height:22px;background:#E8590C;}
+.ftr-fac-branch i::after{content:"";position:absolute;left:-5px;bottom:-8px;border:7px solid transparent;border-top:10px solid #E8590C;border-bottom:0;}
+.ftr-fac-branch i:nth-child(1){left:-2px;} .ftr-fac-branch i:nth-child(2){left:calc(50% - 2px);} .ftr-fac-branch i:nth-child(3){right:-2px;}
+.ftr-fac-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:100%;margin-top:8px;}
 .ftr-fac-row .ftr-fac-card{padding-right:16px;gap:14px;}
 .ftr-fac-row .ftr-fac-card img{width:100px;height:100px;}
 .ftr-fac-row .ftr-fac-name{font-size:19px;}
 .ftr-fac-row .ftr-fac-role{font-size:13.5px;}
-@media (max-width:900px){.ftr-fac-row{grid-template-columns:1fr;}}
+@media (max-width:900px){.ftr-fac-row{grid-template-columns:1fr;} .ftr-fac-branch{display:none;}}
 .ftr-stakes{background:var(--navy);color:#fff;border-radius:var(--radius);padding:16px 20px;margin-bottom:16px;box-shadow:var(--shadow);}
 .ftr-goal{background:#FBEBDD;border:1px solid var(--orange-soft);border-left:5px solid var(--orange);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;}
 .ftr-goal b{display:block;font-size:17px;color:var(--orange-deep);} .ftr-goal p{margin:6px 0 0!important;font-size:15.5px;line-height:1.55;}
